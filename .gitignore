@@ -1,0 +1,29 @@
+# Python & envs
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Large binaries, checkpoints, datasets, outputs
+checkpoints/
+data/
+outputs/
+*.pt
+*.pth
+*.safetensors
+*.bin
+*.npz
+*.ply
+*.tgz
+*.tar.gz
+*.zip
+
+# Third-party upstream repos (pinned by commit in README)
+third_party/
+
+# OS & editor
+.DS_Store
+.vscode/
+.idea/
+*.log
