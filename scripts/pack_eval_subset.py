@@ -66,16 +66,15 @@ def pack_7scenes(src_seq_dir: Path, dst_seq_dir: Path, base_stride: int = 5):
 def main():
     eval_root = PROJECT_ROOT / "data" / "eval"
     compact_root = PROJECT_ROOT / "data" / "eval_compact"
-    pack_tum(
-        eval_root / "tum" / "rgbd_dataset_freiburg1_desk",
-        compact_root / "tum" / "rgbd_dataset_freiburg1_desk",
-        base_stride=5,
-    )
-    pack_tum(
-        eval_root / "tum" / "rgbd_dataset_freiburg3_long_office_household",
-        compact_root / "tum" / "rgbd_dataset_freiburg3_long_office_household",
-        base_stride=5,
-    )
+    for tum_name in [
+        "rgbd_dataset_freiburg1_desk",
+        "rgbd_dataset_freiburg3_long_office_household",
+        "rgbd_dataset_freiburg3_walking_xyz",
+        "rgbd_dataset_freiburg3_structure_notexture_near",
+    ]:
+        src = eval_root / "tum" / tum_name
+        if src.exists():
+            pack_tum(src, compact_root / "tum" / tum_name, base_stride=5)
     pack_7scenes(
         eval_root / "7scenes" / "heads" / "seq-01",
         compact_root / "7scenes" / "heads" / "seq-01",
