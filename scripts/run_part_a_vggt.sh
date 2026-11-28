@@ -5,7 +5,7 @@ set -euo pipefail
 # Paths resolve from $HOME so they work identically on both tfxpt dev and TI-ONE GPU worker (/home/guest/data).
 
 CKPT="${HOME}/models/VGGT-1B/model.pt"
-DATA_ROOT="${HOME}/data/ai206_vggt/eval_compact"
+DATA_ROOT="${HOME}/runs/data/ai206_vggt/eval_compact"
 OUT_SMOKE="${HOME}/code/ai206_vggt/outputs/smoke_test"
 OUT_VGGT="${HOME}/code/ai206_vggt/outputs/baseline_vggt"
 
