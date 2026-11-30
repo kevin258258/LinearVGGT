@@ -163,7 +163,16 @@
   \textbf{形式}：个人独立项目\quad$\vert$\quad
   \textbf{平台}：NVIDIA H20 (95\,GB)}
 
-\vspace{11pt}
+\vspace{8pt}
+% ---- 暗黑科技感 3D 多视角几何主视觉横幅（McKinsey / Nature 杂志风） ----
+\noindent
+\begin{tcolorbox}[
+  enhanced, arc=3pt, colback=Charcoal, colframe=Charcoal, boxrule=0pt,
+  left=0pt, right=0pt, top=0pt, bottom=0pt, before skip=0pt, after skip=7pt, clip upper
+]
+  \includegraphics[width=\textwidth]{../figures/banner_hero_3d.jpg}
+\end{tcolorbox}
+
 % ---- 4 联高对比几何数据拼贴矩阵（灵感源自 McKinsey 白皮书色块） ----
 \noindent
 \begin{minipage}[t]{0.242\textwidth}
@@ -187,17 +196,17 @@
   \end{tcolorbox}
 \end{minipage}
 
-\vspace{12pt}
+\vspace{9pt}
 {\color{Hairline}\rule{\linewidth}{0.7pt}}
-\vspace{8pt}
+\vspace{6pt}
 
 % ---- 左窄右宽非对称瑞士网格摘要（完整落于第 1 页） ----
 \noindent
 \begin{minipage}[t]{0.20\textwidth}
   \vspace{2pt}
   {\sffamily\bfseries\normalsize\color{CobaltBlue}摘要}\par\vspace{3pt}
-  {\sffamily\scriptsize\linespread{1.32}\selectfont\color{MutedSlate}
-    EXECUTIVE\\SUMMARY\par\vspace{8pt}
+  {\sffamily\scriptsize\linespread{1.28}\selectfont\color{MutedSlate}
+    EXECUTIVE\\SUMMARY\par\vspace{6pt}
     \textbf{关键词}\\
     多视角三维重建\\
     VGGT-1B\\
@@ -207,13 +216,13 @@
     位姿估计}
 \end{minipage}\hfill
 \begin{minipage}[t]{0.76\textwidth}
-  \footnotesize\linespread{1.34}\selectfont
+  \scriptsize\linespread{1.35}\selectfont
   以视觉几何基础变换器（VGGT-1B）为代表的前馈三维基础模型，将多视角相机位姿估计与稠密三维几何重建统一至单次端到端前向推理中，显著克服了传统增量式运动恢复结构（SfM）在弱纹理、稀疏视角和动态遮挡下的配准崩溃问题。然而，VGGT-1B 内部 24 层全局跨视角自注意力（Global Attention）具有随视图数量 $N$ 呈二次增长的计算复杂度 $O(N^2)$，在长序列输入下迅速演变为系统性能瓶颈。
 
-  \vspace{4pt}
+  \vspace{3pt}
   本文围绕“系统评测剖析（Part A）”与“频谱引导混合线性化加速（Part E）”两条主线展开系统研究。在 Part A 中，我们在 TUM RGB-D 与 7-Scenes 共 7 组代表性基准配置上对经典 COLMAP 与 VGGT-1B 进行了严格的 $\mathrm{Sim}(3)$ 对齐评测，并在 NVIDIA H20 上实测拟合出推理延迟二次律 $T(N) = 40.70 N + 1.212 N^2\;\mathrm{ms}$，定量揭示全局注意力占比在 $N=256$ 时高达 $90.54\%$（总耗时 $72.72\;\mathrm{s}$）。
 
-  \vspace{4pt}
+  \vspace{3pt}
   在 Part E 中，我们首次对 VGGT-1B 全部 24 层全局注意力矩阵实施奇异值分解（SVD）与香农熵频谱诊断，发现其集中呈现“中层高秩几何瓶颈”（L10--L16，L14 有效秩 $\mathrm{eRank}=379.36$、熵 $=0.5449$）与“深层首帧锚定枢纽”（L19，Frame-0 质量达 $0.4793$），而其余浅层与末层均为极低秩（$r_{90}\approx 1\text{--}2$）。据此我们提出 \emph{LinearVGGT}：仅在频谱关键层保留 Softmax，将其余 16--19 层替换为带 FP32 状态累加的双向线性注意力，并在严格场景隔离（R2）的无标注 RGB 语料上完成两阶段自蒸馏。旗舰模型 \code{PolaFormer + Spectral-8} 在 \code{heads} 与 \code{walking\_xyz} 上反超教师，在 $N=200$ 上以 $2.25\times$ 加速（$24.94\;\mathrm{s}$ vs. $56.10\;\mathrm{s}$）保持 $93.20\%$ AUC@30；控制变量消融证实频谱选层较均匀选层（\code{Uniform-5}）与逆向选层（\code{Reverse-5}）带来 $+75.93\;\mathrm{pp}$ 与 $+81.37\;\mathrm{pp}$ 的决定性跃升。
 \end{minipage}
 

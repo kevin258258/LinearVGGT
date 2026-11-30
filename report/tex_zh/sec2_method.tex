@@ -29,6 +29,13 @@
 
 \subsection{Part E：频谱引导的混合线性化 VGGT（LinearVGGT）}
 
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/arch_linearvggt_pipeline.png}
+  \caption{LinearVGGT 全景架构与 24 层频谱混合路由信息图。（A）基于奇异值有效秩（$\mathrm{eRank}$）与首帧锚定质量将 24 层全局注意力划分为 16 层低秩线性层与 8 层关键 Softmax 层（\code{L10--L16, L19}）；（B）\code{PolaFormer-Pure} 双向极性分解、有界幂次锐化与单次融合 FP32 键值状态累加核（$O(L\cdot d^2)$）；（C）严格满足 R2 场景隔离的两阶段无标注自蒸馏流程。}
+  \label{fig:arch_pipeline}
+\end{figure}
+
 \subsubsection{24 层全局注意力频谱与熵诊断}
 
 线性注意力本质上是通过特征维度 $d'$-秩核矩阵近似原始 $L \times L$ Softmax 注意力矩阵 $A = \mathrm{softmax}(Q K^\top / \sqrt{d})$。因此，某层能否在不损伤几何精度的前提下被线性化，根本上取决于其真实注意力矩阵的\textbf{有效秩}与\textbf{分布集中度}。为此，我们对 VGGT-1B 全部 24 层全局注意力模块（每层 16 个注意力头）的采样注意力子矩阵 $A^{(l,h)} \in \mathbb{R}^{1024 \times L}$ 进行奇异值分解 $A^{(l,h)} = U \Sigma V^\top$，定义四项互补诊断指标：

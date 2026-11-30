@@ -2,6 +2,13 @@
 \section{Part E：频谱引导混合线性化 VGGT 实验与消融}
 \label{sec:part_e}
 
+\begin{tcolorbox}[
+  enhanced, arc=3pt, colback=Charcoal, colframe=Charcoal, boxrule=0pt,
+  left=0pt, right=0pt, top=0pt, bottom=0pt, before skip=2pt, after skip=10pt, clip upper
+]
+  \includegraphics[width=\textwidth]{../figures/banner_part_e_spectral.jpg}
+\end{tcolorbox}
+
 \subsection{24 层全局注意力频谱/熵结构性发现}
 
 图~\ref{fig:rank_profile} 展示了我们对 VGGT-1B 全部 24 层全局自注意力矩阵执行 SVD 奇异值分解与香农熵统计的结果（在 \code{kitchen} 与 \code{room} 两场景 $N=8$ 上取均值，每层统计全部 16 个注意力头）。结果揭示了极具规律性的\textbf{三段式频谱层级结构}：
