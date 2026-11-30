@@ -5,10 +5,10 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 
-# Large binaries, checkpoints, datasets, outputs
+# Large binaries, raw datasets, and intermediate outputs
 checkpoints/
 data/
-outputs/
+outputs/*
 *.pt
 *.pth
 *.safetensors
@@ -19,7 +19,32 @@ outputs/
 *.tar.gz
 *.zip
 
-# Third-party upstream repos (pinned by commit in README)
+# Whitelist compact incremental LinearVGGT delta weights (<= 15 MB each)
+!weights/
+!weights/*.pt
+
+# Whitelist only the 7 verified report figures so Typst PDFs recompile cleanly after clone
+!outputs/smoke_test/
+outputs/smoke_test/*
+!outputs/smoke_test/vggt_h20_profiling.png
+!outputs/part_a_comparison/
+outputs/part_a_comparison/*
+!outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_structure_notexture_near_n32.png
+!outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_walking_xyz_n32.png
+!outputs/rank_analysis/
+outputs/rank_analysis/*
+!outputs/rank_analysis/global_attn_24layer_profile.png
+!outputs/part_e_summary/
+outputs/part_e_summary/*
+!outputs/part_e_summary/part_e_ablation_comparison.png
+!outputs/part_e_summary/part_e_pareto_scaling.png
+!outputs/eval_hybrid/
+outputs/eval_hybrid/*
+!outputs/eval_hybrid/flagship_polaformer_spectral8_r24/
+outputs/eval_hybrid/flagship_polaformer_spectral8_r24/*
+!outputs/eval_hybrid/flagship_polaformer_spectral8_r24/vis_rgbd_dataset_freiburg3_long_office_household_s2_n200.png
+
+# Third-party upstream repos (pinned by exact commit in README)
 third_party/
 
 # OS & editor

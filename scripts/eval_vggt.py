@@ -28,6 +28,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 sys.path.insert(0, str(PROJECT_ROOT / "third_party" / "vggt"))
 
 from src.datasets import build_gt_pointcloud, load_7scenes_seq, load_tum_scene
+from src.linear_attn import load_hybrid_checkpoint
 from src.metrics import compute_ate_rpe, compute_geometry_metrics, compute_pose_auc, w2c_to_c2w
 from vggt.models.vggt import VGGT
 from vggt.utils.geometry import unproject_depth_map_to_point_map
@@ -35,13 +36,16 @@ from vggt.utils.load_fn import load_and_preprocess_images
 from vggt.utils.pose_enc import pose_encoding_to_extri_intri
 
 
-def load_vggt(ckpt_path: Path, device: str) -> VGGT:
+def load_vggt(ckpt_path: Path, device: str, hybrid_ckpt: Path | None = None) -> tuple[VGGT, dict | None]:
     model = VGGT()
     state = torch.load(ckpt_path, map_location="cpu", weights_only=True)
     if isinstance(state, dict) and "model" in state:
         state = state["model"]
     model.load_state_dict(state, strict=True)
-    return model.to(device).eval()
+    hybrid_cfg = None
+    if hybrid_ckpt is not None:
+        hybrid_cfg = load_hybrid_checkpoint(model, str(hybrid_ckpt), map_location="cpu")
+    return model.to(device).eval(), hybrid_cfg
 
 
 def save_eval_figure(
@@ -136,6 +140,8 @@ def main():
     parser.add_argument("--dataset", choices=["tum", "7scenes"], required=True)
     parser.add_argument("--scene-dir", type=Path, required=True)
     parser.add_argument("--ckpt", type=Path, required=True)
+    parser.add_argument("--hybrid-ckpt", type=Path, default=None, help="Optional incremental hybrid linear checkpoint")
+    parser.add_argument("--method-name", type=str, default=None, help="Override method name in metrics JSON")
     parser.add_argument("--stride", type=int, default=10)
     parser.add_argument("--max-frames", type=int, default=32)
     parser.add_argument("--conf-percentile", type=float, default=50.0)
@@ -153,7 +159,7 @@ def main():
 
     print(f"[INFO] Loaded {scene.name} ({scene.dataset}): {len(scene.image_paths)} frames (stride={args.stride})")
 
-    model = load_vggt(args.ckpt, device)
+    model, hybrid_cfg = load_vggt(args.ckpt, device, hybrid_ckpt=args.hybrid_ckpt)
     images = load_and_preprocess_images([str(p) for p in scene.image_paths]).to(device)
     S, _, H, W = images.shape
 
@@ -207,8 +213,16 @@ def main():
     }
     pose_summary.update(auc_res)
 
+    method_label = args.method_name
+    if method_label is None:
+        if hybrid_cfg is not None:
+            method_label = f"LinearVGGT-{hybrid_cfg['operator']}-S{len(hybrid_cfg['softmax_layers'])}"
+        else:
+            method_label = "VGGT-1B"
+
     results = {
-        "method": "VGGT-1B",
+        "method": method_label,
+        "hybrid_config": hybrid_cfg,
         "scene": scene.name,
         "dataset": scene.dataset,
         "num_views": S,
