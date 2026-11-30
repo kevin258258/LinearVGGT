@@ -43,27 +43,30 @@
 完成 Stage 2 端到端 LoRA 无标注自蒸馏后，我们在全部未见过的评测场景上进行了严格的零样本三维评估。表 3 汇总了全量 VGGT-1B 教师与 6 路 LinearVGGT 混合变体（共 7 路模型）的完整结果，图 5 与图 6 分别展示了消融柱状对比与精度-延迟 Pareto 缩放前沿。
 
 #figure(
-  table(
-    columns: (2.3fr, 0.9fr, 0.85fr, 0.85fr, 0.9fr, 0.9fr, 0.95fr, 0.85fr),
-    table.header(
-      [*模型配置（Softmax 层 / LoRA 秩）*], [*`heads` ATE/AUC*], [*`desk` ATE/AUC*], [*`office`32 ATE/AUC*], [*`office`100 ATE/AUC*], [*`office`200 ATE/AUC*], [*`office`200 耗时 (s↓)*], [*加速比 (↑)*],
-    ),
-    [VGGT-1B 教师（24 层全 Softmax）], [1.62 / 89.23], [1.92 / 91.47], [3.04 / 95.17], [3.34 / 94.79], [3.68 / 94.43], [56.10], [1.00×],
-    table.cell(fill: rgb("#E6F4F1"))[*旗舰 `PolaFormer + Spectral-8` ($r=24$)*],
-    table.cell(fill: rgb("#E6F4F1"))[*1.46 / 89.41*],
-    table.cell(fill: rgb("#E6F4F1"))[*2.53 / 86.92*],
-    table.cell(fill: rgb("#E6F4F1"))[*3.92 / 94.35*],
-    table.cell(fill: rgb("#E6F4F1"))[*3.85 / 94.55*],
-    table.cell(fill: rgb("#E6F4F1"))[*4.96 / 93.20*],
-    table.cell(fill: rgb("#E6F4F1"))[*24.94*],
-    table.cell(fill: rgb("#E6F4F1"))[*2.25×*],
-    [`PolaFormer + Spectral-5` ($r=16$)], [1.93 / 88.34], [3.19 / 85.33], [8.36 / 91.68], [9.66 / 89.56], [13.03 / 86.16], [19.22], [2.92×],
-    [`Hedgehog + Spectral-5` ($r=16$)], [2.32 / 87.04], [3.71 / 83.42], [10.03 / 90.79], [10.01 / 89.61], [12.81 / 86.68], [18.92], [2.97×],
-    [`ELU + Spectral-5` ($r=16$)], [2.46 / 86.86], [3.52 / 85.40], [9.28 / 89.42], [9.65 / 88.54], [14.47 / 84.48], [18.68], [3.00×],
-    [`Hedgehog + Uniform-5` ($r=16$)], [13.22 / 39.69], [55.14 / 16.99], [100.56 / 20.99], [107.06 / 18.17], [128.18 / 10.75], [18.83], [2.98×],
-    [`Hedgehog + Reverse-5` ($r=16$)], [21.00 / 24.86], [60.99 / 14.01], [142.72 / 9.68], [160.60 / 7.95], [162.66 / 5.31], [18.83], [2.98×],
-  ),
-  caption: [Part E 完整 7 路模型零样本三维评测与消融总表。指标格式为“ATE RMSE (cm↓) / AUC\@30 (%↑)”。`Spectral-8` 保留 `[L10–L16, L19]`；`Spectral-5` 保留 `[L11–L15]`；`Uniform-5` 为 `[2,7,12,17,22]`；`Reverse-5` 为 `[0,1,21,22,23]`。],
+  {
+    set text(size: 7.5pt)
+    table(
+      columns: (2.4fr, 1.05fr, 1.05fr, 1.08fr, 1.08fr, 1.12fr, 0.78fr, 0.72fr),
+      table.header(
+        [*模型配置（Softmax 层 / 秩）*], [*`heads`32*], [*`desk`32*], [*`office`32*], [*`office`100*], [*`office`200*], [*耗时 (s↓)*], [*加速 (↑)*],
+      ),
+      [VGGT-1B 教师（全 24 层）], [1.62 / 89.23], [1.92 / 91.47], [3.04 / 95.17], [3.34 / 94.79], [3.68 / 94.43], [56.10], [1.00×],
+      table.cell(fill: luma(244))[*旗舰 Pola + Spectral-8 ($r=24$)*],
+      table.cell(fill: luma(244))[*1.46 / 89.41*],
+      table.cell(fill: luma(244))[*2.53 / 86.92*],
+      table.cell(fill: luma(244))[*3.92 / 94.35*],
+      table.cell(fill: luma(244))[*3.85 / 94.55*],
+      table.cell(fill: luma(244))[*4.96 / 93.20*],
+      table.cell(fill: luma(244))[*24.94*],
+      table.cell(fill: luma(244))[*2.25×*],
+      [Pola + Spectral-5 ($r=16$)], [1.93 / 88.34], [3.19 / 85.33], [8.36 / 91.68], [9.66 / 89.56], [13.03 / 86.16], [19.22], [2.92×],
+      [Hedgehog + Spectral-5 ($r=16$)], [2.32 / 87.04], [3.71 / 83.42], [10.03 / 90.79], [10.01 / 89.61], [12.81 / 86.68], [18.92], [2.97×],
+      [ELU + Spectral-5 ($r=16$)], [2.46 / 86.86], [3.52 / 85.40], [9.28 / 89.42], [9.65 / 88.54], [14.47 / 84.48], [18.68], [3.00×],
+      [Hedgehog + Uniform-5 ($r=16$)], [13.22 / 39.69], [55.14 / 16.99], [100.6 / 20.99], [107.1 / 18.17], [128.2 / 10.75], [18.83], [2.98×],
+      [Hedgehog + Reverse-5 ($r=16$)], [21.00 / 24.86], [60.99 / 14.01], [142.7 / 9.68], [160.6 / 7.95], [162.7 / 5.31], [18.83], [2.98×],
+    )
+  },
+  caption: [Part E 完整 7 路模型零样本三维评测与消融总表。各场景指标格式为“ATE RMSE (cm↓) / AUC\@30 (%↑)”，耗时与加速比统计自 `office` ($N=200$)。`Spectral-8` 保留 `[L10–L16, L19]`；`Spectral-5` 保留 `[L11–L15]`；`Uniform-5` 为 `[2,7,12,17,22]`；`Reverse-5` 为 `[0,1,21,22,23]`。],
 )
 
 从表 3 与两项补充挑战场景测试中，可以提炼出四项核心实验结论：
@@ -72,20 +75,17 @@
 3. *L10/L16 过渡层与 L19 首帧锚定层的价值*：将 Softmax 预算从 5 层微增至 8 层（补充 L10、L16 及首帧锚定层 L19）并将 LoRA 秩由 16 提至 24 后，`PolaFormer` 在 `long_office` ($N=200$) 上的 ATE 由 13.03 cm 大幅收敛至 *4.96 cm*（误差降低 61.9%），AUC\@30 跃升 +7.04 pp（86.16% → 93.20%），仅付出 5.72 s 的增量耗时，构成了极佳的 Pareto 最优拐点。
 4. *相同预算下算子对比*：在 `Spectral-5` 相同预算下，三种算子在 $N=200$ 均可达到约 *2.92×–3.00×* 加速（18.68–19.22 s），其中 `PolaFormer` 在常规与中等长度序列（`heads`、`desk`、`office`32）上持续领先 `Hedgehog` 与 `ELU`，与 Stage 1 擂台赛排序高度一致。
 
-#grid(
-  columns: (1fr, 1fr),
-  gutter: 10pt,
-  figure(
-    image("/outputs/part_e_summary/part_e_ablation_comparison.png", width: 100%),
-    caption: [Part E 选层策略与线性核消融对比：频谱选层（Spectral）较均匀/逆向选层带来压倒性优势。],
-  ),
-  figure(
-    image("/outputs/part_e_summary/part_e_pareto_scaling.png", width: 100%),
-    caption: [长序列缩放与精度-延迟 Pareto 前沿：旗舰模型在 $N=200$ 下以 2.25× 加速逼近全量教师精度。],
-  ),
+#figure(
+  image("/outputs/part_e_summary/part_e_ablation_comparison.png", width: 100%),
+  caption: [Part E 选层策略与线性核消融对比：频谱选层（Spectral）较均匀/逆向选层带来压倒性优势。],
 )
 
 #figure(
-  image("/outputs/eval_hybrid/flagship_polaformer_spectral8_r24/vis_rgbd_dataset_freiburg3_long_office_household_s2_n200.png", width: 92%),
+  image("/outputs/part_e_summary/part_e_pareto_scaling.png", width: 100%),
+  caption: [长序列缩放与精度-延迟 Pareto 前沿：旗舰模型在 $N=200$ 下以 2.25× 加速逼近全量教师精度。],
+)
+
+#figure(
+  image("/outputs/eval_hybrid/flagship_polaformer_spectral8_r24/vis_rgbd_dataset_freiburg3_long_office_household_s2_n200.png", width: 100%),
   caption: [旗舰模型 `PolaFormer + Spectral-8` 在零样本长序列 `fr3_long_office_household` ($N=200$) 上的三维重建与轨迹可视化（ATE 4.96 cm，AUC\@30 93.20%，耗时 24.94 s，较原版提速 2.25×）。],
 )

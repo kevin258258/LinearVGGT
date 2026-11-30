@@ -60,15 +60,12 @@ Beyond the quadratic scaling wall (Failure Mode 3), our Part A stress tests expo
 - *Failure Mode 1 — Textureless Planar Geometry (`fr3_structure_notexture_near`, Figure 2):* On nearly featureless white drywall planes, SIFT extracts virtually zero repeatable keypoints, causing COLMAP to collapse with *0/32 registered views*. VGGT-1B leverages global structural priors to localize all 32 views (1.72 cm ATE, 5.77 cm CD), but its mean rotation error degrades sharply to *5.22°* (vs. 0.64°–1.41° on textured scenes) and AUC\@5 falls to *31.00%*, revealing that even feed-forward transformers suffer rotational ambiguity without local texture cues.
 - *Failure Mode 2 — Non-Rigid Dynamic Human Motion (`fr3_walking_xyz`, Figure 3):* Two people walk across the scene in front of a static office background. COLMAP's RANSAC preserves reasonable camera poses (1.85 cm ATE) by rejecting moving correspondences, yet triangulated outliers on moving bodies corrupt its 3D geometry to *109.91 cm Chamfer Distance* (185.08 cm mean accuracy error). VGGT-1B achieves superior pose (1.50 cm ATE, 0.64° rot) and 7.3× cleaner geometry (*15.02 cm CD*), but still hallucinates "ghosted" duplicate human silhouettes in the fused point cloud (19.22 cm mean accuracy vs. 2.85 cm median accuracy), because its static-world global attention lacks explicit motion segmentation.
 
-#grid(
-  columns: (1fr, 1fr),
-  gutter: 10pt,
-  figure(
-    image("/outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_structure_notexture_near_n32.png", width: 100%),
-    caption: [Failure Mode 1 (`notexture_near`, $N=32$): COLMAP fails with 0% registration; VGGT registers 100% (1.72 cm ATE) but exhibits elevated rotational drift (5.22°).],
-  ),
-  figure(
-    image("/outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_walking_xyz_n32.png", width: 100%),
-    caption: [Failure Mode 2 (`walking_xyz`, $N=32$): Moving humans cause severe COLMAP 3D triangulation outliers (109.9 cm CD) and VGGT ghosting (15.0 cm CD).],
-  ),
+#figure(
+  image("/outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_structure_notexture_near_n32.png", width: 100%),
+  caption: [Failure Mode 1 (`notexture_near`, $N=32$): COLMAP fails with 0% registration; VGGT registers 100% (1.72 cm ATE) but exhibits elevated rotational drift (5.22°).],
+)
+
+#figure(
+  image("/outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_walking_xyz_n32.png", width: 100%),
+  caption: [Failure Mode 2 (`walking_xyz`, $N=32$): Moving humans cause severe COLMAP 3D triangulation outliers (109.9 cm CD) and VGGT ghosting (15.0 cm CD).],
 )

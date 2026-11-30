@@ -58,32 +58,29 @@ Table 3 presents our complete 7-way zero-shot evaluation comparing VGGT-1B again
       [Spectral-5 (`11–15`), $r=16$], [ELU], [2.46 / 86.86], [3.52 / 85.40], [9.28 / 89.42], [9.65 / 88.54], [14.47 / 84.48], [*18.68*], [*3.00×*],
       [Spectral-5 (`11–15`), $r=16$], [HH], [2.32 / 87.04], [3.71 / 83.42], [10.03 / 90.79], [10.01 / 89.61], [12.81 / 86.68], [18.92], [2.97×],
       [Spectral-5 (`11–15`), $r=16$], [Pola], [1.93 / 88.34], [3.19 / 85.33], [8.36 / 91.68], [9.66 / 89.56], [13.03 / 86.16], [19.22], [2.92×],
-      table.hline(stroke: 0.65pt + rgb("#00796B")),
-      table.cell(fill: rgb("#E6F4F1"))[*Flagship Spectral-8* \ (`10–16, 19`), $r=24$],
-      table.cell(fill: rgb("#E6F4F1"))[*Pola*],
-      table.cell(fill: rgb("#E6F4F1"))[*1.46 / 89.41*],
-      table.cell(fill: rgb("#E6F4F1"))[*2.53 / 86.92*],
-      table.cell(fill: rgb("#E6F4F1"))[*3.92 / 94.35*],
-      table.cell(fill: rgb("#E6F4F1"))[*3.85 / 94.55*],
-      table.cell(fill: rgb("#E6F4F1"))[*4.96 / 93.20*],
-      table.cell(fill: rgb("#E6F4F1"))[*24.94*],
-      table.cell(fill: rgb("#E6F4F1"))[*2.25×*],
+      table.hline(stroke: 0.55pt + black),
+      table.cell(fill: luma(244))[*Flagship Spectral-8* (`10–16,19`, $r=24$)],
+      table.cell(fill: luma(244))[*Pola*],
+      table.cell(fill: luma(244))[*1.46 / 89.41*],
+      table.cell(fill: luma(244))[*2.53 / 86.92*],
+      table.cell(fill: luma(244))[*3.92 / 94.35*],
+      table.cell(fill: luma(244))[*3.85 / 94.55*],
+      table.cell(fill: luma(244))[*4.96 / 93.20*],
+      table.cell(fill: luma(244))[*24.94*],
+      table.cell(fill: luma(244))[*2.25×*],
     )
   },
-  caption: [Complete 7-way zero-shot 3D benchmark (ATE RMSE in cm ↓ / Pose AUC\@30 in % ↑; runtime in s ↓). Operators: SM = Softmax, HH = Hedgehog, ELU = ELU+1, Pola = PolaFormer-Pure. Bold in Flagship denotes best hybrid result; on `heads`, Flagship beats the VGGT-1B teacher on both ATE and AUC\@30.],
+  caption: [Complete 7-way zero-shot 3D benchmark (ATE RMSE in cm ↓ / Pose AUC\@30 in % ↑; runtime in s ↓). Operators: SM = Softmax, HH = Hedgehog, ELU = ELU+1, Pola = PolaFormer-Pure. Shaded Flagship row denotes best hybrid result; on `heads`, Flagship beats the VGGT-1B teacher on both ATE and AUC\@30.],
 )
 
-#grid(
-  columns: (1fr, 1fr),
-  gutter: 10pt,
-  figure(
-    image("/outputs/part_e_summary/part_e_ablation_comparison.png", width: 100%),
-    caption: [Controlled 5-layer placement & operator ablation: Spectral-5 outperforms Uniform-5 and Reverse-5 by +75.9% to +81.4% AUC\@30 at $N=200$, while Flagship Spectral-8 closes the gap to VGGT-1B.],
-  ),
-  figure(
-    image("/outputs/part_e_summary/part_e_pareto_scaling.png", width: 100%),
-    caption: [Pareto accuracy–latency frontier and multi-view scaling ($N=32 -> 200$). Flagship Spectral-8 achieves 2.25× speedup (24.94 s vs. 56.10 s) with near-lossless 93.20% AUC\@30.],
-  ),
+#figure(
+  image("/outputs/part_e_summary/part_e_ablation_comparison.png", width: 100%),
+  caption: [Controlled 5-layer placement & operator ablation: Spectral-5 outperforms Uniform-5 and Reverse-5 by +75.9% to +81.4% AUC\@30 at $N=200$, while Flagship Spectral-8 closes the gap to VGGT-1B.],
+)
+
+#figure(
+  image("/outputs/part_e_summary/part_e_pareto_scaling.png", width: 100%),
+  caption: [Pareto accuracy–latency frontier and multi-view scaling ($N=32 -> 200$). Flagship Spectral-8 achieves 2.25× speedup (24.94 s vs. 56.10 s) with near-lossless 93.20% AUC\@30.],
 )
 
 Three decisive conclusions emerge from Table 3 and Figures 5–6:

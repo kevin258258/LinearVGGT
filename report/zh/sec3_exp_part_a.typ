@@ -68,15 +68,12 @@ $ T(N) = 40.70 N + 1.212 N^2 " (ms)" $
 2. *动态行人干扰场景（`fr3_walking_xyz`）*：如图 3 所示，两名行人在镜头前持续走动。COLMAP 借助静态背景上的局部 RANSAC 仍恢复出较准的相机位姿（ATE 1.85 cm），但大量落于运动人体上的误匹配三角化出严重漂浮噪点，使其稀疏点云 Chamfer 距离恶化至 *109.91 cm*（Accuracy 均值高达 185.08 cm）；VGGT-1B 则隐式抑制了动态前景干扰，取得 1.50 cm ATE 与 15.02 cm Chamfer 距离，但在动态人体边缘仍存在一定重影（Accuracy 均值 19.22 cm vs. 中位数 2.85 cm）。
 3. *极稀疏大基线与长序列算力墙*：在 `long_office` ($N=32$) 极稀疏视角下，COLMAP 因相邻帧共视区域过小仅注册 10/32 帧，导致点云严重残缺（CD 25.37 cm）；而 VGGT-1B 虽能跨大基线稳定配准全部视角，却在 $N=200$ 密集序列中受困于 56.10 s 的二次延迟墙。
 
-#grid(
-  columns: (1fr, 1fr),
-  gutter: 10pt,
-  figure(
-    image("/outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_structure_notexture_near_n32.png", width: 100%),
-    caption: [弱纹理失败案例（`notexture_near`, $N=32$）：COLMAP 彻底失效（0% 注册），VGGT-1B 保持 1.72 cm ATE。],
-  ),
-  figure(
-    image("/outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_walking_xyz_n32.png", width: 100%),
-    caption: [动态干扰案例（`walking_xyz`, $N=32$）：COLMAP 点云受运动行人严重污染（CD 109.91 cm），VGGT-1B 保持 15.02 cm。],
-  ),
+#figure(
+  image("/outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_structure_notexture_near_n32.png", width: 100%),
+  caption: [弱纹理失败案例（`notexture_near`, $N=32$）：COLMAP 彻底失效（0% 注册），VGGT-1B 保持 1.72 cm ATE。],
+)
+
+#figure(
+  image("/outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_walking_xyz_n32.png", width: 100%),
+  caption: [动态干扰案例（`walking_xyz`, $N=32$）：COLMAP 点云受运动行人严重污染（CD 109.91 cm），VGGT-1B 保持 15.02 cm。],
 )
