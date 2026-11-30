@@ -1,0 +1,93 @@
+% Section 3: Part A — Experimental Setup, Baseline Comparison, Profiling & Failure Diagnosis
+
+\section{Part A: Systematic Empirical Evaluation \& Bottleneck Diagnosis}
+
+\subsection{Experimental Setup}
+All neural experiments run on an \textbf{NVIDIA H20 GPU} (95.0\,GB VRAM, Hopper SM~9.0, PyTorch~2.3 + CUDA~12.4, \code{torch.bfloat16} with Flash/SDPA kernels); multi-GPU self-distillation uses $2\times$ H20 via \code{torchrun}. Classical SfM runs \code{pycolmap} on CPU. We evaluate across \textbf{7 configurations} spanning two standard RGB-D benchmarks---\textbf{TUM RGB-D} (\code{fr1\_desk}, \code{fr3\_long\_office\_household} at $N \in \{32, 100, 200\}$, \code{fr3\_structure\_notexture\_near}, \code{fr3\_walking\_xyz}) and \textbf{7-Scenes} (\code{heads/seq-01})---at VGGT's native $392 \times 518$ 4:3 resolution. Dense VGGT point clouds are confidence-filtered at the 50th percentile before Chamfer evaluation against ground-truth RGB-D geometry.
+
+\subsection{COLMAP-SfM vs.\ VGGT-1B: 7-Scene Quantitative Benchmark}
+Table~\ref{tab:part_a} summarizes our unified head-to-head comparison between incremental COLMAP-SfM and feed-forward VGGT-1B across all 7 indoor configurations.
+
+\begin{table}[htbp]
+  \centering
+  \sffamily\footnotesize
+  \renewcommand{\arraystretch}{1.26}
+  \setlength{\tabcolsep}{5.2pt}
+  \begin{tabular}{@{}l c l r r r r r r@{}}
+    \toprule
+    \rowcolor{TblHead}
+    \textbf{Scene} & \textbf{$N$} & \textbf{Method} & \textbf{Reg.\ (\% $\uparrow$)} & \textbf{ATE (cm $\downarrow$)} & \textbf{Rot ($^\circ$ $\downarrow$)} & \textbf{AUC@30 (\% $\uparrow$)} & \textbf{CD (cm $\downarrow$)} & \textbf{Time (s $\downarrow$)} \\
+    \midrule
+    \code{fr1\_desk} & 32 & COLMAP & 93.8 & 2.69 & 1.70 & 90.30 & 7.75 & 1.92 \\
+    \code{fr1\_desk} & 32 & \textbf{VGGT-1B} & \textbf{100.0} & \textbf{1.92} & \textbf{1.41} & \textbf{91.47} & \textbf{6.32} & 2.62 \\
+    \arrayrulecolor{Hairline}\midrule
+    \code{heads/seq-01} & 32 & COLMAP & 53.1 & 2.15 & 2.66 & 85.78 & 10.50 & 1.71 \\
+    \code{heads/seq-01} & 32 & \textbf{VGGT-1B} & \textbf{100.0} & \textbf{1.62} & \textbf{2.36} & \textbf{89.23} & \textbf{2.26} & 2.61 \\
+    \midrule
+    \code{long\_office} & 32 & COLMAP & 31.3 & 2.25 & 1.33 & 94.57 & 25.37 & 1.70 \\
+    \code{long\_office} & 32 & \textbf{VGGT-1B} & \textbf{100.0} & 3.04 & \textbf{0.81} & \textbf{95.17} & \textbf{11.07} & 2.61 \\
+    \midrule
+    \code{long\_office} & 100 & COLMAP & 100.0 & \textbf{3.15} & 1.11 & 94.48 & \textbf{8.29} & 11.14 \\
+    \code{long\_office} & 100 & \textbf{VGGT-1B} & \textbf{100.0} & 3.34 & \textbf{0.79} & \textbf{94.79} & 11.04 & 16.11 \\
+    \midrule
+    \code{long\_office} & 200 & \textbf{VGGT-1B} & \textbf{100.0} & 3.68 & 0.78 & 94.43 & 10.90 & 56.10 \\
+    \midrule
+    \code{notexture\_near} & 32 & COLMAP & 0.0 & FAIL & FAIL & FAIL & FAIL & 1.22 \\
+    \code{notexture\_near} & 32 & \textbf{VGGT-1B} & \textbf{100.0} & \textbf{1.72} & \textbf{5.22} & \textbf{84.86} & \textbf{5.77} & 2.62 \\
+    \midrule
+    \code{walking\_xyz} & 32 & COLMAP & 100.0 & 1.85 & 0.96 & 86.87 & 109.91 & 5.69 \\
+    \code{walking\_xyz} & 32 & \textbf{VGGT-1B} & \textbf{100.0} & \textbf{1.50} & \textbf{0.64} & \textbf{88.77} & \textbf{15.02} & 2.60 \\
+    \arrayrulecolor{black}\bottomrule
+  \end{tabular}
+  \caption{Part~A head-to-head benchmark of COLMAP-SfM vs.\ VGGT-1B across 7 indoor configurations. Note that COLMAP ATE/AUC on \code{heads} (53.1\% reg.) and \code{long\_office} $N=32$ (31.3\% reg.) are computed only over the registered subset. VGGT-1B peak VRAM is 9.29\,GB ($N=32$), 13.05\,GB ($N=100$), and 19.69\,GB ($N=200$).}
+  \label{tab:part_a}
+\end{table}
+
+\textbf{Key Findings \& Literature Alignment:}
+\begin{enumerate}
+  \item \textbf{Registration Robustness \& Dense Completeness:} VGGT-1B registers \textbf{100\%} of views on every benchmark, whereas COLMAP drops 46.9\% of views on \code{heads}, 68.8\% on wide-baseline \code{long\_office} ($N=32$, stride~60), and fails completely (0/32) on \code{notexture\_near}. Even when COLMAP registers 100\% of views (\code{long\_office} $N=100$), its sparse point cloud yields high accuracy (2.38\,cm) but poor completeness (14.20\,cm) compared to VGGT's dense 2.26\,cm Chamfer on \code{heads} (4.6$\times$ better than COLMAP's 10.50\,cm).
+  \item \textbf{Comparison with Published Literature:} Our VGGT-1B ATE RMSE on \code{fr1\_desk} (\textbf{1.92\,cm} at $N=32$) and \code{long\_office} (\textbf{3.04--3.68\,cm} at $N=32\text{--}200$) closely aligns with published monocular feed-forward SLAM benchmarks: VGGT-SLAM~\cite{maggio2025vggtslam} reports $\approx 2.5\text{--}4.0$\,cm ATE on TUM indoor sequences via submap optimization, while MASt3R-SLAM~\cite{murai2025mast3rslam} achieves $\approx 1.6\text{--}3.3$\,cm ATE on \code{fr1\_desk} and \code{fr3\_office} using dense descriptor tracking and loop closure. Crucially, VGGT-1B attains this accuracy \emph{in a single feed-forward pass without Bundle Adjustment}, confirming our evaluation harness faithfully reproduces state-of-the-art behavior.
+\end{enumerate}
+
+\subsection{NVIDIA H20 Hardware Profiling \& Empirical Quadratic Latency Law}
+To pinpoint \emph{why} VGGT struggles at long horizons, we instrument all four stages of VGGT-1B (DINOv2 PatchEmbed, $24\times$ Frame Attention, $24\times$ Global Attention, and Camera+DPT Heads) on NVIDIA H20 (BF16, $350 \times 518$) from $N=8$ to $N=256$ views (Figure~\ref{fig:h20_profiling}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../../outputs/smoke_test/vggt_h20_profiling.png}
+  \caption{Real hardware profiling of VGGT-1B on NVIDIA H20 (BF16, Flash/SDPA, $350 \times 518$). Left: stacked latency breakdown showing $24\times$ Global Attention dominating at large $N$. Center: Global Attention share rises from 38.84\% ($N=8$) to 88.26\% ($N=200$) and 90.54\% ($N=256$). Right: Peak VRAM crosses the 24\,GB consumer GPU boundary by $N=200$ (24.81\,GB; 29.98\,GB at $N=256$).}
+  \label{fig:h20_profiling}
+\end{figure}
+
+While PatchEmbed (1.66\,s at $N=256$), Frame Attention (2.70\,s), and DPT/Camera Heads (2.50\,s) scale strictly linearly as $\mathcal{O}(N)$, Global Attention explodes quadratically from \textbf{0.16\,s} ($N=8$, 38.84\%) to \textbf{4.60\,s} ($N=64$, 72.48\%), \textbf{40.52\,s} ($N=200$, 88.26\%), and \textbf{65.84\,s} ($N=256$, 90.54\%, total 72.72\,s). Least-squares regression yields the empirical latency law:
+\begin{equation}
+  \begin{aligned}
+    T(N) &\approx 40.70\,N + 1.212\,N^2\;\text{ms} && \text{(at native } 392 \times 518\text{)}, \\
+    T(N) &\approx 36.90\,N + 0.965\,N^2\;\text{ms} && \text{(at } 350 \times 518,\; R^2 = 0.999998\text{)}.
+  \end{aligned}
+\end{equation}
+
+\begin{takeawaybox}{Key Finding 1 — Empirical H20 Quadratic Latency Law}
+  At native $392 \times 518$ resolution ($N=200$), VGGT-1B requires \textbf{56.10\,s} (280.5\,ms/frame), and at $N=256$ ($350 \times 518$), $24\times$ Global Attention consumes \textbf{90.54\%} of wall-clock runtime (65.84\,s / 72.72\,s) with \textbf{29.98\,GB} peak VRAM. Accelerating the 24 global self-attention blocks is therefore the single highest-leverage architectural target.
+\end{takeawaybox}
+
+\subsection{Systematic Failure-Mode Analysis}
+Beyond the quadratic scaling wall (Failure Mode~3), our Part~A stress tests expose two geometric failure regimes:
+\begin{itemize}
+  \item \textbf{Failure Mode 1 --- Textureless Planar Geometry (\code{fr3\_structure\_notexture\_near}, Figure~\ref{fig:fm1_notexture}):} On nearly featureless white drywall planes, SIFT extracts virtually zero repeatable keypoints, causing COLMAP to collapse with \textbf{0/32 registered views}. VGGT-1B leverages global structural priors to localize all 32 views (1.72\,cm ATE, 5.77\,cm CD), but its mean rotation error degrades sharply to \textbf{5.22$^\circ$} (vs.\ $0.64^\circ\text{--}1.41^\circ$ on textured scenes) and AUC@5 falls to \textbf{31.00\%}, revealing that even feed-forward transformers suffer rotational ambiguity without local texture cues.
+  \item \textbf{Failure Mode 2 --- Non-Rigid Dynamic Human Motion (\code{fr3\_walking\_xyz}, Figure~\ref{fig:fm2_walking}):} Two people walk across the scene in front of a static office background. COLMAP's RANSAC preserves reasonable camera poses (1.85\,cm ATE) by rejecting moving correspondences, yet triangulated outliers on moving bodies corrupt its 3D geometry to \textbf{109.91\,cm Chamfer Distance} (185.08\,cm mean accuracy error). VGGT-1B achieves superior pose (1.50\,cm ATE, $0.64^\circ$ rot) and 7.3$\times$ cleaner geometry (\textbf{15.02\,cm CD}), but still hallucinates ``ghosted'' duplicate human silhouettes in the fused point cloud (19.22\,cm mean accuracy vs.\ 2.85\,cm median accuracy), because its static-world global attention lacks explicit motion segmentation.
+\end{itemize}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../../outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_structure_notexture_near_n32.png}
+  \caption{Failure Mode~1 (\code{notexture\_near}, $N=32$): COLMAP fails with 0\% registration; VGGT-1B registers 100\% (1.72\,cm ATE) but exhibits elevated rotational drift ($5.22^\circ$).}
+  \label{fig:fm1_notexture}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../../outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_walking_xyz_n32.png}
+  \caption{Failure Mode~2 (\code{walking\_xyz}, $N=32$): Moving humans cause severe COLMAP 3D triangulation outliers (109.9\,cm CD) and VGGT-1B ghosting (15.0\,cm CD).}
+  \label{fig:fm2_walking}
+\end{figure}

@@ -1,0 +1,113 @@
+% Section 4: Part E — Spectral Discovery, Operator Shootout, & Full Zero-Shot Ablations
+
+\section{Part E: LinearVGGT — Spectral Discovery \& Experimental Results}
+
+\subsection{24-Layer Spectral and Entropy Discovery}
+\label{sec:spectral}
+Executing our SVD and entropy diagnostic (\code{scripts/analyze\_global\_attn\_rank.py}) across all 24 global attention layers of VGGT-1B reveals a striking, previously under-characterized \textbf{three-phase geometric hierarchy} (Figure~\ref{fig:rank_profile}):
+\begin{enumerate}
+  \item \textbf{Phase I --- Early Diffuse Context (\code{L00--L09}):} Attention maps remain broad and high-entropy (\code{ent} = 0.879--0.992, \code{top16} = 0.005--0.067) with low 90\%-energy rank (\code{r90} = 1.6--12.7). These layers aggregate global lighting, semantic context, and coarse scene layout, making them prime candidates for $\mathcal{O}(N)$ linear approximation.
+  \item \textbf{Phase II --- Mid-Layer High-Rank Epipolar Core (\code{L11--L15}, Shoulders \code{L10, L16}):} Between layers 11 and 15, effective rank surges to \textbf{274.9--379.4} (peaking at \textbf{379.4} in \code{L14}), \code{r90} jumps by over an order of magnitude to \textbf{98.0--189.7}, normalized entropy plunges to \textbf{0.545} (\code{L14}), and \code{top16} concentration spikes to \textbf{46.5\%}---meaning nearly half of every token's attention mass locks onto a tiny handful of exact epipolar-matched patches across views. Transition shoulders \code{L10} (\code{r90} = 35.2) and \code{L16} (\code{r90} = 24.0, \code{ent} = 0.777) bracket this geometric matching band.
+  \item \textbf{Phase III --- Late Ultra-Low-Rank Collapse \& Frame-0 Anchor (\code{L17--L23}):} After \code{L16}, global attention collapses to \textbf{rank 1.0--3.3} (\code{r90} = 1.0 in \code{L18, L20, L22}; \code{erank} = 4.5--18.3; \code{ent} = 0.897--0.996). Crucially, however, \textbf{\code{L19}} exhibits an unmistakable functional spike: \textbf{47.9\% of all attention mass} (\code{f0} = 0.479, the highest of all 24 layers) attends directly to Frame-0 tokens, acting as a global coordinate-anchor broadcaster before the camera and DPT heads decode world-frame geometry.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../../outputs/rank_analysis/global_attn_24layer_profile.png}
+  \caption{24-layer spectral and attention-entropy profile of VGGT-1B's global attention blocks (\code{kitchen} + \code{room}, $N=8$). A sharp high-rank, low-entropy epipolar correspondence core emerges in \code{L11--L15} (shoulders \code{L10, L16}), followed by ultra-low-rank collapse (\code{r90} = 1--3) in \code{L17--L23} except for the Frame-0 coordinate-anchor spike at \code{L19} (\code{f0} = 0.479).}
+  \label{fig:rank_profile}
+\end{figure}
+
+\begin{takeawaybox}{Key Finding 2 — 24-Layer Three-Phase Spectral Hierarchy}
+  VGGT-1B's quadratic attention is spectrally sparse: 16 of 24 global layers operate in a low-rank, high-entropy diffuse regime (\code{L00--L09}, \code{L17--L18}, \code{L20--L23}), whereas exact epipolar correspondence (\code{erank} $\le 379.4$, \code{r90} $\le 189.7$, \code{top16} $= 46.5\%$) is localized to \code{L10--L16} and canonical world-frame broadcasting concentrates at \code{L19} (\code{f0} $= 47.9\%$). This directly yields our \textbf{Spectral-8} hybrid blueprint: retain exact Softmax exclusively on \code{[L10--L16, L19]} and linearize the remaining 16/24 layers.
+\end{takeawaybox}
+
+\subsection{Stage 1 Operator Shootout: Attention Transfer Fidelity}
+Before end-to-end 3D distillation, we benchmark all three bidirectional linear operators (plus an uncalibrated \code{ELU+1} baseline) under identical Stage-1 Attention Transfer conditions on the 19 non-core layers (\code{Spectral-5} budget) over 250 steps on disjoint unlabeled scenes (Table~\ref{tab:stage1}).
+
+\begin{table}[htbp]
+  \centering
+  \sffamily\footnotesize
+  \renewcommand{\arraystretch}{1.26}
+  \setlength{\tabcolsep}{7.5pt}
+  \begin{tabular}{@{}l r r r r r@{}}
+    \toprule
+    \rowcolor{TblHead}
+    \textbf{Linear Attention Operator} & \textbf{Params} & \textbf{Val Rel-MSE ($\downarrow$)} & \textbf{Val Rel-$L_2$ ($\downarrow$)} & \textbf{Val Cosine ($\uparrow$)} & \textbf{Train Time (s)} \\
+    \midrule
+    \code{ELU+1} (raw, zero-shot) & 0 & 0.9223 & 0.8368 & 0.7213 & 14.8 \\
+    \code{ELU+1} + Affine Calib. & 38,912 & 0.3926 & 0.5881 & 0.8089 & 199.5 \\
+    \code{Hedgehog} (Symmetric Softmax) & 2,568,496 & 0.4634 & 0.6506 & 0.7688 & 228.3 \\
+    \rowcolor{TblHighlight}
+    \textbf{\code{PolaFormer-Pure} (3D Polarity)} & \textbf{97,584} & \textbf{0.3733} & \textbf{0.5606} & \textbf{0.8394} & 258.3 \\
+    \bottomrule
+  \end{tabular}
+  \caption{Stage-1 layerwise Attention Transfer shootout across 19 linearized global layers (3 disjoint validation scenes). \code{PolaFormer-Pure} achieves the lowest approximation error and highest cosine fidelity (0.8394) with 26$\times$ fewer parameters than Hedgehog.}
+  \label{tab:stage1}
+\end{table}
+
+Raw \code{ELU+1} loses substantial directional fidelity (0.7213 cosine). Adding lightweight affine calibration cuts relative MSE by 57.4\% (0.9223 $\to$ 0.3926). Surprisingly, \textbf{Hedgehog}---despite having \textbf{2.57M} parameters---underperforms even calibrated \code{ELU+1} (0.4634 MSE, 0.7688 cosine) because its dense $d \times d$ projection matrices overfit/under-converge in short 250-step adaptation. By contrast, \textbf{PolaFormer-Pure} wins decisively on every metric (\textbf{0.3733} Rel-MSE, \textbf{0.5606} Rel-$L_2$, \textbf{0.8394} Cosine) with only \textbf{97.6K parameters}, validating that preserving signed positive/negative query--key polarity with bounded power sharpening is uniquely suited to 3D geometric features.
+
+\subsection{End-to-End Zero-Shot 3D Evaluation \& Controlled Ablations}
+Table~\ref{tab:part_e_main} presents our complete 7-way zero-shot evaluation comparing VGGT-1B against six LinearVGGT variants spanning operator choice (\code{ELU+1}, \code{Hedgehog}, \code{PolaFormer-Pure}) and layer placement (\code{Spectral-5}, \code{Uniform-5}, \code{Reverse-5}, and our Flagship \code{Spectral-8} \code{[L10--L16, L19]}). All models are trained \emph{exclusively} on unlabeled disjoint scenes and evaluated zero-shot.
+
+\begin{table}[htbp]
+  \centering
+  \sffamily\scriptsize
+  \renewcommand{\arraystretch}{1.28}
+  \setlength{\tabcolsep}{3.8pt}
+  \begin{tabular}{@{}l c r r r r r r r@{}}
+    \toprule
+    \rowcolor{TblHead}
+    \textbf{Model (Softmax Layers)} & \textbf{Op.} & \textbf{\code{heads}} & \textbf{\code{fr1\_desk}} & \textbf{\code{office} 32} & \textbf{\code{office} 100} & \textbf{\code{office} 200} & \textbf{Time (s)} & \textbf{Speedup} \\
+    \rowcolor{TblHead}
+    & & \textbf{ATE/AUC30} & \textbf{ATE/AUC30} & \textbf{ATE/AUC30} & \textbf{ATE/AUC30} & \textbf{ATE/AUC30} & \textbf{($N=200$)} & \textbf{($N=200$)} \\
+    \midrule
+    VGGT-1B (All 24) & SM & 1.62 / 89.23 & 1.92 / 91.47 & 3.04 / 95.17 & 3.34 / 94.79 & 3.68 / 94.43 & 56.10 & 1.00$\times$ \\
+    \arrayrulecolor{Hairline}\midrule
+    Reverse-5 (\code{0,1,21--23}) & HH & 21.00 / 24.86 & 60.99 / 14.01 & 142.7 / 9.68 & 160.6 / 7.95 & 162.7 / 5.31 & 18.83 & 2.98$\times$ \\
+    Uniform-5 (\code{2,7,12,17,22}) & HH & 13.22 / 39.69 & 55.14 / 16.99 & 100.6 / 20.99 & 107.1 / 18.17 & 128.2 / 10.75 & 18.83 & 2.98$\times$ \\
+    \midrule
+    Spectral-5 (\code{11--15}), $r=16$ & ELU & 2.46 / 86.86 & 3.52 / 85.40 & 9.28 / 89.42 & 9.65 / 88.54 & 14.47 / 84.48 & \textbf{18.68} & \textbf{3.00$\times$} \\
+    Spectral-5 (\code{11--15}), $r=16$ & HH & 2.32 / 87.04 & 3.71 / 83.42 & 10.03 / 90.79 & 10.01 / 89.61 & 12.81 / 86.68 & 18.92 & 2.97$\times$ \\
+    Spectral-5 (\code{11--15}), $r=16$ & Pola & 1.93 / 88.34 & 3.19 / 85.33 & 8.36 / 91.68 & 9.66 / 89.56 & 13.03 / 86.16 & 19.22 & 2.92$\times$ \\
+    \arrayrulecolor{DeepNavy!50}\midrule
+    \rowcolor{TblHighlight}
+    \textbf{Flagship Spectral-8} (\code{10--16,19}, $r=24$) & \textbf{Pola} & \textbf{1.46 / 89.41} & \textbf{2.53 / 86.92} & \textbf{3.92 / 94.35} & \textbf{3.85 / 94.55} & \textbf{4.96 / 93.20} & \textbf{24.94} & \textbf{2.25$\times$} \\
+    \arrayrulecolor{black}\bottomrule
+  \end{tabular}
+  \caption{Complete 7-way zero-shot 3D benchmark (ATE RMSE in cm $\downarrow$ / Pose AUC@30 in \% $\uparrow$; runtime in s $\downarrow$). Operators: SM = Softmax, HH = Hedgehog, ELU = ELU+1, Pola = PolaFormer-Pure. Highlighted Flagship row denotes best hybrid result; on \code{heads}, Flagship beats the VGGT-1B teacher on both ATE and AUC@30.}
+  \label{tab:part_e_main}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../../outputs/part_e_summary/part_e_ablation_comparison.png}
+  \caption{Controlled 5-layer placement \& operator ablation: Spectral-5 outperforms Uniform-5 and Reverse-5 by +75.9\% to +81.4\% AUC@30 at $N=200$, while Flagship Spectral-8 closes the gap to VGGT-1B.}
+  \label{fig:part_e_ablation}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../../outputs/part_e_summary/part_e_pareto_scaling.png}
+  \caption{Pareto accuracy--latency frontier and multi-view scaling ($N=32 \to 200$). Flagship Spectral-8 achieves 2.25$\times$ speedup (24.94\,s vs.\ 56.10\,s) with near-lossless 93.20\% AUC@30.}
+  \label{fig:part_e_pareto}
+\end{figure}
+
+\begin{takeawaybox}{Key Finding 3 — Causal Proof of Spectral Placement \& Near-Lossless 2.25$\times$ Speedup}
+  Under an identical 5-layer Softmax budget and Hedgehog operator, spectral placement (\code{Spectral-5}: \code{L11--L15}) delivers \textbf{+75.93\% AUC@30} over \code{Uniform-5} and \textbf{+81.37\% AUC@30} over \code{Reverse-5} at $N=200$ (86.68\% vs.\ 10.75\% / 5.31\%). Extending to \textbf{Flagship Spectral-8} (\code{PolaFormer-Pure}, \code{L10--L16, L19}, LoRA $r=24$) achieves \textbf{2.25$\times$ end-to-end speedup} at $N=200$ (24.94\,s vs.\ 56.10\,s) with \textbf{93.20\% AUC@30} and \emph{outperforms VGGT-1B zero-shot} on both \code{heads} and dynamic \code{walking\_xyz}.
+\end{takeawaybox}
+
+Three decisive conclusions emerge from Table~\ref{tab:part_e_main} and Figures~\ref{fig:part_e_ablation}--\ref{fig:part_e_pareto}:
+\begin{enumerate}
+  \item \textbf{Spectral Placement Is Decisive (+75.9\% to +81.4\% AUC@30):} Holding the exact same 5-layer Softmax budget and Hedgehog operator constant, \code{Reverse-5} (\code{[0,1,21--23]}) and \code{Uniform-5} (\code{[2,7,12,17,22]}) suffer catastrophic 3D collapse at $N=200$ (\textbf{5.31\%} and \textbf{10.75\%} AUC@30; 162.7\,cm and 128.2\,cm ATE). Moving those exact 5 Softmax layers onto our SVD-identified epipolar core (\code{Spectral-5}: \code{[11--15]}) rockets AUC@30 to \textbf{86.68\%} (\textbf{+75.93\%} over Uniform-5, \textbf{+81.37\%} over Reverse-5) at \textbf{2.97$\times$ speedup} (18.92\,s vs.\ 56.10\,s).
+  \item \textbf{Flagship Spectral-8 Achieves Near-Lossless 2.25$\times$ Acceleration:} Adding the two epipolar shoulders (\code{L10, L16}) and the Frame-0 anchor layer (\code{L19}) with \code{PolaFormer-Pure} and LoRA $r=24$ reduces \code{long\_office} $N=200$ ATE by \textbf{62\%} relative to Spectral-5 (\textbf{4.96\,cm} vs.\ 13.03\,cm), restoring \textbf{93.20\% AUC@30} (within 1.23\,pp of VGGT-1B's 94.43\%) and \textbf{94.55\% AUC@30} at $N=100$ (within 0.24\,pp of VGGT-1B's 94.79\%) while cutting $N=200$ inference time from \textbf{56.10\,s to 24.94\,s (2.25$\times$ speedup)}---and $N=100$ from \textbf{16.11\,s to 8.51\,s (1.89$\times$)}. Figure~\ref{fig:flagship_vis} illustrates the clean 200-view camera trajectory and dense 3D reconstruction produced by Flagship Spectral-8.
+  \item \textbf{Zero-Shot Regularization Gains Over VGGT-1B:} Remarkably, on two out-of-distribution benchmarks, Flagship LinearVGGT \emph{surpasses its frozen VGGT-1B teacher}: on 7-Scenes \code{heads/seq-01} (\textbf{1.46\,cm} vs.\ 1.62\,cm ATE; \textbf{89.41\%} vs.\ 89.23\% AUC@30; \textbf{39.04\%} vs.\ 38.66\% AUC@5), and on dynamic TUM \code{walking\_xyz} (\textbf{1.31\,cm} vs.\ 1.50\,cm ATE; \textbf{90.29\%} vs.\ 88.77\% AUC@30; \textbf{50.30\%} vs.\ 49.18\% AUC@5). We attribute this to the low-rank inductive bias of linear attention in early/late layers suppressing spurious dynamic-object distractors while \code{L10--L16, L19} retain exact static epipolar constraints.
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.96\textwidth]{../../outputs/eval_hybrid/flagship_polaformer_spectral8_r24/vis_rgbd_dataset_freiburg3_long_office_household_s2_n200.png}
+  \caption{Qualitative zero-shot 200-view reconstruction on TUM \code{fr3\_long\_office\_household} by Flagship LinearVGGT (\code{PolaFormer-Pure} + Spectral-8 \code{[L10--L16, L19]}, 24.94\,s, 2.25$\times$ speedup): 4.96\,cm ATE RMSE, $1.00^\circ$ mean rotation error, and 93.20\% AUC@30 across the full room loop.}
+  \label{fig:flagship_vis}
+\end{figure}

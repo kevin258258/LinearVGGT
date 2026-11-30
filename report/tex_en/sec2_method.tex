@@ -1,0 +1,57 @@
+% Section 2: Methodology (Part A Harness & Part E LinearVGGT)
+
+\section{Methodology}
+
+\subsection{Part A: Unified Multi-View Benchmarking and Evaluation Metrics}
+To ensure a fair, reproducible comparison between classical incremental SfM (\code{pycolmap} 3.x with SIFT + exhaustive/sequential matching + global BA) and feed-forward neural reconstruction (\code{VGGT-1B}, BF16), we implement a standardized evaluation pipeline (\code{src/datasets.py}, \code{src/metrics.py}) that consumes identical RGB frame subsets and ground-truth poses/depths across TUM RGB-D and 7-Scenes.
+
+Because monocular SfM and uncalibrated feed-forward models recover trajectories up to an unknown global similarity transform, we align predicted camera centers $\{\hat{c}_i\}_{i=1}^M$ to ground-truth camera centers $\{c_i\}_{i=1}^M$ via closed-form \textbf{Umeyama $\mathrm{Sim}(3)$ alignment}~\cite{umeyama1991least}:
+\begin{equation}
+  (s^*, R^*, t^*) = \arg\min_{s > 0,\; R \in \mathrm{SO}(3),\; t \in \mathbb{R}^3} \sum_{i=1}^{M} \left\| c_i - \left(s R \hat{c}_i + t\right) \right\|_2^2.
+\end{equation}
+We report five complementary pose and geometry metrics:
+\begin{enumerate}
+  \item \textbf{Registration Rate (\% $\uparrow$):} Fraction of input views successfully localized ($M / N$). VGGT always registers 100\%, whereas COLMAP may drop views or fail completely.
+  \item \textbf{ATE RMSE (cm $\downarrow$):} Root-mean-square Absolute Trajectory Error after $\mathrm{Sim}(3)$ alignment, along with mean rotation error (\code{Rot Mean}, deg $\downarrow$) and Relative Pose Error (RPE).
+  \item \textbf{Relative Pose AUC@5 / 15 / 30 (\% $\uparrow$):} Over all $\binom{M}{2}$ view pairs, we compute relative rotation error $e_R$ and relative translation direction error $e_t$ (in degrees), and integrate the cumulative recall curve of $\max(e_R, e_t)$ up to thresholds $5^\circ$, $15^\circ$, and $30^\circ$.
+  \item \textbf{3D Geometry Accuracy, Completeness, and Chamfer Distance (cm $\downarrow$):} Predicted 3D points (VGGT dense points filtered at the 50th confidence percentile; COLMAP sparse triangulated points) are transformed by $(s^*, R^*, t^*)$ and compared against the ground-truth RGB-D point cloud via bidirectional nearest-neighbor distances (Accuracy = pred $\to$ GT; Completeness = GT $\to$ pred; Chamfer = mean of both).
+  \item \textbf{Runtime (s $\downarrow$) \& Peak VRAM (GB $\downarrow$):} Wall-clock inference time (CUDA-synchronized) and \code{torch.cuda.max\_memory\_allocated()}.
+\end{enumerate}
+
+\subsection{Part E: 24-Layer Spectral and Entropy Diagnostics}
+Before modifying VGGT's 24 global attention blocks (\code{global\_blocks[0..23]}), we ask a foundational question: \emph{do all 24 global layers require quadratic Softmax attention?} On two multi-view scenes (\code{kitchen} and \code{room}, $N=8$, $L \approx 8{,}000$ tokens), we hook every global attention layer $l \in \{0,\dots,23\}$ and extract exact attention matrices $A^{(l,h)} \in \mathbb{R}^{L \times L}$ across all $H=16$ heads (subsampling 512 query rows for tractable exact SVD). For each layer, we measure four structural signatures:
+\begin{itemize}
+  \item \textbf{Effective Rank (\code{erank}) \& 90\%-Energy Rank (\code{r90}):} From singular values $\{\sigma_k\}$ of $A^{(l,h)}$, let $p_k = \sigma_k / \sum_j \sigma_j$; then $\mathrm{erank} = \exp(-\sum_k p_k \log p_k)$ and \code{r90} is the minimum rank capturing 90\% of squared Frobenius energy. Low \code{r90} implies the attention map lies in a low-dimensional subspace well-approximated by linear kernels.
+  \item \textbf{Normalized Shannon Entropy (\code{ent}) \& Top-16 Concentration (\code{top16}):} Mean row entropy normalized by $\log L$, and the fraction of attention weight concentrated in the top-16 key tokens. Sharp epipolar matching yields low entropy and high \code{top16}.
+  \item \textbf{Frame-0 Anchor Mass (\code{f0}):} Fraction of attention mass directed to tokens in Frame~0, which defines VGGT's canonical world coordinate origin.
+\end{itemize}
+
+As detailed in Section~\ref{sec:spectral}, these diagnostics reveal a striking three-phase structure that directly dictates our \textbf{Spectral-Guided Hybrid} layer placement: keeping Softmax exclusively on high-rank epipolar layers (\code{L10--L16}) and the Frame-0 broadcast anchor (\code{L19}), while linearizing the remaining 16/24 layers.
+
+\subsection{Bidirectional Linear Attention Cores with FP32 Accumulation}
+In every linearized global block $l \in \mathcal{L}_{\text{lin}}$, we preserve VGGT's pretrained \code{qkv}, \code{q\_norm}, \code{k\_norm}, 2D RoPE, and output projection \code{proj}, replacing only the inner \code{F.scaled\_dot\_product\_attention} call with an $\mathcal{O}(L d_{\text{feat}} d)$ bidirectional linear core (\code{src/linear\_attn.py}). Because multi-view sequences reach $L = 200 \times 1{,}041 \approx 2.08 \times 10^5$ tokens, standard BF16 summation over $L$ causes severe numerical underflow and denominator drift. We therefore execute the KV state accumulation $S = \phi(K)^\top V \in \mathbb{R}^{d_{\text{feat}} \times d}$ and normalizer $z = \sum_{j=1}^L \phi(K_j)$ strictly in \textbf{FP32}:
+\begin{equation}
+  \mathrm{Attn}_{\text{lin}}(Q, K, V) = \frac{\phi(Q)\left(\phi(K)^\top V\right)}{\max(\phi(Q) z,\; \epsilon)}, \qquad \epsilon = 10^{-6}.
+\end{equation}
+We implement and benchmark three distinct bidirectional feature maps $\phi(\cdot)$, each paired with a lightweight per-head affine output calibration ($\mathrm{scale} \cdot y + \mathrm{bias}$):
+\begin{enumerate}
+  \item \textbf{ELU+1 (Baseline)}~\cite{katharopoulos2020linear}: Parameter-free map $\phi(x) = \mathrm{ELU}(x / \sqrt{d}) + 1$ (38.9K calibration parameters across 19 layers).
+  \item \textbf{Hedgehog / LoLCATs}~\cite{zhang2024hedgehog}: Per-head learnable linear projection $W_h \in \mathbb{R}^{d \times d}$, $b_h \in \mathbb{R}^d$ with symmetric softmax map $\phi(x) = [\mathrm{softmax}(x W_h + b_h),\; \mathrm{softmax}(-x W_h - b_h)] \in \mathbb{R}^{2d}$ (2.57M parameters across 19 layers).
+  \item \textbf{PolaFormer-Pure (3D Variant)}~\cite{meng2025polaformer}: We adapt PolaFormer for unstructured 3D multi-view tokens by removing its 2D depthwise convolution (which assumes a single 2D image grid) and retaining its polarity-aware power kernel. Scaled queries and keys are split into positive and negative polarities, sharpened by a learnable bounded per-channel power $p \in [1, 3.5]$ with per-token $L_1$ normalization for rock-solid gradient stability:
+  \begin{equation}
+    x^+ = \frac{(\mathrm{ReLU}(x) + \delta)^p}{\|x\|_p}, \qquad x^- = \frac{(\mathrm{ReLU}(-x) + \delta)^p}{\|x\|_p}.
+  \end{equation}
+  Same-sign ($q^+ k^+ + q^- k^-$) and opposite-sign ($q^+ k^- + q^- k^+$) interactions are weighted by learnable positive parameters $(g_s, g_o)$ and fused into a \emph{single} $2d$-feature FP32 KV GEMM, requiring only \textbf{97.6K parameters} across 19 layers (26$\times$ fewer than Hedgehog) while capturing signed geometric correlations.
+\end{enumerate}
+
+\subsection{Two-Stage Unlabeled Self-Distillation and Strict R2 Disjoint Protocol}
+Training a 1.2B-parameter 3D foundation model from scratch is prohibitive, and using ground-truth labels from benchmark scenes would violate zero-shot integrity. We therefore design a \textbf{strictly R2-disjoint, fully unlabeled} two-stage adaptation pipeline:
+\begin{itemize}
+  \item \textbf{Disjoint Unlabeled Dataset:} Using \code{scripts/prepare\_distill\_data.py}, we assemble \textbf{14 training scenes (4,080 RGB frames)} and \textbf{3 validation scenes (641 RGB frames)} from TUM RGB-D (\code{fr1\_360}, \code{fr1\_plant}, \code{fr1\_room}, \code{fr1\_teddy}, \code{fr2\_desk}, \code{fr3\_teddy}; val: \code{fr3\_cabinet}), 7-Scenes (\code{stairs/seq-01..05}; val: \code{seq-06}), and VGGT example scenes (\code{kitchen}, \code{llff\_fern}, \code{llff\_flower}; val: \code{room}), resized to $518 \times 392$. An automated token-exclusion guard verifies \emph{zero overlap} with all 5 evaluation scenes (\code{fr1\_desk}, \code{fr3\_long\_office\_household}, \code{fr3\_walking\_xyz}, \code{fr3\_structure\_notexture\_near}, \code{heads/seq-01}). No ground-truth poses or depths are ever used during training.
+  \item \textbf{Stage 1 --- Layerwise Attention Transfer:} Freezing all VGGT weights, we train only the linear attention cores and affine calibrators (250 steps, $N=12$ views, AdamW \code{lr=3e-3}) to directly match the frozen Softmax teacher's attention output at each linearized layer via combined relative MSE and cosine similarity loss.
+  \item \textbf{Stage 2 --- End-to-End LoRA Self-Distillation:} Initializing from Stage~1, we inject low-rank adapters (\textbf{LoRA}, rank $r=16$ for 5-layer ablations, $r=24, \alpha=48$ for our Flagship Spectral-8 model) into the \code{qkv} and \code{proj} matrices of the global blocks and distill the student's final predictions against the frozen VGGT-1B teacher on unlabeled 12-view clips (800 steps for Flagship, effective batch size 4 on $2\times$ H20, \code{lr=3e-4} with $2\times$ multiplier on linear cores):
+  \begin{equation}
+    \mathcal{L}_{\text{distill}} = 5.0\,\mathcal{L}_{\text{pose}} + 1.0\,\mathcal{L}_{\text{log-depth}} + 1.0\,\mathcal{L}_{\text{pts}} + 0.5\,\mathcal{L}_{\text{feat}},
+  \end{equation}
+  where $\mathcal{L}_{\text{pose}}$, $\mathcal{L}_{\text{pts}}$, and $\mathcal{L}_{\text{feat}}$ are Smooth-$L_1$ losses on camera pose encodings, world 3D pointmaps, and final aggregator features, and $\mathcal{L}_{\text{log-depth}}$ is an $L_1$ loss on log-depth maps.
+\end{itemize}

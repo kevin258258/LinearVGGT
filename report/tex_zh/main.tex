@@ -1,0 +1,230 @@
+\documentclass[10.5pt,a4paper,fontset=none]{ctexart}
+
+% ==================== 宽敞留白与高呼吸感版心 ====================
+\usepackage[a4paper, left=2.65cm, right=2.65cm, top=2.5cm, bottom=2.5cm, headheight=18pt]{geometry}
+\linespread{1.38}
+\setlength{\parskip}{7pt}
+\setlength{\parindent}{0pt}
+\setlength{\emergencystretch}{2.5em}
+
+% ==================== 轻盈书刊级字体搭配（思源宋体正文 + 思源黑体标题） ====================
+\usepackage{fontspec}
+\usepackage{xeCJK}
+\setmainfont{Noto Serif}[Scale=0.96]
+\setsansfont{Noto Sans}[Scale=0.94]
+\setmonofont{DejaVu Sans Mono}[Scale=0.84]
+\setCJKmainfont{Source Han Serif CN}[
+  BoldFont={Source Han Serif CN SemiBold},
+  ItalicFont={Source Han Serif CN Light}
+]
+\setCJKsansfont{Noto Sans CJK SC}[
+  BoldFont={Noto Sans CJK SC Bold}
+]
+\setCJKmonofont{Noto Sans CJK SC}[Scale=0.88]
+
+% ==================== 数学、图表、TikZ 杂志级几何视觉宏包 ====================
+\usepackage{amsmath,amssymb,amsfonts,bm}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{colortbl}
+\usepackage[table]{xcolor}
+\usepackage{tikz}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage[colorlinks=true, linkcolor=CobaltBlue, citecolor=CobaltBlue, urlcolor=CobaltBlue]{hyperref}
+
+% ==================== Swiss Editorial / McKinsey 现代高对比色板 ====================
+\definecolor{Charcoal}{HTML}{0F172A}      % 极深炭黑主标题
+\definecolor{CobaltBlue}{HTML}{2563EB}    % 鲜明现代科技蓝（核心视觉锚点）
+\definecolor{DeepNavy}{HTML}{14365D}      % 深靛蓝（兼容各章节宏）
+\definecolor{AccentTeal}{HTML}{2563EB}    % 统一为高纯度钴蓝点缀
+\definecolor{LeadBlue}{HTML}{5A789A}      % 优雅浅蓝灰导语色
+\definecolor{SoftIce}{HTML}{F0F5FC}       % 轻盈冰蓝卡片底色
+\definecolor{TblHead}{HTML}{EDF3FA}       % 表格浅冰蓝表头
+\definecolor{TblHighlight}{HTML}{E6F0FD}  % 旗舰行淡钴蓝高亮
+\definecolor{MutedSlate}{HTML}{52657A}    % 次级灰蓝说明文字
+\definecolor{Hairline}{HTML}{D6E1EE}      % 极细冷灰分隔线
+\definecolor{BodyInk}{HTML}{1F2937}       % 柔和深灰黑正文（降低视觉压迫）
+
+\AtBeginDocument{\color{BodyInk}}
+
+% ==================== 杂志级章节标题：极简蓝圈数字徽章 + 炭黑大号黑体 ====================
+\newcommand{\secbadge}[1]{%
+  \tikz[baseline=(char.base)]{%
+    \node[shape=circle, draw=CobaltBlue!65, fill=SoftIce, line width=0.85pt,
+          inner sep=2.2pt, minimum size=17pt,
+          font=\sffamily\bfseries\small\color{CobaltBlue}] (char) {#1};%
+  }%
+}
+
+\titleformat{\section}
+  {\sffamily\bfseries\fontsize{15}{20}\selectfont\color{Charcoal}}
+  {\secbadge{\thesection}}{0.65em}{}
+  [\vspace{5pt}{\color{Hairline}\titlerule[0.6pt]}]
+\titlespacing*{\section}{0pt}{24pt plus 4pt minus 2pt}{12pt plus 2pt}
+
+\titleformat{\subsection}
+  {\sffamily\bfseries\fontsize{11.8}{16}\selectfont\color{Charcoal}}
+  {\color{CobaltBlue}\thesubsection}{0.6em}{}
+\titlespacing*{\subsection}{0pt}{16pt plus 3pt minus 2pt}{6pt plus 1.5pt}
+
+\titleformat{\subsubsection}
+  {\sffamily\bfseries\normalsize\color{LeadBlue}}
+  {\thesubsubsection}{0.5em}{}
+\titlespacing*{\subsubsection}{0pt}{11pt plus 2pt minus 1pt}{4pt plus 1pt}
+
+% ==================== 极简杂志页眉与页脚 ====================
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{Hairline}\leaders\hrule height \headrulewidth\hfill}}
+\fancyhead[L]{\sffamily\footnotesize\color{LeadBlue}LINEARVGGT \;\textperiodcentered\; 频谱引导混合线性化加速}
+\fancyhead[R]{\sffamily\footnotesize\color{MutedSlate}SUSTech AI206 (2026 秋季) · Track 2}
+\fancyfoot[R]{\sffamily\bfseries\footnotesize\color{Charcoal}\thepage}
+\fancyfoot[L]{\sffamily\footnotesize\color{MutedSlate}多视角三维重建系统评测与次二次加速}
+
+\fancypagestyle{firstpage}{
+  \fancyhf{}
+  \renewcommand{\headrulewidth}{0pt}
+}
+
+% ==================== 图注、列表与表格辅助宏 ====================
+\captionsetup{
+  labelfont={sf,bf,small,color=CobaltBlue},
+  textfont={small,color=MutedSlate},
+  justification=justified,
+  singlelinecheck=false,
+  labelsep=space,
+  skip=8pt
+}
+\setlist[itemize]{leftmargin=1.35em, itemsep=4.5pt, topsep=4pt, parsep=1.5pt, label={\color{CobaltBlue}\tiny$\blacksquare$}}
+\setlist[enumerate]{leftmargin=1.55em, itemsep=5pt, topsep=4pt, parsep=1.5pt}
+
+\newcommand{\code}[1]{{\ttfamily\small\color{DeepNavy}#1}}
+\newcommand{\tblhdr}[1]{{\sffamily\bfseries\color{Charcoal}#1}}
+
+% ==================== 杂志风无框高对比核心洞见卡片 ====================
+\newtcolorbox{keyfinding}[2][CobaltBlue]{
+  enhanced,
+  breakable,
+  arc=3pt,
+  colback=SoftIce,
+  colframe=SoftIce,
+  boxrule=0pt,
+  borderline west={3.5pt}{0pt}{CobaltBlue},
+  left=13pt, right=13pt, top=10pt, bottom=10pt,
+  before skip=12pt, after skip=12pt,
+  title={\sffamily\bfseries\small\color{CobaltBlue}#2},
+  coltitle=CobaltBlue,
+  attach title to upper={\par\vspace{4pt}},
+  fontupper=\small\linespread{1.35}\selectfont\color{Charcoal}
+}
+
+% ==================== 封面高对比指标色块宏（McKinsey 几何拼贴风） ====================
+\newcommand{\metricblock}[4]{%
+  \begin{tcolorbox}[
+    enhanced, arc=2.5pt,
+    colback=#1, colframe=#1, boxrule=0pt,
+    left=10pt, right=9pt, top=8pt, bottom=8pt,
+    height=2.35cm, valign=center, before skip=0pt, after skip=0pt
+  ]
+    \raggedright
+    {\sffamily\bfseries\fontsize{18}{21}\selectfont\color{#2}#3}\par\vspace{3pt}
+    {\sffamily\scriptsize\linespread{1.25}\selectfont\color{#2}#4}
+  \end{tcolorbox}%
+}
+
+\begin{document}
+\thispagestyle{firstpage}
+
+% ==================== 第 1 页：Swiss Editorial / McKinsey 杂志级封面页 ====================
+{\sffamily\bfseries\footnotesize\color{CobaltBlue}
+  \secbadge{T2}\hspace{0.5em}南方科技大学 \;\textperiodcentered\; AI206 计算机视觉课程研究报告（2026 秋季）}
+
+\vspace{10pt}
+{\sffamily\bfseries\fontsize{21}{27.5}\selectfont\color{Charcoal}
+  频谱引导的混合线性化 VGGT：\\
+  多视角三维重建的系统评测与次二次加速}
+
+\vspace{7pt}
+{\sffamily\fontsize{11.2}{16.5}\selectfont\color{LeadBlue}
+  通过 24 层奇异值与熵频谱诊断打破 VGGT-1B 的 $O(N^2)$ 全局注意力算力墙——以不足十万线性核参数实现 $2.25\times$ 端到端提速与近无损零样本三维重建。}
+
+\vspace{6pt}
+{\sffamily\footnotesize\color{MutedSlate}
+  Spectral-Guided Hybrid Linearization of VGGT for Scalable Multi-View 3D Reconstruction\\
+  \textbf{方向}：Track 2（多视角位姿与三维结构估计）\quad$\vert$\quad
+  \textbf{形式}：个人独立项目\quad$\vert$\quad
+  \textbf{平台}：NVIDIA H20 (95\,GB)}
+
+\vspace{11pt}
+% ---- 4 联高对比几何数据拼贴矩阵（灵感源自 McKinsey 白皮书色块） ----
+\noindent
+\begin{minipage}[t]{0.242\textwidth}
+  \metricblock{CobaltBlue}{white}{$2.25\times$}{长序列端到端提速\\$N=200$: $56.1\to 24.9\text{s}$}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.242\textwidth}
+  \metricblock{Charcoal}{white}{$93.20\%$}{零样本 Pose AUC@30\\仅较全量教师差 $1.23\;\text{pp}$}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.242\textwidth}
+  \metricblock{SoftIce}{CobaltBlue}{$+75.9\;\text{pp}$}{频谱选层 vs. 均匀选层\\同 5 层预算 $N=200$ 净胜}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.242\textwidth}
+  \begin{tcolorbox}[
+    enhanced, arc=2.5pt, colback=white, colframe=Hairline, boxrule=0.8pt,
+    left=10pt, right=9pt, top=8pt, bottom=8pt,
+    height=2.35cm, valign=center, before skip=0pt, after skip=0pt
+  ]
+    \raggedright
+    {\sffamily\bfseries\fontsize{18}{21}\selectfont\color{Charcoal}$97.6\text{K}$}\par\vspace{3pt}
+    {\sffamily\scriptsize\linespread{1.25}\selectfont\color{MutedSlate}PolaFormer 线性核\\仅占原模型参数 $0.01\%$}
+  \end{tcolorbox}
+\end{minipage}
+
+\vspace{12pt}
+{\color{Hairline}\rule{\linewidth}{0.7pt}}
+\vspace{8pt}
+
+% ---- 左窄右宽非对称瑞士网格摘要（完整落于第 1 页） ----
+\noindent
+\begin{minipage}[t]{0.20\textwidth}
+  \vspace{2pt}
+  {\sffamily\bfseries\normalsize\color{CobaltBlue}摘要}\par\vspace{3pt}
+  {\sffamily\scriptsize\linespread{1.32}\selectfont\color{MutedSlate}
+    EXECUTIVE\\SUMMARY\par\vspace{8pt}
+    \textbf{关键词}\\
+    多视角三维重建\\
+    VGGT-1B\\
+    线性注意力\\
+    奇异值频谱分析\\
+    无标注自蒸馏\\
+    位姿估计}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.76\textwidth}
+  \footnotesize\linespread{1.34}\selectfont
+  以视觉几何基础变换器（VGGT-1B）为代表的前馈三维基础模型，将多视角相机位姿估计与稠密三维几何重建统一至单次端到端前向推理中，显著克服了传统增量式运动恢复结构（SfM）在弱纹理、稀疏视角和动态遮挡下的配准崩溃问题。然而，VGGT-1B 内部 24 层全局跨视角自注意力（Global Attention）具有随视图数量 $N$ 呈二次增长的计算复杂度 $O(N^2)$，在长序列输入下迅速演变为系统性能瓶颈。
+
+  \vspace{4pt}
+  本文围绕“系统评测剖析（Part A）”与“频谱引导混合线性化加速（Part E）”两条主线展开系统研究。在 Part A 中，我们在 TUM RGB-D 与 7-Scenes 共 7 组代表性基准配置上对经典 COLMAP 与 VGGT-1B 进行了严格的 $\mathrm{Sim}(3)$ 对齐评测，并在 NVIDIA H20 上实测拟合出推理延迟二次律 $T(N) = 40.70 N + 1.212 N^2\;\mathrm{ms}$，定量揭示全局注意力占比在 $N=256$ 时高达 $90.54\%$（总耗时 $72.72\;\mathrm{s}$）。
+
+  \vspace{4pt}
+  在 Part E 中，我们首次对 VGGT-1B 全部 24 层全局注意力矩阵实施奇异值分解（SVD）与香农熵频谱诊断，发现其集中呈现“中层高秩几何瓶颈”（L10--L16，L14 有效秩 $\mathrm{eRank}=379.36$、熵 $=0.5449$）与“深层首帧锚定枢纽”（L19，Frame-0 质量达 $0.4793$），而其余浅层与末层均为极低秩（$r_{90}\approx 1\text{--}2$）。据此我们提出 \emph{LinearVGGT}：仅在频谱关键层保留 Softmax，将其余 16--19 层替换为带 FP32 状态累加的双向线性注意力，并在严格场景隔离（R2）的无标注 RGB 语料上完成两阶段自蒸馏。旗舰模型 \code{PolaFormer + Spectral-8} 在 \code{heads} 与 \code{walking\_xyz} 上反超教师，在 $N=200$ 上以 $2.25\times$ 加速（$24.94\;\mathrm{s}$ vs. $56.10\;\mathrm{s}$）保持 $93.20\%$ AUC@30；控制变量消融证实频谱选层较均匀选层（\code{Uniform-5}）与逆向选层（\code{Reverse-5}）带来 $+75.93\;\mathrm{pp}$ 与 $+81.37\;\mathrm{pp}$ 的决定性跃升。
+\end{minipage}
+
+\newpage
+
+% ==================== 正文模块化章节 ====================
+\input{sec1_intro_related}
+\input{sec2_method}
+\input{sec3_exp_part_a}
+\clearpage
+\input{sec4_exp_part_e}
+\input{sec5_conclusion_refs}
+
+\end{document}

@@ -1,0 +1,118 @@
+% 第四章：Part E 频谱引导混合线性化 VGGT 实验与消融
+\section{Part E：频谱引导混合线性化 VGGT 实验与消融}
+\label{sec:part_e}
+
+\subsection{24 层全局注意力频谱/熵结构性发现}
+
+图~\ref{fig:rank_profile} 展示了我们对 VGGT-1B 全部 24 层全局自注意力矩阵执行 SVD 奇异值分解与香农熵统计的结果（在 \code{kitchen} 与 \code{room} 两场景 $N=8$ 上取均值，每层统计全部 16 个注意力头）。结果揭示了极具规律性的\textbf{三段式频谱层级结构}：
+
+\begin{itemize}
+  \item \textbf{浅层低秩特征聚合区（L00--L09）}：L00--L01 的有效秩极低（$\mathrm{eRank} = 16.85 / 22.90$，$r_{90} \approx 1.6$），归一化香农熵接近均匀分布（$0.9788 / 0.9923$）；L02--L09 秩温和抬升（$r_{90} \in [2.1, 12.7]$），但仍维持较高熵值（$0.88\text{--}0.96$），表明浅层主要执行宽泛的全局语义上下文混合。
+  \item \textbf{中层高秩几何瓶颈区（L10--L16）}：从 L10 开始频谱特征发生断崖式跃迁，并在 \textbf{L11--L15} 形成尖锐的高秩低熵核心带，尤以 \textbf{L14} 达到全网极值——有效秩 $\mathrm{eRank}$ 高达 \textbf{$379.36$}、$r_{90} = 189.66$、归一化熵骤降至 \textbf{$0.5449$}、Top-16 权重集中度飙升至 \textbf{$46.48\%$}。这意味着 VGGT 将最关键的跨视角精细点对应与三角化约束高度浓缩于中层少数层中，任何低秩线性核在此处近似都会直接摧毁几何精度。
+  \item \textbf{深层低秩广播与首帧锚定枢纽（L17--L23）}：L17 之后有效秩瞬间塌缩回极低水平（L18/L22 的 $\mathrm{eRank}$ 仅 $4.73 / 4.50$，$r_{90} \approx 1.00$，熵 $>0.97$）。唯独 \textbf{L19} 呈现出显著的功能特异性：其首帧锚定质量（Frame-0 Mass）飙升至全网最高的 \textbf{$0.4793$}（近半数跨帧注意力直指参考帧 0），承担将全部视角对齐至第 0 帧世界坐标系的关键锚定职责。
+\end{itemize}
+
+\begin{keyfinding}[AccentTeal]{核心发现 2：VGGT-1B 24 层全局注意力的三段式频谱层级结构}
+  VGGT-1B 的跨视角几何推理并非均匀分布于 24 层，而是高度浓缩于\textbf{中层高秩低熵几何瓶颈（L10--L16，L14 $\mathrm{eRank}=379.36$）}与\textbf{深层首帧锚定枢纽（L19，Frame-0 Mass $= 0.4793$）}；其余 16 层均呈极低秩高熵分布（$r_{90} \approx 1\text{--}2$）。据此，我们设计了 \code{Spectral-5}（保留 \code{[L11--L15]}，线性化 $79.2\%$）与旗舰 \code{Spectral-8}（保留 \code{[L10--L16, L19]}，线性化 $66.7\%$）两套混合架构。
+\end{keyfinding}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.98\textwidth]{../../outputs/rank_analysis/global_attn_24layer_profile.png}
+  \caption{VGGT-1B 全部 24 层全局自注意力的 SVD 有效秩（$\mathrm{eRank}$ / $r_{90}$）、归一化香农熵、Top-16 质量与首帧锚定质量（Frame-0 Mass）频谱画像，清晰揭示中层高秩几何瓶颈（L10--L16）与深层首帧锚定枢纽（L19）。}
+  \label{fig:rank_profile}
+\end{figure}
+
+\subsection{Stage 1：四算子逐层注意力迁移擂台赛}
+
+为在端到端蒸馏前公平筛选最具几何表达力的双向线性核，我们在 R2 严格隔离的 14 训练场景 / 3 验证场景上开展了 Stage 1 逐层注意力迁移擂台赛，对比无参数基线 \code{elu\_raw}、带逐通道仿射校准的 \code{elu}、\code{polaformer\_v2}（PolaFormer-Pure）与 \code{hedgehog\_v2}。表~\ref{tab:stage1} 给出了验证集汇总结果：
+\begin{itemize}
+  \item 未经校准的 \code{elu\_raw} 验证集相对 MSE 高达 $0.9223$，余弦相似度仅 $0.7213$，直接替换必然导致特征塌缩；
+  \item 仅需引入 $38.9\mathrm{K}$ 仿射校准参数，\code{elu} 即可将 Rel-MSE 砍半至 $0.3926$（Cos $0.8089$）；
+  \item \textbf{\code{polaformer\_v2}（PolaFormer-Pure）以仅 $97.6\mathrm{K}$ 参数全面胜出}，取得最低的 Rel-MSE（\textbf{$0.3733$}）、最低的 Rel-L2（\textbf{$0.5606$}）与最高的余弦相似度（\textbf{$0.8394$}），凭借正负极性拆分与可学习有界幂次显著恢复了注意力尖锐度；
+  \item 参数量最大（$2.57\mathrm{M}$）的 \code{hedgehog\_v2} 反而出现明显过拟合趋势（Rel-MSE $0.4634$，Cos $0.7688$），说明高维特征投影在有限无标注多视角语料下不如物理结构先验更强的极性幂次核泛化性好。
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Stage 1 逐层注意力迁移（Attention Transfer）四算子验证集擂台赛对比。PolaFormer-Pure 以极低参数量在全部三项保真度指标上夺冠。}
+  \label{tab:stage1}
+  \renewcommand{\arraystretch}{1.28}
+  \setlength{\tabcolsep}{7pt}
+  \small
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    \rowcolor{TblHead}
+    \tblhdr{线性核算子} & \tblhdr{可训练参数量} & \tblhdr{Val Rel-MSE ($\downarrow$)} & \tblhdr{Val Rel-L2 ($\downarrow$)} & \tblhdr{Val Cosine ($\uparrow$)} & \tblhdr{训练耗时 (s)} \\
+    \midrule
+    \code{elu\_raw}（无校准）     & 0                & 0.9223          & 0.8368          & 0.7213          & 14.8 \\
+    \code{elu}（仿射校准）        & 38,912           & 0.3926          & 0.5881          & 0.8089          & 199.5 \\
+    \rowcolor{TblHighlight}
+    \textbf{\code{polaformer\_v2}} & \textbf{97,584}  & \textbf{0.3733} & \textbf{0.5606} & \textbf{0.8394} & 258.3 \\
+    \code{hedgehog\_v2}           & 2,568,496        & 0.4634          & 0.6506          & 0.7688          & 228.3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{完整 7 路零样本三维评测与消融总表}
+
+完成 Stage 2 端到端 LoRA 无标注自蒸馏后，我们在全部未见过的评测场景上进行了严格的零样本三维评估。表~\ref{tab:part_e_main} 汇总了全量 VGGT-1B 教师与 6 路 LinearVGGT 混合变体（共 7 路模型）的完整结果，图~\ref{fig:part_e_ablation} 与图~\ref{fig:part_e_pareto} 分别展示了消融柱状对比与精度-延迟 Pareto 缩放前沿。
+
+\begin{table}[htbp]
+  \centering
+  \caption{Part E 完整 7 路模型零样本三维评测与消融总表。各场景指标格式为“ATE RMSE (cm$\downarrow$) / AUC@30 (\%$\uparrow$)”，耗时与加速比统计自 \code{office}（$N=200$）。\code{Spectral-8} 保留 \code{[L10--L16, L19]}；\code{Spectral-5} 保留 \code{[L11--L15]}；\code{Uniform-5} 为 \code{[2,7,12,17,22]}；\code{Reverse-5} 为 \code{[0,1,21,22,23]}。}
+  \label{tab:part_e_main}
+  \renewcommand{\arraystretch}{1.28}
+  \setlength{\tabcolsep}{3.6pt}
+  \scriptsize
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    \rowcolor{TblHead}
+    \tblhdr{模型配置（Softmax 层 / 秩）} & \tblhdr{\code{heads}32} & \tblhdr{\code{desk}32} & \tblhdr{\code{office}32} & \tblhdr{\code{office}100} & \tblhdr{\code{office}200} & \tblhdr{耗时(s$\downarrow$)} & \tblhdr{加速($\uparrow$)} \\
+    \midrule
+    VGGT-1B 教师（全 24 层） & 1.62 / 89.23 & 1.92 / 91.47 & 3.04 / 95.17 & 3.34 / 94.79 & 3.68 / 94.43 & 56.10 & 1.00$\times$ \\
+    \rowcolor{TblHighlight}
+    \textbf{旗舰 Pola + Spectral-8 ($r=24$)} & \textbf{1.46 / 89.41} & \textbf{2.53 / 86.92} & \textbf{3.92 / 94.35} & \textbf{3.85 / 94.55} & \textbf{4.96 / 93.20} & \textbf{24.94} & \textbf{2.25$\times$} \\
+    Pola + Spectral-5 ($r=16$)      & 1.93 / 88.34 & 3.19 / 85.33 & 8.36 / 91.68 & 9.66 / 89.56 & 13.03 / 86.16 & 19.22 & 2.92$\times$ \\
+    Hedgehog + Spectral-5 ($r=16$)  & 2.32 / 87.04 & 3.71 / 83.42 & 10.03 / 90.79 & 10.01 / 89.61 & 12.81 / 86.68 & 18.92 & 2.97$\times$ \\
+    ELU + Spectral-5 ($r=16$)       & 2.46 / 86.86 & 3.52 / 85.40 & 9.28 / 89.42 & 9.65 / 88.54 & 14.47 / 84.48 & 18.68 & 3.00$\times$ \\
+    \midrule
+    Hedgehog + Uniform-5 ($r=16$)   & 13.22 / 39.69 & 55.14 / 16.99 & 100.6 / 20.99 & 107.1 / 18.17 & 128.2 / 10.75 & 18.83 & 2.98$\times$ \\
+    Hedgehog + Reverse-5 ($r=16$)   & 21.00 / 24.86 & 60.99 / 14.01 & 142.7 / 9.68 & 160.6 / 7.95 & 162.7 / 5.31 & 18.83 & 2.98$\times$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{keyfinding}[AccentTeal]{核心发现 3：旗舰近无损 $2.25\times$ 加速与频谱选层的 $+75.93\;\mathrm{pp}$ 因果验证}
+  \textbf{(1) 旗舰近无损加速且局部反超教师}：\code{PolaFormer + Spectral-8} 在 $N=200$ 长序列上实现 \textbf{$2.25\times$ 加速}（$56.10\;\mathrm{s} \to 24.94\;\mathrm{s}$）且保持 \textbf{$93.20\%$ AUC@30}（仅差教师 $1.23\;\mathrm{pp}$），并在 \code{heads}（ATE $1.46$ vs. $1.62\;\mathrm{cm}$）与动态 \code{walking\_xyz}（ATE $1.31$ vs. $1.50\;\mathrm{cm}$）上反超全量教师。\\
+  \textbf{(2) 频谱选层的决定性因果证据}：在完全固定 5 层 Softmax 预算、相同 Hedgehog 核与 $r=16$ LoRA 的严格控制变量下，\code{Spectral-5} 较等距 \code{Uniform-5} 与逆向 \code{Reverse-5} 在 $N=200$ 上分别带来 \textbf{$+75.93\;\mathrm{pp}$}（$86.68\%$ vs. $10.75\%$）与 \textbf{$+81.37\;\mathrm{pp}$}（vs. $5.31\%$）的 AUC@30 决定性跃升。
+\end{keyfinding}
+
+从表~\ref{tab:part_e_main} 与补充挑战场景测试中，可进一步提炼出四项核心实验结论：
+\begin{enumerate}
+  \item \textbf{旗舰版 \code{PolaFormer + Spectral-8} 实现“高精度 + $2.25\times$ 加速”双赢，并在两场景反超教师}：旗舰版在 \code{heads}（ATE \textbf{$1.46\;\mathrm{cm}$} vs. $1.62\;\mathrm{cm}$，AUC@30 \textbf{$89.41\%$} vs. $89.23\%$）以及动态场景 \code{walking\_xyz}（ATE \textbf{$1.31\;\mathrm{cm}$} vs. $1.50\;\mathrm{cm}$，AUC@30 \textbf{$90.29\%$} vs. $88.77\%$，耗时 $1.91\;\mathrm{s}$ vs. $2.60\;\mathrm{s}$）上均超越原始全量 VGGT-1B——表明将浅层/末层冗余全局注意力线性化并辅以 LoRA 蒸馏，对高频动态噪声起到了一定的隐式正则化效果。在最严苛的 $N=200$ 长序列 \code{long\_office} 上，旗舰版取得 \textbf{$93.20\%$ AUC@30} 与 \textbf{$4.96\;\mathrm{cm}$ ATE}，重建轨迹与稠密点云如图~\ref{fig:flagship_vis} 所示高度贴合真值。
+  \item \textbf{频谱选层机制的决定性作用（$+76\;\mathrm{pp}$ AUC 跃升）}：在完全固定 5 层 Softmax 预算、相同 Hedgehog 算子与相同 LoRA 秩（$r=16$）的严格控制变量下，按本文 SVD 诊断保留中层瓶颈的 \code{Spectral-5} 在 \code{long\_office}（$N=200$）上取得 \textbf{$86.68\%$ AUC@30}（ATE $12.81\;\mathrm{cm}$）；而传统等距放置的 \code{Uniform-5} 暴跌至 \textbf{$10.75\%$}（ATE $128.18\;\mathrm{cm}$），仅保留最低秩首尾层的 \code{Reverse-5} 更是崩塌至 \textbf{$5.31\%$}（ATE $162.66\;\mathrm{cm}$），无可辩驳地验证了“中层高秩几何瓶颈”假说。
+  \item \textbf{L10/L16 过渡层与 L19 首帧锚定层的价值}：将 Softmax 预算从 5 层微增至 8 层（补充 L10、L16 及首帧锚定层 L19）并将 LoRA 秩由 16 提至 24 后，\code{PolaFormer} 在 \code{long\_office}（$N=200$）上的 ATE 由 $13.03\;\mathrm{cm}$ 大幅收敛至 \textbf{$4.96\;\mathrm{cm}$}（误差降低 $61.9\%$），AUC@30 跃升 $+7.04\;\mathrm{pp}$（$86.16\% \to 93.20\%$），仅付出 $5.72\;\mathrm{s}$ 的增量耗时，构成了极佳的 Pareto 最优拐点。
+  \item \textbf{相同预算下算子对比}：在 \code{Spectral-5} 相同预算下，三种算子在 $N=200$ 均可达到约 \textbf{$2.92\times\text{--}3.00\times$} 加速（$18.68\text{--}19.22\;\mathrm{s}$），其中 \code{PolaFormer} 在常规与中等长度序列（\code{heads}、\code{desk}、\code{office}32）上持续领先 \code{Hedgehog} 与 \code{ELU}，与 Stage 1 擂台赛排序高度一致。
+\end{enumerate}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../../outputs/part_e_summary/part_e_ablation_comparison.png}
+  \caption{Part E 选层策略与线性核消融对比：频谱选层（Spectral）较均匀/逆向选层带来压倒性精度优势。}
+  \label{fig:part_e_ablation}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../../outputs/part_e_summary/part_e_pareto_scaling.png}
+  \caption{长序列缩放与精度-延迟 Pareto 前沿：旗舰模型在 $N=200$ 下以 $2.25\times$ 加速逼近全量教师精度。}
+  \label{fig:part_e_pareto}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../../outputs/eval_hybrid/flagship_polaformer_spectral8_r24/vis_rgbd_dataset_freiburg3_long_office_household_s2_n200.png}
+  \caption{旗舰模型 \code{PolaFormer + Spectral-8} 在零样本长序列 \code{fr3\_long\_office\_household}（$N=200$）上的三维重建与轨迹可视化（ATE $4.96\;\mathrm{cm}$，AUC@30 $93.20\%$，耗时 $24.94\;\mathrm{s}$，较原版提速 $2.25\times$）。}
+  \label{fig:flagship_vis}
+\end{figure}

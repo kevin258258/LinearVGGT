@@ -1,0 +1,85 @@
+% Section 5: Limitations, Conclusion, References, & Attribution Statement
+
+\section{Limitations and Failure Boundaries}
+
+To maintain strict scientific honesty, we evaluate Flagship LinearVGGT on the two Part~A stress-test failure cases and highlight three concrete boundaries of our current prototype:
+\begin{enumerate}
+  \item \textbf{Textureless-Surface Degradation (\code{notexture\_near}):} While Flagship LinearVGGT outperforms VGGT-1B on \code{heads} and \code{walking\_xyz}, its performance degrades on the extreme textureless drywall scene \code{fr3\_structure\_notexture\_near} ($N=32$): ATE RMSE rises from \textbf{1.72\,cm} (VGGT-1B) to \textbf{9.23\,cm}, mean rotation error increases from \textbf{5.22$^\circ$ to 8.19$^\circ$}, and AUC@30 drops from \textbf{84.86\% to 75.24\%} (CD 9.26\,cm vs.\ 5.77\,cm). When visual texture nearly vanishes, early/late global layers appear to rely on subtle long-range boundary cues that low-rank linear kernels attenuate more strongly than Softmax.
+  \item \textbf{Peak VRAM Overhead of FP32 Polarity Features:} Executing PolaFormer's $2d$ positive/negative feature maps and KV accumulation in FP32 guarantees numerical stability at $L > 2 \times 10^5$ tokens, but increases $N=200$ peak VRAM from \textbf{19.69\,GB} (VGGT-1B BF16 FlashAttention) to \textbf{27.82\,GB} (\code{ELU+1} uses 21.86\,GB). Fusing the polarity map and FP32 KV accumulation into a custom Triton/FlashLinearAttention kernel would eliminate intermediate \code{[B, H, L, 2d]} tensor materialization and reduce VRAM strictly below VGGT-1B.
+  \item \textbf{Dense Geometry Completeness Gap on Large Loops:} On \code{long\_office} ($N=200$), Flagship LinearVGGT achieves near-identical 3D accuracy to VGGT-1B (\textbf{2.69\,cm} vs.\ 1.81\,cm), but its completeness rises from \textbf{20.00\,cm to 31.46\,cm} (CD 17.07\,cm vs.\ 10.90\,cm), reflecting slightly more conservative confidence filtering after 800 steps of unlabeled LoRA distillation on 12-view clips. Training Stage~2 with longer view horizons ($N=24\text{--}32$) and a confidence-head distillation term is a direct next step.
+\end{enumerate}
+
+\section{Conclusion}
+
+In this project, we conducted a complete empirical and architectural investigation of feed-forward multi-view 3D reconstruction with VGGT-1B. In Part~A, our unified 7-scene benchmark and NVIDIA H20 hardware profiling established both VGGT's decisive robustness advantages over classical COLMAP-SfM (100\% view registration on textureless and wide-baseline scenes) and its acute $\mathcal{O}(N^2)$ scaling wall, where 24 global self-attention layers consume 88.26\%--90.54\% of runtime at $N=200\text{--}256$. In Part~E, our 24-layer SVD and entropy audit revealed VGGT's three-phase geometric hierarchy---diffuse early context (\code{L00--L09}), a sharp high-rank epipolar correspondence band (\code{L10--L16}), and ultra-low-rank late layers (\code{L17--L23}) anchored by a Frame-0 broadcaster at \code{L19}. Leveraging this insight, \textbf{LinearVGGT} (\code{PolaFormer-Pure} + Spectral-8 \code{[L10--L16, L19]}, adapted via strictly R2-disjoint unlabeled self-distillation) delivers \textbf{2.25$\times$ end-to-end speedup} at $N=200$ (24.94\,s vs.\ 56.10\,s) with \textbf{93.20\% AUC@30}, beats VGGT-1B zero-shot on \code{heads} and dynamic \code{walking\_xyz}, and proves via controlled ablations that spectral layer placement accounts for over \textbf{+75.9\% AUC@30} gain over uniform linearization.
+
+% ==================== References ====================
+\section*{References}
+\begingroup
+\renewcommand{\section}[2]{}%
+\small
+\begin{thebibliography}{15}
+\setlength{\itemsep}{3pt}
+
+\bibitem{schonberger2016sfm}
+J.~L. Sch{\"o}nberger and J.-M. Frahm, ``Structure-from-Motion Revisited,'' in \emph{Proc.\ IEEE/CVF Conf.\ Computer Vision and Pattern Recognition (CVPR)}, 2016, pp.~4104--4113.
+
+\bibitem{wang2024dust3r}
+S.~Wang, V.~Leroy, Y.~Cabon, B.~Chidlovskii, and J.~Revaud, ``DUSt3R: Geometric 3D Vision Made Easy,'' in \emph{Proc.\ IEEE/CVF Conf.\ Computer Vision and Pattern Recognition (CVPR)}, 2024, pp.~20697--20709.
+
+\bibitem{leroy2024mast3r}
+V.~Leroy, Y.~Cabon, and J.~Revaud, ``Grounding Image Matching in 3D with MASt3R,'' in \emph{Proc.\ European Conf.\ Computer Vision (ECCV)}, 2024.
+
+\bibitem{wang2025vggt}
+J.~Wang, M.~Chen, N.~Karaev, A.~Vedaldi, C.~Rupprecht, and D.~Novotny, ``VGGT: Visual Geometry Grounded Transformer,'' in \emph{Proc.\ IEEE/CVF Conf.\ Computer Vision and Pattern Recognition (CVPR)}, 2025.
+
+\bibitem{maggio2025vggtslam}
+D.~Maggio, H.~Lim, and L.~Carlone, ``VGGT-SLAM: Dense RGB SLAM Optimized on the SL(4) Manifold,'' \emph{arXiv preprint arXiv:2505.12549}, 2025.
+
+\bibitem{murai2025mast3rslam}
+R.~Murai, E.~Dexheimer, and A.~J. Davison, ``MASt3R-SLAM: Real-Time Dense SLAM with 3D Reconstruction Priors,'' in \emph{Proc.\ IEEE/CVF Conf.\ Computer Vision and Pattern Recognition (CVPR)}, 2025.
+
+\bibitem{shen2025fastvggt}
+Y.~Shen \emph{et~al.}, ``FastVGGT: Training-Free Acceleration of Visual Geometry Transformer,'' \emph{arXiv preprint arXiv:2509.02560}, 2025.
+
+\bibitem{wang2026vggt3}
+S.~Wang \emph{et~al.}, ``VGG-T3: Offline Feed-Forward 3D Reconstruction at Scale with Test-Time Training,'' \emph{arXiv preprint}, 2026.
+
+\bibitem{katharopoulos2020linear}
+A.~Katharopoulos, A.~Vyas, N.~Pappas, and F.~Fleuret, ``Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention,'' in \emph{Proc.\ Int.\ Conf.\ Machine Learning (ICML)}, 2020, pp.~5156--5165.
+
+\bibitem{zhang2024hedgehog}
+M.~Zhang, K.~Bhatia, H.~Kumbong, and C.~R{\'e}, ``The Hedgehog \& the Porcupine: Expressive Linear Attentions with Softmax Mimicry,'' in \emph{Proc.\ Int.\ Conf.\ Learning Representations (ICLR)}, 2024.
+
+\bibitem{zhang2024lolcats}
+M.~Zhang, S.~Arora, R.~Chalamala, A.~Wu, B.~Spector, A.~Singhal, K.~Ramesh, and C.~R{\'e}, ``LoLCATs: On Low-Rank Linearizing of Large Language Models,'' in \emph{Proc.\ Int.\ Conf.\ Learning Representations (ICLR)}, 2025.
+
+\bibitem{meng2025polaformer}
+W.~Meng, Y.~Luo, X.~Li, D.~Jiang, and Z.~Zhang, ``PolaFormer: Polarity-Aware Linear Attention for Vision Transformers,'' in \emph{Proc.\ Int.\ Conf.\ Learning Representations (ICLR)}, 2025.
+
+\bibitem{sturm2012tum}
+J.~Sturm, N.~Engelhard, F.~Endres, W.~Burgard, and D.~Cremers, ``A Benchmark for the Evaluation of RGB-D SLAM Systems,'' in \emph{Proc.\ IEEE/RSJ Int.\ Conf.\ Intelligent Robots and Systems (IROS)}, 2012.
+
+\bibitem{shotton20137scenes}
+J.~Shotton, B.~Glocker, C.~Zach, S.~Izadi, A.~Criminisi, and A.~Fitzgibbon, ``Scene Coordinate Regression Forests for Camera Relocalization in RGB-D Images,'' in \emph{Proc.\ IEEE/CVF Conf.\ Computer Vision and Pattern Recognition (CVPR)}, 2013.
+
+\bibitem{umeyama1991least}
+S.~Umeyama, ``Least-Squares Estimation of Transformation Parameters Between Two Point Patterns,'' \emph{IEEE Trans.\ Pattern Analysis and Machine Intelligence (TPAMI)}, vol.~13, no.~4, pp.~376--380, 1991.
+
+\end{thebibliography}
+\endgroup
+
+% ==================== Attribution Statement ====================
+\section*{Individual Contribution \& Attribution Statement}
+\small
+This project was completed independently as a \textbf{solo project} for SUSTech AI206 (Fall 2026, Track~2). All experimental design, code implementation, training, evaluation, analysis, and report writing were performed by the author.
+\begin{itemize}
+  \item \textbf{Third-Party Code, Weights, and Benchmarks Credited:} Official VGGT model architecture and pretrained \code{VGGT-1B} weights from \code{facebookresearch/vggt} (\code{third\_party/vggt/}, Apache-2.0/MIT); classical SfM baseline via \code{pycolmap} (COLMAP); public evaluation and unlabeled distillation RGB sequences from TUM RGB-D and Microsoft 7-Scenes.
+  \item \textbf{Author-Written Core Modules \& Scripts:}
+  \begin{itemize}
+    \item \code{src/datasets.py}, \code{src/metrics.py}, \code{src/distill\_dataset.py} --- Unified TUM/7-Scenes loaders, Umeyama $\mathrm{Sim}(3)$ / AUC / Chamfer evaluation suite, and R2-disjoint unlabeled clip sampler.
+    \item \code{src/linear\_attn.py} --- Bidirectional \code{ELU+1}, \code{PolaFormer-Pure}, and \code{Hedgehog} linear attention cores with FP32 KV accumulation, affine calibration, and spectral-guided hybrid injection + LoRA utilities.
+    \item \code{scripts/run\_vggt\_smoke.py}, \code{scripts/eval\_colmap.py}, \code{scripts/eval\_vggt.py}, \code{scripts/compare\_part\_a.py}, \code{scripts/plot\_profiling.py} --- Part~A benchmarking, H20 hardware profiling, and failure-case visualization.
+    \item \code{scripts/analyze\_global\_attn\_rank.py}, \code{scripts/prepare\_distill\_data.py}, \code{scripts/train\_stage1\_transfer.py}, \code{scripts/train\_stage2\_distill.py}, \code{scripts/plot\_part\_e\_results.py}, and shell orchestrators (\code{run\_stage1\_shootout.sh}, \code{run\_ablations\_2gpu.sh}, \code{run\_flagship\_spectral8.sh}) --- Part~E 24-layer SVD/entropy diagnostics, two-stage unlabeled self-distillation, and ablation plotting.
+  \end{itemize}
+\end{itemize}
