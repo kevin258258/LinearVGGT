@@ -29,6 +29,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "third_party" / "vggt"))
 
 from src.datasets import build_gt_pointcloud, load_7scenes_seq, load_tum_scene
 from src.linear_attn import load_hybrid_checkpoint
+from src.sparse_attn import inject_covisibility_sparse_attention
 from src.metrics import compute_ate_rpe, compute_geometry_metrics, compute_pose_auc, w2c_to_c2w
 from vggt.models.vggt import VGGT
 from vggt.utils.geometry import unproject_depth_map_to_point_map
@@ -141,6 +142,10 @@ def main():
     parser.add_argument("--scene-dir", type=Path, required=True)
     parser.add_argument("--ckpt", type=Path, required=True)
     parser.add_argument("--hybrid-ckpt", type=Path, default=None, help="Optional incremental hybrid linear checkpoint")
+    parser.add_argument("--sparse-topk", type=int, default=0, help="If >0, apply covisibility frame-sparse attention on remaining Softmax layers")
+    parser.add_argument("--anchor-k", type=int, default=10, help="Attended frames for L19 anchor layer when sparse-topk > 0")
+    parser.add_argument("--sparse-schedule", type=str, default="uniform", choices=["uniform", "spectral"], help="Uniform or spectral-weighted k across L10-L16")
+    parser.add_argument("--no-flex", action="store_true", help="Disable FlexAttention and use batched SDPA fallback")
     parser.add_argument("--method-name", type=str, default=None, help="Override method name in metrics JSON")
     parser.add_argument("--stride", type=int, default=10)
     parser.add_argument("--max-frames", type=int, default=32)
@@ -160,6 +165,26 @@ def main():
     print(f"[INFO] Loaded {scene.name} ({scene.dataset}): {len(scene.image_paths)} frames (stride={args.stride})")
 
     model, hybrid_cfg = load_vggt(args.ckpt, device, hybrid_ckpt=args.hybrid_ckpt)
+    if args.hybrid_ckpt:
+        from src.linear_attn import merge_lora_weights
+        n_merged = merge_lora_weights(model)
+        if n_merged > 0:
+            print(f"[INFO] Merged {n_merged} LoRA layers into base nn.Linear for zero-overhead inference")
+    if args.sparse_topk > 0:
+        sparse_layers = hybrid_cfg["softmax_layers"] if hybrid_cfg is not None else list(range(24))
+        anchor_layers = [19] if 19 in sparse_layers else []
+        inject_covisibility_sparse_attention(
+            model,
+            sparse_layers=sparse_layers,
+            anchor_layers=anchor_layers,
+            top_k=args.sparse_topk,
+            anchor_k=args.anchor_k,
+            use_flex=not args.no_flex,
+            sparse_schedule=args.sparse_schedule,
+        )
+        model = model.to(device).eval()
+        print(f"[INFO] Injected Covisibility Sparse Attention on {len(sparse_layers)} layers "
+              f"(top_k={args.sparse_topk}, anchor_k={args.anchor_k}, schedule={args.sparse_schedule})")
     images = load_and_preprocess_images([str(p) for p in scene.image_paths]).to(device)
     S, _, H, W = images.shape
 

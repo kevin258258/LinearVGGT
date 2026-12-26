@@ -126,6 +126,24 @@ class PolaFormerLinearCore(nn.Module):
         return x_pos / norm, x_neg / norm
 
     def forward(self, q: Tensor, k: Tensor, v: Tensor) -> Tensor:
+        if (
+            not self.training
+            and q.is_cuda
+            and q.dtype in (torch.bfloat16, torch.float16)
+        ):
+            try:
+                from src.triton_kernels import HAS_TRITON, triton_polaformer_linear_attn
+
+                if HAS_TRITON:
+                    return triton_polaformer_linear_attn(
+                        q, k, v,
+                        self.log_scale, self.power_logit,
+                        self.gs_raw, self.go_raw,
+                        p_max=self.p_max, eps=self.eps,
+                    )
+            except Exception:
+                pass
+
         orig_dtype = v.dtype
         scale = self.log_scale.clamp(-3.0, 1.5).exp()
         qf = q.float() * scale.float()
@@ -310,6 +328,24 @@ class LoRALinear(nn.Module):
         base_out = self.base(x)
         delta = F.linear(F.linear(x, self.lora_a.to(x.dtype)), self.lora_b.to(x.dtype))
         return base_out + delta * self.scaling
+
+    @torch.no_grad()
+    def merge_into_base(self) -> nn.Linear:
+        """Fold W + scaling * (B @ A) into the base nn.Linear for zero-overhead inference."""
+        delta = (self.lora_b.float() @ self.lora_a.float()) * self.scaling
+        self.base.weight.data.add_(delta.to(self.base.weight.dtype))
+        return self.base
+
+
+def merge_lora_weights(model: nn.Module) -> int:
+    """Replace all LoRALinear modules in-place with merged base nn.Linear modules."""
+    merged = 0
+    for module in model.modules():
+        for name, child in list(module.named_children()):
+            if isinstance(child, LoRALinear):
+                setattr(module, name, child.merge_into_base())
+                merged += 1
+    return merged
 
 
 def inject_hybrid_linear_attention(

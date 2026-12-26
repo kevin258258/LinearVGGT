@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LinearVGGT v3/v4 — SUSTech AI206 Final Defense</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f0eeeb;
+      --bg-card: #e7e4df;
+      --fg: #0a0a0a;
+      --fg-2: #333333;
+      --fg-muted: #726e68;
+      --accent: #2563eb;
+      --accent-dark: #60a5fa;
+      --teal: #0d9488;
+      --teal-dark: #2dd4bf;
+      --alert: #dc2626;
+      --amber: #d97706;
+      --line: rgba(10,10,10,0.14);
+      --line-strong: rgba(10,10,10,0.32);
+      --line-dark: rgba(240,238,235,0.15);
+      --font-disp: 'Oswald', 'Fira Sans Condensed', 'Noto Sans CJK SC', sans-serif;
+      --font-body: 'Inter', 'Noto Sans CJK SC', sans-serif;
+      --font-mono: 'Space Mono', 'JetBrainsMono Nerd Font', 'Noto Sans Mono CJK SC', monospace;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; border-radius: 0 !important; }
+    html, body {
+      width: 100vw; height: 100vh; overflow: hidden;
+      background: var(--bg); color: var(--fg);
+      font-family: var(--font-body); -webkit-font-smoothing: antialiased;
+    }
+    #webgl-bg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+    .noise-overlay {
+      position: fixed; inset: 0; z-index: 9990; pointer-events: none; opacity: 0.035;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-size: 180px 180px;
+    }
+    .slide-container { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+    .slide {
+      position: absolute; inset: 0; width: 100vw; height: 100vh;
+      opacity: 0; pointer-events: none; z-index: 5;
+      background: var(--bg); color: var(--fg);
+      overflow: hidden; transition: opacity 0.25s ease;
+    }
+    .slide.active { opacity: 1; pointer-events: all; z-index: 10; }
+    .slide-dark { background: #0a0a0a; color: #f0eeeb; }
+    .grid-guide {
+      position: absolute; inset: 0; pointer-events: none; z-index: 1;
+      background-image: linear-gradient(to right, rgba(10,10,10,0.045) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(10,10,10,0.045) 1px, transparent 1px);
+      background-size: 80px 80px;
+    }
+    .slide-dark .grid-guide {
+      background-image: linear-gradient(to right, rgba(240,238,235,0.045) 1px, transparent 1px),
+                        linear-gradient(to bottom, rgba(240,238,235,0.045) 1px, transparent 1px);
+    }
+    .corner-geo, .radial-geo { position: absolute; pointer-events: none; z-index: 2; }
+    .frame {
+      position: relative; z-index: 10; width: 100%; height: 100%;
+      padding: clamp(22px, 3.2vh, 40px) clamp(36px, 4.2vw, 72px);
+      display: flex; flex-direction: column; justify-content: space-between; gap: clamp(9px, 1.4vh, 16px);
+    }
+    .hdr { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 9px; border-bottom: 1px solid var(--line); }
+    .slide-dark .hdr { border-bottom-color: var(--line-dark); }
+    .lbl { font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--fg-muted); }
+    .slide-dark .lbl { color: rgba(240,238,235,0.52); }
+    .h1-giant { font-family: var(--font-disp); font-size: clamp(4.0rem, 7.8vw, 6.8rem); line-height: 0.88; letter-spacing: -0.025em; font-weight: 700; text-transform: uppercase; }
+    .h2-title { font-family: var(--font-body); font-size: clamp(1.5rem, 2.25vw, 2.15rem); line-height: 1.12; font-weight: 800; letter-spacing: -0.02em; }
+    .en-tag { font-family: var(--font-disp); font-size: clamp(0.92rem, 1.2vw, 1.15rem); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); font-weight: 600; }
+    .slide-dark .en-tag { color: var(--accent-dark); }
+    .ftr { display: flex; justify-content: space-between; align-items: center; padding-top: 7px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 10.5px; letter-spacing: 0.12em; color: var(--fg-muted); }
+    .slide-dark .ftr { border-top-color: var(--line-dark); color: rgba(240,238,235,0.42); }
+    .row { display: flex; gap: clamp(14px, 1.7vw, 24px); flex: 1; min-height: 0; align-items: stretch; }
+    .col { display: flex; flex-direction: column; gap: 11px; min-height: 0; }
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
+    .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+    .card { border: 1px solid var(--line); background: #f7f5f2; padding: 13px 15px; }
+    .card-dark { border: 1px solid var(--line-dark); background: #141414; padding: 13px 15px; }
+    .card-ink { background: #0a0a0a; color: #f0eeeb; padding: 13px 15px; border: 1px solid #0a0a0a; }
+    .card-accent { border-left: 3px solid var(--accent); background: rgba(37,99,235,0.06); padding: 11px 14px; }
+    .slide-dark .card-accent { border-left-color: var(--accent-dark); background: rgba(96,165,250,0.09); }
+    .kpi-num { font-family: var(--font-disp); font-size: clamp(2.1rem, 3.4vw, 3.3rem); line-height: 0.95; font-weight: 700; letter-spacing: -0.02em; }
+    .kpi-sm { font-family: var(--font-mono); font-size: 11px; color: var(--fg-muted); margin-top: 4px; line-height: 1.35; }
+    .slide-dark .kpi-sm { color: rgba(240,238,235,0.65); }
+    .body-t { font-size: clamp(12px, 0.92vw, 14px); line-height: 1.48; color: var(--fg-2); }
+    .slide-dark .body-t { color: rgba(240,238,235,0.80); }
+    .mono { font-family: var(--font-mono); }
+    .c-blue { color: var(--accent); } .slide-dark .c-blue { color: var(--accent-dark); }
+    .c-teal { color: var(--teal); } .slide-dark .c-teal { color: var(--teal-dark); }
+    .c-red { color: var(--alert); } .c-amber { color: var(--amber); }
+    table.sw { width: 100%; border-collapse: collapse; font-size: clamp(10.5px, 0.80vw, 12.5px); }
+    table.sw th {
+      text-align: left; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.07em;
+      text-transform: uppercase; padding: 6px 7px; border-top: 2px solid var(--fg); border-bottom: 1px solid var(--fg);
+      color: var(--fg); background: rgba(10,10,10,0.04);
+    }
+    .slide-dark table.sw th { border-color: #f0eeeb; color: #f0eeeb; background: rgba(240,238,235,0.06); }
+    table.sw td { padding: 5.5px 7px; border-bottom: 1px solid var(--line); }
+    .slide-dark table.sw td { border-bottom-color: var(--line-dark); }
+    table.sw tr.hi { background: rgba(37,99,235,0.10); font-weight: 700; }
+    .slide-dark table.sw tr.hi { background: rgba(96,165,250,0.16); font-weight: 700; }
+    table.sw .r { text-align: right; font-family: var(--font-mono); }
+    .img-box { border: 1px solid var(--line); background: #fff; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+    .slide-dark .img-box { border-color: var(--line-dark); background: #fff; }
+    .img-box img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .badge { display: inline-block; font-family: var(--font-mono); font-size: 10.5px; padding: 2px 7px; border: 1px solid var(--fg); letter-spacing: 0.08em; text-transform: uppercase; }
+    .slide-dark .badge { border-color: rgba(240,238,235,0.35); color: #f0eeeb; }
+    .badge-b { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .badge-t { background: var(--teal); color: #fff; border-color: var(--teal); }
+    .center-axis { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding-top: 8vh; text-align: center; gap: 16px; }
+    .axis-rule { width: 220px; height: 1px; background: rgba(240,238,235,0.3); }
+    .nav-dots { position: fixed; right: 16px; top: 50%; transform: translateY(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 9px; }
+    .nav-dot { width: 6px; height: 6px; border-radius: 50% !important; background: rgba(128,128,128,0.45); cursor: pointer; transition: transform 0.25s, background 0.25s; }
+    .nav-dot.active { background: var(--accent); transform: scale(1.7); }
+    .slide-counter { position: fixed; bottom: 12px; left: 20px; z-index: 9999; font-family: var(--font-mono); font-size: 11px; letter-spacing: 0.12em; color: var(--fg-muted); }
+    .progress-bar { position: fixed; bottom: 0; left: 0; height: 3px; background: var(--accent); z-index: 9999; transition: width 0.35s ease; }
+    @media print {
+      @page { size: 1920px 1080px; margin: 0; }
+      html, body { width: 1920px !important; height: auto !important; overflow: visible !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .slide-container { width: 1920px !important; height: auto !important; overflow: visible !important; }
+      .slide { position: relative !important; width: 1920px !important; height: 1080px !important; opacity: 1 !important; pointer-events: all !important; page-break-after: always; break-after: page; }
+      .slide-elem { opacity: 1 !important; transform: none !important; }
+      .nav-dots, .slide-counter, .progress-bar, #webgl-bg { display: none !important; }
+      .noise-overlay { opacity: 0.015 !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="webgl-bg"></canvas>
+  <div class="noise-overlay"></div>
+  <div class="nav-dots" id="navDots"></div>
+  <div class="slide-counter" id="slideCounter">01 / 13</div>
+  <div class="progress-bar" id="progressBar" style="width:7.7%"></div>
+
+  <div class="slide-container" id="slideContainer">
+
+    <!-- ==================== SLIDE 1: COVER (DARK) ==================== -->
+    <section class="slide slide-dark active" data-slide="0">
+      <div class="grid-guide"></div>
+      <svg class="corner-geo" style="top:24px; right:36px; width:170px; height:170px;" viewBox="0 0 170 170" fill="none">
+        <circle cx="85" cy="85" r="72" stroke="rgba(240,238,235,0.12)" stroke-width="0.8" stroke-dasharray="3 5"/>
+        <circle cx="85" cy="85" r="38" stroke="rgba(96,165,250,0.35)" stroke-width="0.9"/>
+        <line x1="85" y1="6" x2="85" y2="164" stroke="rgba(240,238,235,0.08)" stroke-width="0.6"/>
+        <line x1="6" y1="85" x2="164" y2="85" stroke="rgba(240,238,235,0.08)" stroke-width="0.6"/>
+      </svg>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <span class="lbl">SUSTECH · AI206 (FALL 2026) · 3D VISION PERCEPTION &amp; RECONSTRUCTION</span>
+          <span class="badge">TRACK 2 · FINAL DEFENSE · V3 / V4</span>
+        </div>
+        <div class="col" style="justify-content:center; gap:16px; flex:1;">
+          <div class="slide-elem">
+            <div class="en-tag" style="margin-bottom:8px;">PART A BENCHMARKING &amp; PART E MILLION-TOKEN SUB-QUADRATIC ACCELERATION</div>
+            <h1 class="h1-giant" style="color:#f0eeeb;">LINEAR<span class="c-blue">VGGT</span> <span style="font-size:0.46em; color:#2dd4bf;">v3/v4</span></h1>
+            <p style="font-size:clamp(1.2rem, 1.85vw, 1.78rem); font-weight:700; margin-top:10px; color:#f0eeeb;">面向千帧级（1.04M Token）三维重建的频谱引导双向 MesaNet + Box-MSA2/DSA 混合加速</p>
+            <p class="mono" style="font-size:12px; color:rgba(240,238,235,0.58); margin-top:6px;">Spectral-Guided Bidirectional MesaNet + 2D-Hilbert Box-MSA2/DSA &amp; 5-Kernel Ampere Triton v4 Stack</p>
+          </div>
+          <div class="slide-elem" style="height:clamp(135px, 23vh, 215px); border:1px solid rgba(240,238,235,0.18); overflow:hidden; background:#090d16;">
+            <img src="figures/banner_hero_3d.jpg" alt="LinearVGGT 3D Multi-View Geometry" style="width:100%; height:100%; object-fit:cover; object-position:center;">
+          </div>
+          <div class="g4 slide-elem">
+            <div class="card-dark" style="border-top:3px solid #60a5fa;">
+              <div class="kpi-num c-blue">14.54×</div>
+              <div class="kpi-sm">A800 N=1,000（1.04M Token）提速<br>757.9s → 52.1s（纯全局 <strong>31.67×</strong>）</div>
+            </div>
+            <div class="card-dark" style="border-top:3px solid #2dd4bf;">
+              <div class="kpi-num c-teal">93.88<span style="font-size:0.52em;">%</span></div>
+              <div class="kpi-sm">旗舰 K=528 (s2_n200, 3.65×)<br>CD <strong>10.40 cm</strong> 反超原版 VGGT (10.98)</div>
+            </div>
+            <div class="card-dark" style="border-top:3px solid #60a5fa;">
+              <div class="kpi-num c-blue">7.72×</div>
+              <div class="kpi-sm">精确双向 Mesa-256 误差直降<br>Stage-1 RelMSE 0.2385 → <strong>0.0309</strong></div>
+            </div>
+            <div class="card-dark" style="border-top:3px solid #f0eeeb;">
+              <div class="kpi-num">44.6 <span style="font-size:0.52em;">MB</span></div>
+              <div class="kpi-sm">仅微调 <strong>&lt;0.8%</strong> 参数（单卡 ~1.8h）<br>7 场景零挑数据全面逼近/反超原版</div>
+            </div>
+          </div>
+        </div>
+        <div class="ftr slide-elem">
+          <span>INDIVIDUAL PROJECT · NVIDIA H20 (95GB) &amp; A800 (80GB)</span>
+          <span>PRESS [→] / [SPACE] TO ADVANCE · [F] FULLSCREEN</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: MOTIVATION & O(N^2) WALL (LIGHT) ==================== -->
+    <section class="slide" data-slide="1">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">01 · MOTIVATION &amp; BOTTLENECK DIAGNOSIS</div>
+            <h2 class="h2-title">VGGT-1B 的 O(N²) 全局注意力算力墙（千帧耗时 12.6 分钟）</h2>
+          </div>
+          <span class="lbl">FIG. 02 · H20 &amp; A800 PROFILING</span>
+        </div>
+        <div class="row">
+          <div class="col slide-elem" style="flex:0 0 41%; justify-content:space-between;">
+            <div class="card-ink">
+              <div class="lbl" style="color:rgba(240,238,235,0.55); margin-bottom:6px;">NVIDIA H20 实测延迟二次律 (350×518, BF16)</div>
+              <div class="mono" style="font-size:clamp(1.05rem, 1.5vw, 1.45rem); font-weight:700; color:#60a5fa;">T(N) = 40.70·N + 1.212·N² ms</div>
+              <p class="body-t" style="color:rgba(240,238,235,0.75); margin-top:8px;">当视图数 <strong>N &gt; 34</strong> 时，24 层全局注意力二次项即超越 DINOv2、帧内注意力与 DPT 头全部线性开销之和。</p>
+            </div>
+            <div class="g2">
+              <div class="card" style="border-top:3px solid var(--alert);">
+                <div class="kpi-num c-red">96.16%</div>
+                <div class="kpi-sm">N=1,000 全局注意力耗时占比<br>728.8s / 757.9s (A800-80GB)</div>
+              </div>
+              <div class="card" style="border-top:3px solid var(--fg);">
+                <div class="kpi-num">757.9s</div>
+                <div class="kpi-sm">N=1,000（1.04M Token）单次前向<br>足足 12.63 分钟，无法落地</div>
+              </div>
+            </div>
+            <div class="card-accent">
+              <div class="lbl c-blue" style="margin-bottom:4px;">WHY IT HAPPENS</div>
+              <p class="body-t">每帧含 <strong>P = 1,041</strong> 个 token（相机 + 4 寄存器 + 28×37 DINOv2 patch）。当 N = 200~1,000 时，全局序列长度 <strong>L = N·P 达 20.8 万~104.1 万</strong>，24 层交替全局 Softmax 触发极端 O(N²P²) 算力爆炸。</p>
+            </div>
+          </div>
+          <div class="col slide-elem" style="flex:1; justify-content:space-between;">
+            <div class="img-box" style="flex:1; padding:8px;">
+              <img src="figures/vggt_h20_profiling.png" alt="VGGT-1B H20 Profiling">
+            </div>
+            <table class="sw">
+              <thead>
+                <tr><th>视图数 N (A800, 392×518)</th><th class="r">序列长度 L</th><th class="r">VGGT 总耗时</th><th class="r">Global 24L</th><th class="r">Global 占比</th><th class="r">峰值显存</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="mono">N = 32</td><td class="r">33,312</td><td class="r">1.77 s</td><td class="r">0.87 s</td><td class="r">49.2%</td><td class="r">9.4 GB</td></tr>
+                <tr><td class="mono">N = 200</td><td class="r">208,200</td><td class="r">33.33 s</td><td class="r">27.78 s</td><td class="r">83.3%</td><td class="r">19.5 GB</td></tr>
+                <tr><td class="mono">N = 400</td><td class="r">416,400</td><td class="r">121.29 s</td><td class="r">110.11 s</td><td class="r">90.8%</td><td class="r">32.5 GB</td></tr>
+                <tr class="hi"><td class="mono">N = 1,000</td><td class="r c-red">1,041,000</td><td class="r c-red">757.87 s</td><td class="r c-red">728.76 s</td><td class="r c-red">96.16%</td><td class="r">71.6 GB</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT · AI206 FINAL DEFENSE</span><span>SLIDE 02 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: PART A BASELINE & 3 FAILURE CASES (LIGHT) ==================== -->
+    <section class="slide" data-slide="2">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">02 · PART A SYSTEM BENCHMARK &amp; FAILURE ANALYSIS</div>
+            <h2 class="h2-title">COLMAP vs. VGGT-1B 七大基准与三类典型失效</h2>
+          </div>
+          <span class="lbl">SIM(3) UMEYAMA ALIGNMENT · TUM + 7-SCENES</span>
+        </div>
+        <div class="col slide-elem" style="gap:10px; flex:1; justify-content:space-between;">
+          <table class="sw">
+            <thead>
+              <tr>
+                <th>基准配置</th><th class="r">COLMAP 注册率</th><th class="r">VGGT 注册率</th>
+                <th class="r">ATE (cm↓) COL / VGGT</th><th class="r">Rot (°↓) COL / VGGT</th>
+                <th class="r">AUC@30 (%↑) COL / VGGT</th><th class="r">CD (cm↓) COL / VGGT</th><th class="r">VGGT 耗时(H20)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td class="mono">heads (N=32)</td><td class="r c-red">53.1%</td><td class="r"><strong>100.0%</strong></td><td class="r">2.15 / <strong>1.62</strong></td><td class="r">2.66 / <strong>2.36</strong></td><td class="r">85.78 / <strong>89.23</strong></td><td class="r">10.50 / <strong>2.26</strong></td><td class="r">2.61 s</td></tr>
+              <tr><td class="mono">fr1_desk (N=32)</td><td class="r">93.8%</td><td class="r"><strong>100.0%</strong></td><td class="r">2.69 / <strong>1.92</strong></td><td class="r">1.70 / <strong>1.41</strong></td><td class="r">90.30 / <strong>91.47</strong></td><td class="r">7.75 / <strong>6.32</strong></td><td class="r">2.62 s</td></tr>
+              <tr><td class="mono">long_office (N=32)</td><td class="r c-red">31.3%</td><td class="r"><strong>100.0%</strong></td><td class="r"><strong>2.25</strong> / 3.04</td><td class="r">1.33 / <strong>0.81</strong></td><td class="r">94.57 / <strong>95.17</strong></td><td class="r">25.37 / <strong>11.07</strong></td><td class="r">2.61 s</td></tr>
+              <tr><td class="mono">long_office (N=100)</td><td class="r">100.0%</td><td class="r">100.0%</td><td class="r"><strong>3.15</strong> / 3.34</td><td class="r">1.11 / <strong>0.79</strong></td><td class="r">94.48 / <strong>94.79</strong></td><td class="r"><strong>8.29</strong> / 11.04</td><td class="r">16.11 s</td></tr>
+              <tr class="hi"><td class="mono">long_office (N=200)</td><td class="r">—</td><td class="r"><strong>100.0%</strong></td><td class="r">— / <strong>3.68</strong></td><td class="r">— / <strong>0.78</strong></td><td class="r">— / <strong>94.43</strong></td><td class="r">— / <strong>10.90</strong></td><td class="r c-red">56.10 s</td></tr>
+              <tr><td class="mono">notexture_near (N=32)</td><td class="r c-red"><strong>0.0% 崩溃</strong></td><td class="r"><strong>100.0%</strong></td><td class="r">失败 / <strong>1.72</strong></td><td class="r">失败 / <span class="c-amber">5.22</span></td><td class="r">— / <strong>84.86</strong></td><td class="r">— / <strong>5.77</strong></td><td class="r">2.62 s</td></tr>
+              <tr><td class="mono">walking_xyz (N=32)</td><td class="r">100.0%</td><td class="r">100.0%</td><td class="r">1.85 / <strong>1.50</strong></td><td class="r">0.96 / <strong>0.64</strong></td><td class="r">86.87 / <strong>88.77</strong></td><td class="r c-red">109.91 / <strong>15.02</strong></td><td class="r">2.60 s</td></tr>
+            </tbody>
+          </table>
+          <div class="g3" style="flex:1; min-height:0;">
+            <div class="card" style="display:flex; flex-direction:column; gap:6px; border-top:3px solid var(--alert);">
+              <div class="lbl c-red">FAILURE 01 · 弱纹理白墙</div>
+              <div class="img-box" style="flex:1; max-height:145px;"><img src="figures/vis_rgbd_dataset_freiburg3_structure_notexture_near_s3_n32.png" alt="notexture"></div>
+              <p class="body-t" style="font-size:12px;">COLMAP SIFT 特征失效 (<strong>0%</strong> 注册)；VGGT 全注册但旋转误差升至 <strong>5.22°</strong>，弱纹理旋转约束仍敏感。</p>
+            </div>
+            <div class="card" style="display:flex; flex-direction:column; gap:6px; border-top:3px solid var(--amber);">
+              <div class="lbl c-amber">FAILURE 02 · 动态行人干扰</div>
+              <div class="img-box" style="flex:1; max-height:145px;"><img src="figures/vis_rgbd_dataset_freiburg3_walking_xyz_s3_n32.png" alt="walking"></div>
+              <p class="body-t" style="font-size:12px;">COLMAP 动态误匹配致稀疏点云漂浮 (<strong>CD 109.9 cm</strong>)；VGGT 有效抑制前景，仅边缘偶发轻微重影。</p>
+            </div>
+            <div class="card" style="display:flex; flex-direction:column; gap:8px; border-top:3px solid var(--fg); justify-content:space-between;">
+              <div>
+                <div class="lbl" style="color:var(--fg);">FAILURE 03 · 大基线与长序列瓶颈</div>
+                <p class="body-t" style="font-size:12.5px; margin-top:6px;"><strong>① 稀疏大基线：</strong><code>office N=32</code> COLMAP 仅注册 10/32 帧 (31.3%)，点云残缺 (CD 25.37 cm)。</p>
+                <p class="body-t" style="font-size:12.5px; margin-top:6px;"><strong>② 长序列算力墙：</strong><code>office</code> 从 N=32→200，VGGT 耗时飙升 <strong>21.5×</strong>，千帧更达 <strong>12.6 分钟</strong>，亟待第一性原理级次二次加速。</p>
+              </div>
+              <div class="card-ink" style="padding:8px 10px; font-size:11.5px; font-family:var(--font-mono);">PART A 结论：前馈先验压倒性鲁棒，唯一短板是 O(N²) 全局注意力。</div>
+            </div>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT · PART A BASELINE</span><span>SLIDE 03 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: 24-LAYER SPECTRAL DIAGNOSIS (DARK) ==================== -->
+    <section class="slide slide-dark" data-slide="3">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">03 · STAGE 0 · SPECTRAL DIAGNOSIS &amp; FIRST-PRINCIPLES ROUTING</div>
+            <h2 class="h2-title">24 层全局注意力 SVD 有效秩与熵频谱画像：清晰三明治结构</h2>
+          </div>
+          <span class="lbl">16 HEADS/LAYER · KITCHEN &amp; ROOM MEAN</span>
+        </div>
+        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:12px;">
+          <div class="card-dark" style="flex:1; padding:12px 16px; display:flex; flex-direction:column; justify-content:center;">
+            <svg viewBox="0 0 1120 318" style="width:100%; height:100%; max-height:360px;">
+              <rect x="478" y="28" width="287" height="248" fill="rgba(59,130,246,0.11)" stroke="rgba(96,165,250,0.35)" stroke-dasharray="4 4"/>
+              <rect x="847" y="28" width="41" height="248" fill="rgba(245,158,11,0.12)" stroke="rgba(245,158,11,0.45)" stroke-dasharray="3 3"/>
+              <g stroke="rgba(240,238,235,0.10)" stroke-width="0.8">
+                <line x1="68" y1="40" x2="1052" y2="40"/><line x1="68" y1="99" x2="1052" y2="99"/>
+                <line x1="68" y1="158" x2="1052" y2="158"/><line x1="68" y1="217" x2="1052" y2="217"/>
+                <line x1="68" y1="276" x2="1052" y2="276" stroke="rgba(240,238,235,0.35)"/>
+              </g>
+              <g fill="rgba(240,238,235,0.55)" font-family="Space Mono, monospace" font-size="10.5" text-anchor="end">
+                <text x="58" y="44">400</text><text x="58" y="103">300</text><text x="58" y="162">200</text><text x="58" y="221">100</text><text x="58" y="280">0</text>
+                <text x="18" y="158" text-anchor="middle" transform="rotate(-90 18 158)" fill="#60a5fa">SVD eRank</text>
+              </g>
+              <g fill="rgba(240,238,235,0.55)" font-family="Space Mono, monospace" font-size="10.5" text-anchor="start">
+                <text x="1062" y="44">1.00</text><text x="1062" y="103">0.75</text><text x="1062" y="162">0.50</text><text x="1062" y="221">0.25</text><text x="1062" y="280">0.00</text>
+                <text x="1106" y="158" text-anchor="middle" transform="rotate(90 1106 158)" fill="#f0eeeb">Entropy / F0 Mass</text>
+              </g>
+              <rect x="76.5" y="266.1" width="24" height="9.9" fill="rgba(45,212,191,0.38)"/>
+              <rect x="117.5" y="262.5" width="24" height="13.5" fill="rgba(45,212,191,0.38)"/>
+              <rect x="158.5" y="224.8" width="24" height="51.2" fill="rgba(45,212,191,0.38)"/>
+              <rect x="199.5" y="175.5" width="24" height="100.5" fill="rgba(45,212,191,0.38)"/>
+              <rect x="240.5" y="184.3" width="24" height="91.7" fill="rgba(45,212,191,0.38)"/>
+              <rect x="281.5" y="147.1" width="24" height="128.9" fill="rgba(45,212,191,0.38)"/>
+              <rect x="322.5" y="174.8" width="24" height="101.2" fill="rgba(45,212,191,0.38)"/>
+              <rect x="363.5" y="187.0" width="24" height="89.0" fill="rgba(45,212,191,0.38)"/>
+              <rect x="404.5" y="225.3" width="24" height="50.7" fill="rgba(45,212,191,0.38)"/>
+              <rect x="445.5" y="182.0" width="24" height="94.0" fill="rgba(45,212,191,0.38)"/>
+              <rect x="486.5" y="149.6" width="24" height="126.4" fill="#2563eb"/>
+              <rect x="527.5" y="66.3" width="24" height="209.7" fill="#3b82f6"/>
+              <rect x="568.5" y="62.5" width="24" height="213.5" fill="#3b82f6"/>
+              <rect x="609.5" y="53.4" width="24" height="222.6" fill="#3b82f6"/>
+              <rect x="650.5" y="52.2" width="24" height="223.8" fill="#60a5fa"/>
+              <rect x="691.5" y="113.8" width="24" height="162.2" fill="#3b82f6"/>
+              <rect x="732.5" y="216.1" width="24" height="59.9" fill="#2563eb"/>
+              <rect x="773.5" y="268.4" width="24" height="7.6" fill="rgba(45,212,191,0.38)"/>
+              <rect x="814.5" y="273.2" width="24" height="2.8" fill="rgba(45,212,191,0.38)"/>
+              <rect x="855.5" y="266.6" width="24" height="9.4" fill="#f59e0b"/>
+              <rect x="896.5" y="269.9" width="24" height="6.1" fill="rgba(45,212,191,0.38)"/>
+              <rect x="937.5" y="265.2" width="24" height="10.8" fill="rgba(45,212,191,0.38)"/>
+              <rect x="978.5" y="273.3" width="24" height="2.7" fill="rgba(45,212,191,0.38)"/>
+              <rect x="1019.5" y="272.3" width="24" height="3.7" fill="rgba(45,212,191,0.38)"/>
+              <polyline fill="none" stroke="#f0eeeb" stroke-width="2.2" points="88.5,45.0 129.5,41.8 170.5,51.4 211.5,63.2 252.5,63.4 293.5,65.2 334.5,68.5 375.5,68.4 416.5,50.2 457.5,67.9 498.5,72.9 539.5,108.5 580.5,108.8 621.5,107.5 662.5,147.4 703.5,112.3 744.5,92.7 785.5,54.0 826.5,46.3 867.5,62.4 908.5,42.9 949.5,64.2 990.5,40.8 1031.5,43.4"/>
+              <polyline fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="5 3" points="88.5,243.6 129.5,246.0 170.5,242.6 211.5,238.5 252.5,242.3 293.5,240.5 334.5,243.7 375.5,244.1 416.5,244.1 457.5,246.9 498.5,231.7 539.5,221.2 580.5,231.5 621.5,228.8 662.5,184.3 703.5,190.6 744.5,192.1 785.5,231.7 826.5,217.3 867.5,162.9 908.5,238.1 949.5,212.3 990.5,245.5 1031.5,232.5"/>
+              <circle cx="662.5" cy="52.2" r="4.5" fill="#60a5fa" stroke="#0a0a0a" stroke-width="1.5"/>
+              <circle cx="662.5" cy="147.4" r="4.5" fill="#f0eeeb" stroke="#0a0a0a" stroke-width="1.5"/>
+              <circle cx="867.5" cy="162.9" r="5" fill="#f59e0b" stroke="#0a0a0a" stroke-width="1.5"/>
+              <text x="621" y="21" text-anchor="middle" fill="#60a5fa" font-family="Space Mono, monospace" font-size="11.5" font-weight="700">8 HIGH-RANK EPIPOLAR LAYERS → HILBERT G=16 BOX-MSA2/DSA (L10–L16, L19)</text>
+              <text x="676" y="160" fill="#f0eeeb" font-family="Space Mono, monospace" font-size="10.5" font-weight="700">Ent 骤降 0.545</text>
+              <text x="868" y="149" text-anchor="middle" fill="#f59e0b" font-family="Space Mono, monospace" font-size="11" font-weight="700">L19 F0=47.9%</text>
+              <g font-family="Space Mono, monospace" font-size="10.5" text-anchor="middle">
+                <text x="88.5" y="295" fill="#2dd4bf">L00</text><text x="129.5" y="295" fill="#2dd4bf">L01</text><text x="170.5" y="295" fill="#2dd4bf">L02</text><text x="211.5" y="295" fill="#2dd4bf">L03</text>
+                <text x="252.5" y="295" fill="#2dd4bf">L04</text><text x="293.5" y="295" fill="#2dd4bf">L05</text><text x="334.5" y="295" fill="#2dd4bf">L06</text><text x="375.5" y="295" fill="#2dd4bf">L07</text>
+                <text x="416.5" y="295" fill="#2dd4bf">L08</text><text x="457.5" y="295" fill="#2dd4bf">L09</text>
+                <text x="498.5" y="295" fill="#60a5fa" font-weight="700">L10</text><text x="539.5" y="295" fill="#60a5fa" font-weight="700">L11</text><text x="580.5" y="295" fill="#60a5fa" font-weight="700">L12</text><text x="621.5" y="295" fill="#60a5fa" font-weight="700">L13</text><text x="662.5" y="295" fill="#60a5fa" font-weight="700">L14</text><text x="703.5" y="295" fill="#60a5fa" font-weight="700">L15</text><text x="744.5" y="295" fill="#60a5fa" font-weight="700">L16</text>
+                <text x="785.5" y="295" fill="#2dd4bf">L17</text><text x="826.5" y="295" fill="#2dd4bf">L18</text><text x="867.5" y="295" fill="#f59e0b" font-weight="700">L19</text><text x="908.5" y="295" fill="#2dd4bf">L20</text><text x="949.5" y="295" fill="#2dd4bf">L21</text><text x="990.5" y="295" fill="#2dd4bf">L22</text><text x="1031.5" y="295" fill="#2dd4bf">L23</text>
+              </g>
+              <g font-family="Space Mono, monospace" font-size="10.5">
+                <rect x="76" y="8" width="12" height="10" fill="rgba(45,212,191,0.65)"/><text x="94" y="17" fill="#2dd4bf">16L Exact Mesa-256</text>
+                <rect x="235" y="8" width="12" height="10" fill="#3b82f6"/><text x="253" y="17" fill="#60a5fa">8L Box-MSA2/DSA</text>
+                <line x1="385" y1="13" x2="410" y2="13" stroke="#f0eeeb" stroke-width="2.2"/><text x="416" y="17" fill="#f0eeeb">Entropy</text>
+                <line x1="480" y1="13" x2="505" y2="13" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="5 3"/><text x="511" y="17" fill="#f59e0b">Frame-0 Mass</text>
+              </g>
+            </svg>
+          </div>
+          <div class="g3">
+            <div class="card-dark" style="border-top:3px solid #2dd4bf;">
+              <div class="lbl c-teal">ZONE I · 16 个低秩弥散层 (L00–09, L17–18, L20–23)</div>
+              <p class="body-t" style="margin-top:6px;">高熵低秩（<code>r90≈1–2</code>，<code>Ent≈0.95–0.99</code>），执行宽泛跨视角语义融合 → <strong>升级为精确闭式双向 MesaNet (D_f=256)</strong>，Gram 白化杜绝背景键碰撞。</p>
+            </div>
+            <div class="card-dark" style="border-top:3px solid #60a5fa;">
+              <div class="lbl c-blue">ZONE II · 7 个高秩极线瓶颈层 (L10–L16)</div>
+              <p class="body-t" style="margin-top:6px;">断崖式高秩尖峰（L14 <code>eRank=379.4</code>、<code>Top-16=46.5%</code>、<code>Ent↓0.545</code>），高度聚焦少数极线对应块 → <strong>2D Hilbert 块级 G=16 Box-MSA2/DSA</strong>。</p>
+            </div>
+            <div class="card-dark" style="border-top:3px solid #f59e0b;">
+              <div class="lbl" style="color:#f59e0b;">ZONE III · 深层首帧锚定枢纽 (L19)</div>
+              <p class="body-t" style="margin-top:6px;">L17–23 瞬间塌缩回低秩，唯独 <strong>L19 首帧权重飙升至 47.93%</strong>，承担全局坐标系锚定 → <strong>划入 8 层稀疏精确通道</strong>。</p>
+            </div>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>DISCOVERY · THREE-STAGE SPECTRAL HIERARCHY</span><span>SLIDE 04 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: ARCHITECTURE EVOLUTION (LIGHT) ==================== -->
+    <section class="slide" data-slide="4">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">04 · THREE-GENERATION EVOLUTION · FROM CV HEURISTICS TO 2026 FRONTIER LLM OPS</div>
+            <h2 class="h2-title">三代架构跃迁：为何转向精确双向 MesaNet + 块级 Box-MSA2/DSA？</h2>
+          </div>
+          <span class="lbl">V1 → V2/V2.1 → V3/V4 FLAGSHIP</span>
+        </div>
+        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:12px;">
+          <div class="g3" style="flex:1;">
+            <div class="card" style="border-top:4px solid var(--fg-muted); display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="lbl">GEN 1 · LINEARVGGT V1 (HYBRID LINEAR)</div>
+                <h3 style="font-size:1.05rem; font-weight:800; margin-top:4px;">16L PolaFormer + 8L Dense</h3>
+                <p class="body-t" style="margin-top:8px; font-size:12.5px;">• 以 <strong>+75.93 pp</strong> 严格消融证实 SVD 频谱选层的第一必要性（Spectral-5 86.7% vs Uniform-5 10.8%）。<br>• H20 N=200 实现 <strong>2.25×</strong> 提速与 93.20% AUC@30。</p>
+              </div>
+              <div class="card" style="background:rgba(220,38,38,0.06); border-color:rgba(220,38,38,0.28); padding:9px 11px;">
+                <div class="lbl c-red" style="font-size:10px;">STRUCTURAL CEILING #1</div>
+                <p class="body-t" style="font-size:11.8px; margin-top:3px;">加性线性核发生严重<strong>背景键碰撞</strong>（Stage-1 RelMSE=0.2385），弱纹理 <code>notexture</code> 退化，且 8 层仍残余 O(N²)。</p>
+              </div>
+            </div>
+            <div class="card" style="border-top:4px solid var(--amber); display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="lbl c-amber">GEN 2 · LINEARVGGT V2 / V2.1 (FRAME-SPARSE)</div>
+                <h3 style="font-size:1.05rem; font-weight:800; margin-top:4px;">16L PolaFormer + 8L Covis-Frame</h3>
+                <p class="body-t" style="margin-top:8px; font-size:12.5px;">• 首次将 24 层全网压至严格 O(N)，配双 Triton 核在 A800 N=400 达成 <strong>5.27×–5.88×</strong> 线性扩展。<br>• 800 步双模微调将 Sparse-48 ATE 降 17.5% 至 6.85 cm。</p>
+              </div>
+              <div class="card" style="background:rgba(217,119,6,0.07); border-color:rgba(217,119,6,0.3); padding:9px 11px;">
+                <div class="lbl c-amber" style="font-size:10px;">STRUCTURAL CEILING #2</div>
+                <p class="body-t" style="font-size:11.8px; margin-top:3px;"><strong>整帧粒度 (1,041 token) 过于粗糙！</strong>极线匹配聚焦于帧内少数空间 patch，帧级路由导致 <code>office_200</code> AUC@30 掉 5.15 pp。</p>
+              </div>
+            </div>
+            <div class="card-ink" style="border-top:4px solid #60a5fa; display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="lbl c-blue">GEN 3 · LINEARVGGT V3 / V4 (FLAGSHIP)</div>
+                <h3 style="font-size:1.05rem; font-weight:800; margin-top:4px; color:#f0eeeb;">16L Exact Mesa-256 + 8L Box-MSA2/DSA</h3>
+                <p class="body-t" style="margin-top:8px; font-size:12.5px; color:rgba(240,238,235,0.82);">• <strong>16 低秩层</strong>：ICLR'26 <strong>精确闭式双向 MesaNet</strong>，单步 Cholesky Gram 白化，Stage-1 误差直降 <strong>7.72×</strong>。<br>• <strong>8 极线层</strong>：<strong>2D Hilbert 64-token 空间块</strong> + G=16 逐头 Box-Envelope GEMM + MSA2 压缩尾块 + DSA 恒定预算 K_const。<br>• <strong>五核 Ampere Triton v4</strong>：逐比特一致低显存分块路由。</p>
+              </div>
+              <div class="card-dark" style="border-color:#2dd4bf; padding:9px 11px;">
+                <div class="lbl c-teal" style="font-size:10px;">BREAKTHROUGH RESULT</div>
+                <p class="body-t" style="font-size:11.8px; margin-top:3px; color:#f0eeeb;">7 场景零挑数据全面逼近/反超原版（<strong>弱纹理 8/8 全胜</strong>），<strong>N=1,000 提速 13.68×–14.54×</strong>！</p>
+              </div>
+            </div>
+          </div>
+          <div class="card" style="padding:10px 16px; display:flex; justify-content:space-between; align-items:center;">
+            <span class="mono" style="font-size:11.5px; font-weight:700;">ZERO CV HEURISTICS · PURE 2026 FRONTIER LLM OPERATORS: ICLR'26 MESANET + MINIMAX MSA2 + DEEPSEEK-V3.2 DSA</span>
+            <span class="badge badge-b">STRICTLY O(N) FULL BACKBONE</span>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT · ARCHITECTURAL EVOLUTION</span><span>SLIDE 05 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: V3/V4 MATH & 4-STAGE TRAINING PIPELINE (LIGHT) ==================== -->
+    <section class="slide" data-slide="5">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">05 · V3/V4 OPERATOR MATH &amp; FOUR-STAGE DECOUPLED DISTILLATION</div>
+            <h2 class="h2-title">精确双向 MesaNet + Box-MSA2/DSA 数学机制与 ~1.8h 四阶段训练</h2>
+          </div>
+          <span class="lbl">&lt;0.8% TRAINABLE PARAMS · 0 GT LABELS · R2 STRICT</span>
+        </div>
+        <div class="row">
+          <div class="col slide-elem" style="flex:1; justify-content:space-between;">
+            <div class="card" style="border-top:3px solid var(--teal); flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="lbl c-teal">16L LOW-RANK · EXACT BIDIRECTIONAL MESANET (D_f=256)</div>
+                <div class="mono" style="background:#0a0a0a; color:#2dd4bf; padding:8px 10px; font-size:11.2px; margin-top:8px; line-height:1.45;">
+                  S* = (1/L · Φ(K)ᵀ diag(β) Φ(K) + Λ_h(L))⁻¹ (1/L · Φ(K)ᵀ diag(β) (V − v̄_β))<br>
+                  O  = (γ_h v̄_β + Φ(Q) S*) ⊙ (1 + tanh(MLP_gate(X)))
+                </div>
+                <p class="body-t" style="margin-top:8px; font-size:12.2px;">• <strong>Universal Kriging 中心化加权核岭回归</strong>：单步 256×256 Cholesky 求解 (&lt;0.15ms)，按 1/频次 自动白化重复白墙键碰撞。<br>• <strong>实证设计铁律</strong>：双极 L2-Norm <code>[SiLU(z), SiLU(-z)]</code> + 完整 2D RoPE + 写入门 <code>β_i</code>；<strong>移除破坏岭幅度的 RMSNorm</strong>。</p>
+              </div>
+              <div class="card" style="border-top:3px solid var(--accent); background:#fff; margin-top:8px;">
+                <div class="lbl c-blue">8L EPIPOLAR · HILBERT G=16 BOX-MSA2 / DSA (K_const)</div>
+                <p class="body-t" style="margin-top:5px; font-size:12.2px;">• <strong>2D Hilbert 空间填充曲线</strong>保持 64-token 块 2D 局部性。<br>• <strong>G=16 逐头路由 + 无 exp Box-Envelope GEMM</strong>：<code>[ReLU(q),ReLU(-q)][k_max,-k_min]ᵀ</code> 杜绝 2D RoPE 相位抵消。<br>• <strong>恒定 KV 预算 K_const=528/400 + MSA2 软池化压缩尾块</strong> (<code>+log₂|b|</code>)：渐近 O(N) 且彻底消除短序列崩塌。</p>
+              </div>
+            </div>
+          </div>
+          <div class="col slide-elem" style="flex:1; justify-content:space-between;">
+            <div class="card" style="border-top:3px solid var(--fg); flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="lbl">4-STAGE DECOUPLED PIPELINE (SINGLE A800-80GB · ~1.8 HOURS TOTAL)</div>
+                <div class="col" style="gap:7px; margin-top:8px;">
+                  <div class="card" style="background:#fff; padding:9px 12px;">
+                    <div style="display:flex; justify-content:space-between;"><strong class="mono">STAGE 1A · 多长度 16L Mesa-256 注意力迁移</strong><span class="badge">11.9 MIN · 8.83M</span></div>
+                    <p class="body-t" style="font-size:11.8px; margin-top:3px;">100% 冻结主干，N∈{12,20,28,36} 训练 350 步 → <strong>Val N=24 RelMSE=0.0309, Cos=0.9846</strong>（零过拟合）。</p>
+                  </div>
+                  <div class="card" style="background:#fff; padding:9px 12px;">
+                    <div style="display:flex; justify-content:space-between;"><strong class="mono">STAGE 1B · 8L G=16 Box-MSA2 KL 索引蒸馏</strong><span class="badge">3.5 MIN · 1.09M</span></div>
+                    <p class="body-t" style="font-size:11.8px; margin-top:3px;">100% 冻结主干，自写 SRAM 块最大教师核 + DSA KL 散度 200 步 → <strong>Val KL 0.8494 → 0.3108</strong>。</p>
+                  </div>
+                  <div class="card" style="background:#fff; padding:9px 12px;">
+                    <div style="display:flex; justify-content:space-between;"><strong class="mono">STAGE 2 · 外科手术式轻度端到端解耦蒸馏</strong><span class="badge badge-b">93.7 MIN · 10.02M</span></div>
+                    <p class="body-t" style="font-size:11.8px; margin-top:3px;">按 DSA 纪律 <strong>detach 索引分支</strong>，仅加极轻 LoRA (<code>r=8</code>, 推理离线折叠 0 ms)，<code>tail=YES</code> 温柔微调 225 步 (<code>lr=4e-5</code>, val 0.2672→0.2522)。</p>
+                  </div>
+                  <div class="card-ink" style="padding:9px 12px;">
+                    <div style="display:flex; justify-content:space-between;"><strong class="mono" style="color:#60a5fa;">STAGE 3 · 五核 Ampere Triton v4 融合</strong><span class="badge" style="border-color:#2dd4bf; color:#2dd4bf;">0 RETRAINING</span></div>
+                    <p class="body-t" style="font-size:11.8px; margin-top:3px; color:rgba(240,238,235,0.82);">5 个自定义 Triton 核 + <code>BM=128</code> 成对最大路由 + <code>chunk_q=512</code> 零拷贝低显存（逐比特一致 1.000000）。</p>
+                  </div>
+                </div>
+              </div>
+              <div class="mono" style="font-size:11px; color:var(--alert); padding-top:6px; border-top:1px solid var(--line);">R2 严格物理隔离：0 位姿/深度真值 · 0% 评测重叠 · 总可训练仅占 1.26B 的 0.79%</div>
+            </div>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT V3/V4 · MATH &amp; DECOUPLED TRAINING</span><span>SLIDE 06 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: STAGE-1 SHOOTOUT & PARETO DOMINANCE (LIGHT) ==================== -->
+    <section class="slide" data-slide="6">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">06 · STAGE-1 8-WAY MESANET SHOOTOUT &amp; GENERATIONAL PARETO DOMINANCE</div>
+            <h2 class="h2-title">7.72× 降误消融验证与代际 Pareto 全面支配（TUM office s2_n200）</h2>
+          </div>
+          <span class="lbl">FIG. 07 · STAGE-1 ABLATION &amp; V1→V2→V3/V4 PARETO</span>
+        </div>
+        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:11px;">
+          <div class="img-box" style="flex:1; padding:6px;">
+            <img src="figures/fig_v3_stage1_and_pareto.png" alt="Stage-1 MesaNet Shootout and Generational Pareto Frontier">
+          </div>
+          <div class="g3">
+            <div class="card" style="border-left:3px solid var(--alert);">
+              <div class="lbl c-red">PROOF 1 · 频谱选层 &amp; Gram 白化铁律</div>
+              <p class="body-t" style="font-size:12px; margin-top:4px;">v1 对照证实频谱选层净胜均匀选层 <strong>+75.93 pp</strong>；v3 消融证实移除 Gram 白化误差爆炸至 <strong>290.32</strong>，加 RMSNorm 反恶化至 <strong>0.4395</strong>。</p>
+            </div>
+            <div class="card" style="border-left:3px solid var(--teal);">
+              <div class="lbl c-teal">PROOF 2 · MultiLen Mesa-256 7.72× 降误</div>
+              <p class="body-t" style="font-size:12px; margin-top:4px;">保留完整 2D RoPE + 多长度蒸馏将 16 层误差从 PolaFormer <code>0.2385</code> 压至 <strong>0.0309 (Cos 0.9846)</strong>，冻结主干零过拟合。</p>
+            </div>
+            <div class="card-ink" style="border-left:3px solid #60a5fa;">
+              <div class="lbl c-blue">PROOF 3 · 全面碾压 v1 / v2 / v2.1</div>
+              <p class="body-t" style="font-size:12px; margin-top:4px; color:rgba(240,238,235,0.85);">相较 v2 Sp-48，v3/v4 <code>K=528</code> 将 ATE 降 <strong>−38.8%</strong>（6.85→4.19）、AUC 升 <strong>+4.7 pp</strong>、CD 降 <strong>−36.7%</strong>（反超原版）且速度更快！</p>
+            </div>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT V3/V4 · ABLATION &amp; PARETO DOMINANCE</span><span>SLIDE 07 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: ZERO-CHERRY-PICK 7-SCENE TABLE (DARK) ==================== -->
+    <section class="slide slide-dark" data-slide="7">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">07 · ZERO-CHERRY-PICKING · ALL 7 OFFICIAL SCENES × ALL 8 METRICS</div>
+            <h2 class="h2-title">全 7 官方零样本场景零挑数据评测（A800-80GB 同卡基准）</h2>
+          </div>
+          <span class="lbl">VGGT-1B vs. V3+TRITON V4 FLAGSHIP (K=528, BM=128)</span>
+        </div>
+        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:12px;">
+          <table class="sw" style="font-size:14px;">
+            <thead>
+              <tr>
+                <th style="padding:11px 10px;">官方场景</th>
+                <th class="r" style="padding:11px 10px;">ATE (cm↓)</th>
+                <th class="r" style="padding:11px 10px;">Rot (°↓)</th>
+                <th class="r" style="padding:11px 10px;">AUC@5 (↑)</th>
+                <th class="r" style="padding:11px 10px;">AUC@15 (↑)</th>
+                <th class="r" style="padding:11px 10px;">AUC@30 (↑)</th>
+                <th class="r" style="padding:11px 10px;">Acc (cm↓)</th>
+                <th class="r" style="padding:11px 10px;">CD (cm↓)</th>
+                <th class="r" style="padding:11px 10px;">耗时 &amp; 加速</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="mono">heads_s6_n32</td>
+                <td class="r c-teal"><strong>1.44</strong> (−0.01)</td>
+                <td class="r c-teal"><strong>2.23</strong> (−0.14)</td>
+                <td class="r">38.41 (−0.27)</td>
+                <td class="r">78.68 (−0.20)</td>
+                <td class="r">89.30 (−0.12)</td>
+                <td class="r">1.70 (+0.34)</td>
+                <td class="r">2.82 (+0.26)</td>
+                <td class="r">1.40s (1.24×)</td>
+              </tr>
+              <tr>
+                <td class="mono">desk_s2_n32</td>
+                <td class="r c-teal"><strong>2.39</strong> (0.00)</td>
+                <td class="r c-teal"><strong>1.89</strong> (−0.05)</td>
+                <td class="r">41.09 (−0.10)</td>
+                <td class="r c-teal"><strong>76.74</strong> (0.00)</td>
+                <td class="r">88.05 (−0.02)</td>
+                <td class="r c-teal"><strong>2.55</strong> (−0.18)</td>
+                <td class="r c-teal"><strong>6.14</strong> (−0.31)</td>
+                <td class="r">1.40s (1.24×)</td>
+              </tr>
+              <tr>
+                <td class="mono">office_s16_n32</td>
+                <td class="r">2.90 (+0.09)</td>
+                <td class="r">0.88 (+0.04)</td>
+                <td class="r">71.21 (−1.41)</td>
+                <td class="r">90.19 (−0.48)</td>
+                <td class="r">95.10 (−0.24)</td>
+                <td class="r">1.74 (+0.12)</td>
+                <td class="r c-teal"><strong>13.83</strong> (−3.74)</td>
+                <td class="r">1.40s (1.24×)</td>
+              </tr>
+              <tr>
+                <td class="mono">office_s5_n100</td>
+                <td class="r">2.95 (+0.15)</td>
+                <td class="r">0.82 (+0.10)</td>
+                <td class="r c-amber">71.64 (−3.21)</td>
+                <td class="r">90.13 (−1.14)</td>
+                <td class="r">95.04 (−0.58)</td>
+                <td class="r">2.00 (+0.30)</td>
+                <td class="r">13.03 (+0.30)</td>
+                <td class="r c-blue">4.61s (2.13×)</td>
+              </tr>
+              <tr class="hi">
+                <td class="mono c-blue">office_s2_n200</td>
+                <td class="r">4.19 (+0.51)</td>
+                <td class="r">0.81 (+0.03)</td>
+                <td class="r c-amber">67.56 (−2.56)</td>
+                <td class="r">88.11 (−1.00)</td>
+                <td class="r c-blue">93.88 (−0.55)</td>
+                <td class="r">2.12 (+0.31)</td>
+                <td class="r c-teal"><strong>10.40</strong> (−0.58)</td>
+                <td class="r c-blue"><strong>9.28s (3.55×)</strong></td>
+              </tr>
+              <tr class="hi">
+                <td class="mono c-teal">fail1_notex_n32</td>
+                <td class="r c-teal"><strong>10.06</strong> (−1.25)</td>
+                <td class="r c-teal"><strong>10.28</strong> (−0.57)</td>
+                <td class="r">17.66 (−0.41)</td>
+                <td class="r">55.78 (−0.16)</td>
+                <td class="r c-teal"><strong>74.95</strong> (+0.92)</td>
+                <td class="r c-teal"><strong>9.41</strong> (−0.76)</td>
+                <td class="r c-teal"><strong>9.40</strong> (−1.27)</td>
+                <td class="r">1.39s (1.27×)</td>
+              </tr>
+              <tr>
+                <td class="mono">fail2_walk_n32</td>
+                <td class="r c-teal"><strong>1.37</strong> (0.00)</td>
+                <td class="r c-teal"><strong>0.62</strong> (−0.01)</td>
+                <td class="r">50.13 (−0.59)</td>
+                <td class="r c-teal"><strong>81.10</strong> (+0.06)</td>
+                <td class="r c-teal"><strong>90.40</strong> (+0.03)</td>
+                <td class="r c-amber">22.64 (+5.42)</td>
+                <td class="r">16.58 (+2.82)</td>
+                <td class="r">1.39s (1.27×)</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="g3">
+            <div class="card-dark" style="border-top:3px solid #2dd4bf;">
+              <div class="lbl c-teal">BREAKTHROUGH · 弱纹理彻底反超</div>
+              <p class="body-t" style="font-size:12px; margin-top:5px;">曾让 v1/v2 崩塌的 <code>fail1_notex</code>，v3 <strong>K=528 7/8 反超、K=400 8/8 全胜</strong>（ATE −1.25 cm，CD −1.27 cm，AUC@30 +0.92 pp）！</p>
+            </div>
+            <div class="card-dark" style="border-top:3px solid #60a5fa;">
+              <div class="lbl c-blue">8L SPARSE = ZERO LOSS</div>
+              <p class="body-t" style="font-size:12px; margin-top:5px;">在 <code>office_200</code> 上，Triton v4 稀疏版 AUC@5 (<strong>67.56%</strong>) 与 CD (<strong>10.40 cm</strong>) 甚至反超同权重 8 层全稠密消融 (67.44% / 10.79 cm)！</p>
+            </div>
+            <div class="card-dark" style="border-top:3px solid #f59e0b;">
+              <div class="lbl" style="color:#f59e0b;">HONEST GAPS · 仅余两处微小差距</div>
+              <p class="body-t" style="font-size:12px; margin-top:5px;">① <code>office_100/200</code> 极严 AUC@5 低 2.56–3.21 pp（源自 16L Mesa 压缩上限）；② <code>fail2_walk</code> 位姿持平，但动点前景 Acc 偏高 +5.42 cm。</p>
+            </div>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT V3/V4 · UNBIASED 7-SCENE BENCHMARK</span><span>SLIDE 08 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: SYSTEMS ENGINEERING — 5-KERNEL TRITON V4 (LIGHT) ==================== -->
+    <section class="slide" data-slide="8">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">08 · SYSTEMS ENGINEERING · 5-KERNEL AMPERE TRITON V4 STACK</div>
+            <h2 class="h2-title">五核自研 Ampere Triton v4 算子与零拷贝千帧显存优化</h2>
+          </div>
+          <span class="lbl">SRC/TRITON_V3_KERNELS.PY · BIT-EXACT VERIFIED</span>
+        </div>
+        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:13px;">
+          <div class="g3" style="flex:1;">
+            <div class="card" style="border-top:4px solid var(--teal); display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="lbl c-teal">KERNELS 1–3 · MESANET FUSED SUITE</div>
+                <h3 style="font-size:1.05rem; font-weight:800; margin-top:4px;">L2 驻留三核融合（16 低秩层）</h3>
+                <div class="kpi-num c-teal" style="margin:10px 0 4px;">35.2×</div>
+                <div class="mono" style="font-size:11.5px; font-weight:700;">单层 126.3 ms vs. Dense FA2 4,441 ms (@N=400)</div>
+                <p class="body-t" style="margin-top:8px; font-size:12.5px;">① <code>bipolar_silu_l2norm</code> 单次 sigmoid 算正负 SiLU + 寄存器 L2Norm + √β（降 8× HBM 流量）；② <code>v_center_beta</code> 消除 852MB FP32 副本；③ <code>readout_calib_gate_transpose</code> 一步输出直喂 proj；<code>chunk_sz=16384</code> 减少 4× 启动开销。</p>
+              </div>
+              <div class="mono" style="font-size:10.8px; padding-top:7px; border-top:1px solid var(--line); color:var(--fg-muted);">BF16 Machine Epsilon Verified: rel_err ≤ 0.0035</div>
+            </div>
+            <div class="card" style="border-top:4px solid var(--accent); display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="lbl c-blue">KERNELS 4–5 · MSA2 BLOCK-SPARSE FA2 V2</div>
+                <h3 style="font-size:1.05rem; font-weight:800; margin-top:4px;">BM=128 Hilbert 成对路由合并加载核</h3>
+                <div class="kpi-num c-blue" style="margin:10px 0 4px;">−91 ms</div>
+                <div class="mono" style="font-size:11.5px; font-weight:700;">单层 358.7 → 267.7 ms · 算术强度翻倍 64→128</div>
+                <p class="body-t" style="margin-top:8px; font-size:12.5px;">• 相邻 64-token Hilbert 查询块成对合并为 <code>BLOCK_M=128</code>，K/V 带宽与 TopK 开销直接砍半。<br>• <strong>合并加载 + 零周期 <code>tl.trans</code></strong> + 排序块索引提 L2 命中。<br>• A800 微基准调优锁定 <code>num_warps=4, num_stages=3</code>（SM 占用翻倍），<strong>移除破坏 <code>cp.async</code> 流水线的 <code>pv_skip</code>（N=200 直降 1.23s）</strong>。</p>
+              </div>
+              <div class="mono" style="font-size:10.8px; padding-top:7px; border-top:1px solid var(--line); color:var(--fg-muted);">Zero @triton.autotune Stalls · Exact FA2 v2</div>
+            </div>
+            <div class="card-ink" style="border-top:4px solid #60a5fa; display:flex; flex-direction:column; justify-content:space-between;">
+              <div>
+                <div class="lbl" style="color:#60a5fa;">SYSTEM 6 · CHUNK_Q + ZERO-COPY L_PAD</div>
+                <h3 style="font-size:1.05rem; font-weight:800; margin-top:4px; color:#f0eeeb;">逐比特一致低显存路由（打通千帧！）</h3>
+                <div class="kpi-num c-blue" style="margin:10px 0 4px;">−37 GB</div>
+                <div class="mono" style="font-size:11.5px; font-weight:700; color:#f0eeeb;">N=1,000 路由显存 38 GB → 1.1 GB</div>
+                <p class="body-t" style="margin-top:8px; font-size:12.5px; color:rgba(240,238,235,0.80);">• <code>select_q128_blocks_chunked_bf16</code> (<code>chunk_q=512</code>) 消除 N_blk² 路由得分矩阵峰值。<br>• 零拷贝 <code>L_pad</code> 预分配 + 逐头融合反置换消除 8.5 GB 副本。<br>• <code>merge_lora_weights()</code> 静态折叠 LoRA，0 ms 推理开销。</p>
+              </div>
+              <div class="mono" style="font-size:10.8px; padding-top:7px; border-top:1px solid var(--line-dark); color:#2dd4bf;">sorted_idx_match = 1.000000 · mask_match = 1.000000</div>
+            </div>
+          </div>
+          <div class="card" style="padding:10px 16px; display:flex; justify-content:space-between; align-items:center;">
+            <span class="mono" style="font-size:11.5px;">N=400 系统逐级收益：VGGT <strong>121.3s</strong> → +Mesa256 <strong>51.3s</strong> → +MSA2 <strong>23.4s</strong> → −pv_skip <strong>21.8s</strong> → Triton v4 + chunk_q <strong>19.04 / 18.36s</strong>（显存 48.9 → <strong>34.1 GB</strong>）</span>
+            <span class="badge badge-t">ZERO RETRAINING</span>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT V4 · AMPERE TRITON SYSTEMS ENGINEERING</span><span>SLIDE 09 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: HEADLINE SCALING N=32 -> 1,000 (LIGHT) ==================== -->
+    <section class="slide" data-slide="9">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">09 · HEADLINE MILLION-TOKEN SCALING · N = 32 → 1,000 VIEWS</div>
+            <h2 class="h2-title">千帧单次全全局实测：13.68×–14.54× 端到端 / 27.53×–31.67× 全局提速</h2>
+          </div>
+          <span class="lbl">A800-80GB · 392×518 · BF16 · FULL VGGT.FORWARD()</span>
+        </div>
+        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:11px;">
+          <div class="img-box" style="flex:1; padding:6px;">
+            <img src="figures/fig_v3_scaling_n1000.png" alt="A800 N=32..1000 Scaling and Amdahl Breakdown">
+          </div>
+          <div class="row" style="flex:0 0 auto; align-items:stretch;">
+            <div style="flex:0 0 62%;">
+              <table class="sw">
+                <thead>
+                  <tr><th>视图数 N (Token)</th><th class="r">VGGT-1B (全局24L)</th><th class="r">v4 K=528 (E2E / 全局)</th><th class="r">v4 K=400 (E2E / 全局)</th><th class="r">显存 V/v4</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="mono">N = 200 (208K)</td><td class="r">33.33s (27.78s)</td><td class="r c-blue">9.14s (<strong>3.65×</strong> / 7.45×)</td><td class="r c-teal">8.86s (<strong>3.76×</strong> / 8.29×)</td><td class="r">19.5/20.2G</td></tr>
+                  <tr><td class="mono">N = 400 (416K)</td><td class="r">121.29s (110.1s)</td><td class="r c-blue">19.04s (<strong>6.37×</strong> / 13.63×)</td><td class="r c-teal">18.36s (<strong>6.61×</strong> / 15.13×)</td><td class="r">32.5/34.1G</td></tr>
+                  <tr><td class="mono">N = 600 (625K)</td><td class="r">269.91s (253.1s)</td><td class="r c-blue">29.53s (<strong>9.14×</strong> / 19.56×)</td><td class="r c-teal">28.40s (<strong>9.50×</strong> / 21.73×)</td><td class="r">45.5/48.0G</td></tr>
+                  <tr><td class="mono">N = 800 (833K)</td><td class="r">481.29s (458.9s)</td><td class="r c-blue">40.77s (<strong>11.81×</strong> / 24.75×)</td><td class="r c-teal">39.10s (<strong>12.31×</strong> / 27.36×)</td><td class="r">58.6/62.0G</td></tr>
+                  <tr class="hi"><td class="mono">N = 1,000 (1.04M)</td><td class="r c-red">757.87s (728.8s)</td><td class="r c-blue"><strong>55.38s (13.68× / 27.53×)</strong></td><td class="r c-teal"><strong>52.12s (14.54× / 31.67×)</strong></td><td class="r">71.6/75.6G</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-ink" style="flex:1; display:flex; flex-direction:column; justify-content:space-between;">
+              <div class="lbl" style="color:#60a5fa;">2026 SAME-TRACK LITERATURE POSITIONING</div>
+              <div class="col" style="gap:5px; margin-top:4px; font-size:11.8px; color:rgba(240,238,235,0.85);">
+                <div>• <strong class="mono">FastVGGT</strong> (ICLR'26, ToMe): ~4× @ N=1,000</div>
+                <div>• <strong class="mono">Faster VGGT</strong> (CVPR, Block-Sparse): ~3–4× @ N=1,000</div>
+                <div>• <strong class="mono">AVGGT</strong> (arXiv'2512, KV Subsample): 8–10× @ N=800</div>
+                <div style="color:#2dd4bf;">• <strong class="mono">Ours (v3+Triton v4)</strong>: <strong>11.8–12.3× @ 800 · 13.7–14.5× @ 1,000</strong></div>
+              </div>
+              <div class="mono" style="font-size:10.3px; color:rgba(240,238,235,0.55); border-top:1px solid var(--line-dark); padding-top:5px;">N=1,000 Amdahl 固定底噪 = 29.1s（全局注意力已压低于非注意力开销）</div>
+            </div>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT V4 · MILLION-TOKEN SCALING BENCHMARK</span><span>SLIDE 10 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: 7-SCENE VISUAL SUMMARY & HONEST BOUNDARY (LIGHT) ==================== -->
+    <section class="slide" data-slide="10">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">10 · UNBIASED 7-SCENE PROFILE &amp; HONEST LIMITATIONS</div>
+            <h2 class="h2-title">零挑数据全景画像：4/7 场景点云反超原版，诚实剖析两处残余边界</h2>
+          </div>
+          <span class="lbl">FIG. 11 · ALL 7 OFFICIAL SCENES (A800-80GB)</span>
+        </div>
+        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:12px;">
+          <div class="img-box" style="flex:1; padding:8px;">
+            <img src="figures/fig_v3_7scenes_unbiased.png" alt="Unbiased 7-Scene AUC@30 and Chamfer Comparison">
+          </div>
+          <div class="g3">
+            <div class="card" style="border-left:3px solid var(--teal); background:rgba(13,148,136,0.06);">
+              <div class="lbl c-teal">SOLVED · 弱纹理白墙彻底反超</div>
+              <p class="body-t" style="font-size:12.2px; margin-top:4px;">老版 v1/v2 在 <code>notexture_near</code> 退化至 9.2–9.9 cm；v3 逆 Gram 白化 + 恒定预算块稀疏一举反超原版（K=528 ATE <strong>10.06 vs 11.31</strong>, CD <strong>9.40 vs 10.67</strong>；K=400 <strong>8/8 全胜</strong>）。</p>
+            </div>
+            <div class="card" style="border-left:3px solid var(--amber); background:rgba(217,119,6,0.06);">
+              <div class="lbl c-amber">HONEST GAP 1 · 长序列极严 AUC@5</div>
+              <p class="body-t" style="font-size:12.2px; margin-top:4px;"><code>office_100/200</code> 上 AUC@30 仅差 0.55–0.58 pp（CD 10.40 反超原版），但 AUC@5 差 2.56–3.21 pp；8L-Dense 消融证实其源自 16L MesaNet D_f=256 压缩而非稀疏路由。</p>
+            </div>
+            <div class="card" style="border-left:3px solid var(--alert); background:rgba(220,38,38,0.05);">
+              <div class="lbl c-red">HONEST GAP 2 · 动态前景点云与 Amdahl 墙</div>
+              <p class="body-t" style="font-size:12.2px; margin-top:4px;">① <code>walking_xyz</code> 位姿持平原版 (1.37 cm / 90.40%)，动点 Acc 偏高 +5.42 cm；② 千帧下未改动的 DINOv2+Frame+DPT (29.1s) 与 FP32 缓存层成为下一阶段新瓶颈。</p>
+            </div>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT V3/V4 · UNBIASED EVALUATION &amp; LIMITATIONS</span><span>SLIDE 11 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12: EVOLUTION LEDGER & RUBRIC COMPLIANCE (LIGHT) ==================== -->
+    <section class="slide" data-slide="11">
+      <div class="grid-guide"></div>
+      <div class="frame">
+        <div class="hdr slide-elem">
+          <div>
+            <div class="en-tag">11 · COMPLETE EVOLUTION LEDGER &amp; R1–R3 COMPLIANCE</div>
+            <h2 class="h2-title">三代完整演进总账与严格可复现工程资产</h2>
+          </div>
+          <span class="lbl">44.6 MB SELF-CONTAINED CKPT · R1–R3 100% COMPLIANT</span>
+        </div>
+        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:12px;">
+          <div class="g3">
+            <div class="card" style="border-top:4px solid var(--accent);">
+              <div class="lbl c-blue">R1 · 零挑数据与同卡严格消融</div>
+              <p class="body-t" style="margin-top:6px; font-size:12.5px;">• 全部 7 个官方场景 × 8 项指标同卡 A800 无删减对比<br>• Stage-1 八路 MesaNet 消融 + G=4→16 路由消融 + Run A/B 对比 + Triton v4 逐级剖析<br>• 诚实报告两处微小差距与 Amdahl 底噪</p>
+            </div>
+            <div class="card" style="border-top:4px solid var(--fg);">
+              <div class="lbl">R2 · 绝对零样本场景物理隔离</div>
+              <p class="body-t" style="margin-top:6px; font-size:12.5px;">• <code>prepare_distill_data.py</code> 硬编码 5 大评测序列黑名单<br>• 全程 <strong>0 位姿/深度真值、0% 评测重叠</strong><br>• 单卡 A800 总训练仅 <strong>~1.8h</strong>（微调 &lt;0.8% 参数），杜绝过拟合</p>
+            </div>
+            <div class="card" style="border-top:4px solid var(--teal);">
+              <div class="lbl c-teal">R3 · 轻量权重与一键复现交付</div>
+              <p class="body-t" style="margin-top:6px; font-size:12.5px;">• 零修改上游 <code>VGGT-1B</code>，旗舰增量权重仅 <strong>44.6 MB</strong> (<code>flagship_v3_mesa256_msa2g16.pt</code>)<br>• 开源全部 7 个自研 Triton 核、训练/评测/千帧测速脚本与全量 JSON 日志</p>
+            </div>
+          </div>
+          <div class="card" style="padding:11px 15px;">
+            <div class="lbl" style="margin-bottom:7px;">COMPLETE EVOLUTION LEDGER · PART A → V1 → V2/V2.1 → V3/V4 FLAGSHIP (A800-80GB)</div>
+            <table class="sw">
+              <thead>
+                <tr><th>版本代际</th><th>核心技术路线</th><th class="r">office200 ATE / AUC30 / CD</th><th class="r">notexture ATE</th><th class="r">N=200 加速</th><th class="r">N=1,000 加速</th></tr>
+              </thead>
+              <tbody>
+                <tr><td class="mono">Part A VGGT-1B</td><td>24L 全稠密 FA2 (O(N²))</td><td class="r">3.68 cm / 94.43% / 10.98</td><td class="r">11.31 cm</td><td class="r">1.00× (33.3s)</td><td class="r">1.00× (757.9s)</td></tr>
+                <tr><td class="mono">v1 Flagship</td><td>16L PolaFormer + 8L Dense</td><td class="r">4.96 cm / 93.20% / 17.07</td><td class="r c-amber">退化</td><td class="r">2.25× (H20)</td><td class="r">O(8N²) 瓶颈</td></tr>
+                <tr><td class="mono">v2 / v2.1 Sp-48</td><td>16L PolaFormer + 8L 帧级共视稀疏</td><td class="r">6.85 cm / 89.28% / 16.37</td><td class="r c-amber">退化</td><td class="r">2.92× (10.4s)</td><td class="r">5.88× @ N=400</td></tr>
+                <tr class="hi"><td class="mono c-blue">v3+Triton v4 K=528</td><td>16L 双向 Mesa-256 + 8L Box-MSA2/DSA</td><td class="r c-blue"><strong>4.19 cm / 93.88% / 10.40</strong></td><td class="r c-teal"><strong>10.06 (−1.25)</strong></td><td class="r c-blue"><strong>3.65× (9.14s)</strong></td><td class="r c-blue"><strong>13.68× (55.4s)</strong></td></tr>
+                <tr class="hi"><td class="mono c-teal">v3+Triton v4 K=400</td><td>同单权重零重训切极速预算档</td><td class="r c-teal"><strong>4.16 cm / 93.61% / 10.60</strong></td><td class="r c-teal"><strong>10.13 (8/8胜)</strong></td><td class="r c-teal"><strong>3.76× (8.86s)</strong></td><td class="r c-teal"><strong>14.54× (52.1s)</strong></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="card-ink" style="display:flex; justify-content:space-between; align-items:center; padding:9px 16px;">
+            <span class="mono" style="font-size:11.2px; color:#60a5fa;">ORIGINAL CODEBASE: mesanet_attn.py · msa2_sparse.py · triton_v3_kernels.py · 26 scripts · full verified JSONs</span>
+            <span class="badge" style="border-color:#2dd4bf; color:#2dd4bf;">100% REPRODUCIBLE</span>
+          </div>
+        </div>
+        <div class="ftr slide-elem"><span>LINEARVGGT V3/V4 · EVOLUTION LEDGER &amp; REPRODUCIBILITY</span><span>SLIDE 12 / 13</span></div>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 13: CENTERED AXIS CLOSING & Q&A (DARK) ==================== -->
+    <section class="slide slide-dark" data-slide="12">
+      <div class="grid-guide"></div>
+      <svg class="radial-geo" style="inset:0; width:100%; height:100%;" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+        <circle cx="960" cy="490" r="460" stroke="rgba(240,238,235,0.06)" stroke-width="1" fill="none"/>
+        <circle cx="960" cy="490" r="310" stroke="rgba(96,165,250,0.12)" stroke-width="1" fill="none"/>
+        <circle cx="960" cy="490" r="165" stroke="rgba(45,212,191,0.10)" stroke-width="0.8" stroke-dasharray="3 6" fill="none"/>
+        <line x1="960" y1="30" x2="960" y2="950" stroke="rgba(240,238,235,0.045)" stroke-width="0.8"/>
+        <line x1="220" y1="490" x2="1700" y2="490" stroke="rgba(240,238,235,0.045)" stroke-width="0.8"/>
+        <line x1="952" y1="30" x2="968" y2="30" stroke="rgba(240,238,235,0.28)" stroke-width="1.5"/>
+        <line x1="952" y1="950" x2="968" y2="950" stroke="rgba(240,238,235,0.28)" stroke-width="1.5"/>
+      </svg>
+      <div class="frame" style="justify-content:space-between;">
+        <div class="hdr slide-elem" style="border-bottom-color:rgba(240,238,235,0.10);">
+          <span class="lbl">FIG. 13 · FINAL SYNTHESIS</span>
+          <span class="lbl">SUSTECH · AI206 (FALL 2026) · TRACK 2</span>
+        </div>
+        <div class="center-axis" style="flex:1; padding-top:4vh; justify-content:center;">
+          <div class="lbl slide-elem" style="color:#60a5fa; letter-spacing:0.26em;">THREE CORE TAKEAWAYS</div>
+          <div class="axis-rule slide-elem"></div>
+          <h2 class="h1-giant slide-elem" style="font-size:clamp(4rem, 8.4vw, 7.6rem); color:#f0eeeb;">THANK YOU · <span class="c-blue">Q&amp;A</span></h2>
+          <div class="axis-rule slide-elem"></div>
+          <div class="g3 slide-elem" style="width:min(1140px, 88vw); text-align:left; margin-top:10px;">
+            <div class="card-dark" style="border-top:2px solid #60a5fa;">
+              <div class="lbl c-blue">01 · 频谱第一性原理</div>
+              <p class="body-t" style="font-size:12.8px; margin-top:6px;">24 层 SVD/熵诊断揭示“16 低秩弥散 + 8 高秩极线/锚定”三明治结构，频谱选层较均匀选层净胜 <strong>+75.93 pp</strong>。</p>
+            </div>
+            <div class="card-dark" style="border-top:2px solid #2dd4bf;">
+              <div class="lbl c-teal">02 · 2026 前沿 LLM 混合算子</div>
+              <p class="body-t" style="font-size:12.8px; margin-top:6px;">精确双向 <strong>Mesa-256</strong>（误差降 <strong>7.72×</strong>）+ Hilbert <strong>G=16 Box-MSA2/DSA</strong>，仅微调 &lt;0.8% 参数即在 7 场景零挑数据全面逼近/反超原版。</p>
+            </div>
+            <div class="card-dark" style="border-top:2px solid #60a5fa;">
+              <div class="lbl c-blue">03 · 千帧级 Triton v4 软硬协同</div>
+              <p class="body-t" style="font-size:12.8px; margin-top:6px;">五核 Ampere Triton v4 + 逐比特一致低显存分块，在 <strong>N=1,000（1.04M Token）</strong>实现 <strong>13.68×–14.54×</strong> 端到端与 <strong>27.53×–31.67×</strong> 全局提速。</p>
+            </div>
+          </div>
+          <p class="mono slide-elem" style="font-size:11.5px; color:rgba(240,238,235,0.48); margin-top:6px;">欢迎各位老师与同学提问 · QUESTIONS &amp; DISCUSSION WELCOME</p>
+        </div>
+        <div class="ftr slide-elem">
+          <span>LINEARVGGT V3/V4 · SPECTRAL MESANET + BOX-MSA2/DSA &amp; TRITON V4</span>
+          <span>13 / 13</span>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+  (function() {
+    const slides = Array.from(document.querySelectorAll('.slide'));
+    const navDots = document.getElementById('navDots');
+    const counter = document.getElementById('slideCounter');
+    const progressBar = document.getElementById('progressBar');
+    let idx = 0, wheelAcc = 0, touchY = 0;
+
+    let pMat = null;
+    if (typeof THREE !== 'undefined') {
+      try {
+        const canvas = document.getElementById('webgl-bg');
+        const scene = new THREE.Scene();
+        const cam = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 100);
+        const ren = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+        ren.setSize(innerWidth, innerHeight);
+        ren.setPixelRatio(Math.min(devicePixelRatio, 2));
+        const g = new THREE.BufferGeometry();
+        const pts = new Float32Array(90 * 3);
+        for (let i = 0; i < pts.length; i++) pts[i] = (Math.random() - 0.5) * 9;
+        g.setAttribute('position', new THREE.BufferAttribute(pts, 3));
+        pMat = new THREE.PointsMaterial({ size: 0.02, color: 0xf0eeeb, transparent: true, opacity: 0.25 });
+        const cloud = new THREE.Points(g, pMat);
+        scene.add(cloud);
+        cam.position.z = 4.5;
+        (function loop() {
+          requestAnimationFrame(loop);
+          cloud.rotation.y += 0.0004; cloud.rotation.x += 0.0002;
+          ren.render(scene, cam);
+        })();
+        addEventListener('resize', () => {
+          cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); ren.setSize(innerWidth, innerHeight);
+        });
+      } catch (e) {}
+    }
+
+    slides.forEach((_, i) => {
+      const d = document.createElement('div');
+      d.className = 'nav-dot' + (i === 0 ? ' active' : '');
+      d.title = `Slide ${i + 1}`;
+      d.addEventListener('click', () => goTo(i));
+      navDots.appendChild(d);
+    });
+
+    function goTo(n) {
+      if (n < 0 || n >= slides.length) return;
+      slides[idx].classList.remove('active');
+      idx = n;
+      slides[idx].classList.add('active');
+      document.querySelectorAll('.nav-dot').forEach((d, i) => d.classList.toggle('active', i === idx));
+      counter.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(slides.length).padStart(2, '0')}`;
+      progressBar.style.width = `${((idx + 1) / slides.length) * 100}%`;
+      const isDark = slides[idx].classList.contains('slide-dark');
+      counter.style.color = isDark ? 'rgba(240,238,235,0.52)' : '#726e68';
+      if (pMat) pMat.color.setHex(isDark ? 0xf0eeeb : 0x0a0a0a);
+      if (typeof gsap !== 'undefined') {
+        gsap.fromTo(slides[idx].querySelectorAll('.slide-elem'),
+          { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.48, stagger: 0.05, ease: 'power3.out', overwrite: true });
+      }
+    }
+
+    const qs = new URLSearchParams(location.search).get('slide');
+    const startIdx = qs ? Math.max(0, Math.min(slides.length - 1, parseInt(qs, 10) - 1)) : 0;
+    goTo(startIdx);
+
+    document.addEventListener('keydown', e => {
+      if (['ArrowRight', 'ArrowDown', ' ', 'PageDown'].includes(e.key)) { e.preventDefault(); goTo(idx + 1); }
+      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); goTo(idx - 1); }
+      else if (e.key === 'Home') { e.preventDefault(); goTo(0); }
+      else if (e.key === 'End') { e.preventDefault(); goTo(slides.length - 1); }
+      else if (e.key === 'f' || e.key === 'F') {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      }
+    });
+    document.addEventListener('wheel', e => {
+      wheelAcc += e.deltaY;
+      if (Math.abs(wheelAcc) < 55) return;
+      goTo(idx + (wheelAcc > 0 ? 1 : -1)); wheelAcc = 0;
+    }, { passive: true });
+    document.addEventListener('touchstart', e => { touchY = e.touches[0].clientY; }, { passive: true });
+    document.addEventListener('touchend', e => {
+      const diff = touchY - e.changedTouches[0].clientY;
+      if (Math.abs(diff) > 50) goTo(idx + (diff > 0 ? 1 : -1));
+    }, { passive: true });
+  })();
+  </script>
+</body>
+</html>

@@ -79,3 +79,26 @@
 其中 $\hat{\bm{p}}, \hat{D}, \hat{\bm{X}}, \bm{F}$ 分别代表教师与学生预测的相机位姿编码、深度图、世界坐标点云与聚合器末层特征。
 
 \textbf{严格 R2 场景隔离协议}：为确保零样本评测的绝对公信力，我们在数据预处理脚本（\code{scripts/\allowbreak prepare\_distill\_data.py}）中硬编码了评测场景黑名单（禁止包含 \code{freiburg1\_desk}、\code{long\_office}、\code{walking\_xyz}、\code{notexture}、\code{heads} 任何片段），仅提取纯 RGB 图像构建紧凑蒸馏语料库：包含 \textbf{14 个训练场景（4,080 帧）}（TUM \code{fr1\_360} / \code{fr1\_plant} / \code{fr1\_room} / \code{fr1\_teddy} / \code{fr2\_desk} / \code{fr3\_teddy}、7-Scenes \code{stairs/seq-01..05} 及 VGGT 示例 \code{kitchen} / \code{llff\_fern} / \code{llff\_flower}）与 \textbf{3 个验证场景（641 帧）}（\code{fr3\_cabinet}、\code{stairs/seq-06}、\code{room}）。整个蒸馏流程不使用任何相机位姿或深度真值，且与 Part A/E 全部 5 个评测场景 $100\%$ 物理隔离。
+
+\subsubsection{LinearVGGT v3/v4：精确双向 MesaNet、Hilbert Box-MSA2/DSA 与五核 Triton v4}
+
+在 v1 与 v2/v2.1 的系统消融中，我们暴露出两处传统 CV 近似的根本天花板：（i）加性线性注意力（PolaFormer / ELU）在多视角重复背景（如白墙、地板）上会产生严重的\textbf{键向量碰撞（Key Collision）}，导致 Stage 1 相对误差停滞在 $0.2385$ 并在弱纹理场景退化；（ii）帧级共视稀疏（v2/v2.1）以整帧 $1{,}041$ 个 token 为最小单位，无法对齐仅聚焦于少数极线空间块的精细对应。为此，\textbf{LinearVGGT v3/v4} 全面转向 2026 前沿 LLM 序列建模范式，在不引入任何 CV 启发式假设的前提下从第一性原理重构全部 24 层：
+
+\begin{enumerate}
+  \item \textbf{16 个低秩弥散层（L00--09, L17--18, L20--23）$\to$ 精确闭式双向 MesaNet（\code{src/mesanet\_attn.py}）}：将 ICLR 2026 MesaNet~\cite{vonoswald2026mesanet} 精确推广至无序多视角集合，去除因果遗忘与 1D ShortConv，直接对中心化加权核岭回归（Universal Kriging）实施单步 Cholesky 闭式求解。令 $L_2$ 归一化双极特征映射 $\Phi(x) = \mathrm{Norm}_2\bigl([\mathrm{SiLU}(z),\, \mathrm{SiLU}(-z)]\bigr) \in \mathbb{R}^{D_f}$（$D_f = 256$，保留完整 2D RoPE），数据依赖标量写入门 $\beta_i = \mathrm{softplus}(x_i W_\beta + b_0)$（均值为 1 归一化），中心化值矩阵 $V_c = V - \bar{\bm{v}}_\beta$，则精确最优关联记忆矩阵与读出为：
+  \begin{equation}
+    S^* = \left(\frac{1}{L}\Phi(K)^\top \mathrm{diag}(\bm{\beta}) \Phi(K) + \mathrm{diag}\bigl(\bm{\lambda}_h (L/L_0)^{\alpha_h}\bigr)\right)^{-1}\!\left(\frac{1}{L}\Phi(K)^\top \mathrm{diag}(\bm{\beta}) V_c\right),
+  \end{equation}
+  \begin{equation}
+    O = \bigl(\gamma_h \bar{\bm{v}}_\beta + \Phi(Q) S^*\bigr) \odot \bigl(1 + \tanh(\mathrm{MLP}_{\mathrm{gate}}(X))\bigr).
+  \end{equation}
+  逆 Gram 白化项自动按 $1/\text{重复频次}$ 归一化冗余背景方向、放大稀有角点与相机 token，同时单层保持严格 $O(L D_f^2) = O(N)$ 复杂度（$256\times 256$ Cholesky 仅 $<0.15\;\mathrm{ms}$）。特别地，我们通过严格消融发现必须移除会破坏闭式岭回归幅度的 Headwise RMSNorm。
+
+  \item \textbf{8 个高秩极线层（L10--16, L19）$\to$ 2D Hilbert $G{=}16$ Box-MSA2/DSA 块稀疏注意力（\code{src/msa2\_sparse.py}）}：沿 2D Hilbert 空间填充曲线将每帧 patch 组织为局部紧凑的 $64$-token 块（每帧 5 个特殊 token 单独成块）；针对 VGGT-1B 的 16 独立 KV 头（MHA），构造 $G{=}16$ 逐头解耦索引分支，融合无 $\exp$ 的 \textbf{Box-Envelope Tensor Core GEMM}（$[\mathrm{ReLU}(q_{\mathrm{rep}}), \mathrm{ReLU}(-q_{\mathrm{rep}})] [k_{\max}, -k_{\min}]^\top$，避免 2D RoPE 相位抵消）与 MiniMax MSA2~\cite{msa22026} 学习式 Softmax 池化得分；推理期采用 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} \textbf{恒定 KV 预算 $K_{\mathrm{const}} \in \{528, 400\}$}（渐近严格 $O(N)$ 且杜绝短序列崩塌），并对未选中块附加带权重偏置 $+\log_2 |b|$ 的 MSA2 软池化压缩尾块（\code{tail=YES}）。
+
+  \item \textbf{四阶段解耦训练与五核 Ampere Triton v4 系统栈（\code{src/triton\_v3\_kernels.py}）}：
+  （a）\textbf{Stage 1A}（$\sim 11.9\;\mathrm{min}$）：100\% 冻结主干，多长度 $N\in\{12,20,28,36\}$ 蒸馏 16 层 \code{Mesa-256}（$8.83\mathrm{M}$ 参数，350 步）；
+  （b）\textbf{Stage 1B}（$\sim 3.5\;\mathrm{min}$）：100\% 冻结主干，用自写 SRAM 块最大教师核以 KL 散度蒸馏 8 层 $G{=}16$ \code{Box-MSA2} 索引分支（$1.09\mathrm{M}$ 参数，200 步）；
+  （c）\textbf{Stage 2}（$\sim 93.7\;\mathrm{min}$）：按 DSA 纪律 \textbf{detach 索引分支梯度}，仅在 24 层全局块注入极轻 \code{LoRA ($r{=}8$)}（总可训练 $10.02\mathrm{M}$ 仅占 1.26B 的 $0.79\%$，推理离线折叠零开销），以锐化位姿损失（$w_{\mathrm{pose}}{=}10, \beta{=}0.005$）+ 深度置信度联合蒸馏 225 步（单卡 A800 总训练仅 $\sim 1.8\;\mathrm{h}$）；
+  （d）\textbf{Stage 3（零重训 Triton v4 系统融合）}：编写 5 个 Ampere Triton 核——MesaNet 双极 SiLU+L2Norm+$\sqrt{\beta}$ 核、V 中心化核、读出校准门控转置核、MSA2 SRAM 块统计/软池化核，以及 \textbf{\code{BLOCK\_M=128} Hilbert 成对最大路由合并加载 FA2 v2 核}（\code{num\_warps=4, num\_stages=3}、排序块索引、移除破坏流水线的 \code{pv\_skip}），叠加逐比特一致（$1.000000$）的 \code{chunk\_q=512} 低显存路由与零拷贝 \code{L\_pad} 预分配，彻底打通千帧级推理。
+\end{enumerate}

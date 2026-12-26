@@ -1,0 +1,128 @@
+{
+  "mesa256_msa2_k528_tritonv4_chunkq": {
+    "32": {
+      "sec": 1.4,
+      "global_attn_sec": 0.52,
+      "peak_gb": 9.22
+    },
+    "100": {
+      "sec": 4.52,
+      "global_attn_sec": 1.82,
+      "peak_gb": 13.21
+    },
+    "200": {
+      "sec": 9.14,
+      "global_attn_sec": 3.73,
+      "peak_gb": 20.16
+    },
+    "300": {
+      "sec": 13.99,
+      "global_attn_sec": 5.83,
+      "peak_gb": 27.12
+    },
+    "400": {
+      "sec": 19.04,
+      "global_attn_sec": 8.08,
+      "peak_gb": 34.09
+    },
+    "600": {
+      "sec": 29.53,
+      "global_attn_sec": 12.94,
+      "peak_gb": 48.0
+    },
+    "800": {
+      "sec": 40.77,
+      "global_attn_sec": 18.54,
+      "peak_gb": 61.95
+    },
+    "1000": {
+      "sec": 55.38,
+      "global_attn_sec": 26.47,
+      "peak_gb": 75.58
+    }
+  },
+  "mesa256_msa2_k400_tritonv4_chunkq": {
+    "32": {
+      "sec": 1.44,
+      "global_attn_sec": 0.55,
+      "peak_gb": 9.22
+    },
+    "100": {
+      "sec": 4.37,
+      "global_attn_sec": 1.63,
+      "peak_gb": 13.21
+    },
+    "200": {
+      "sec": 8.86,
+      "global_attn_sec": 3.35,
+      "peak_gb": 20.16
+    },
+    "300": {
+      "sec": 13.53,
+      "global_attn_sec": 5.24,
+      "peak_gb": 27.12
+    },
+    "400": {
+      "sec": 18.36,
+      "global_attn_sec": 7.28,
+      "peak_gb": 34.09
+    },
+    "600": {
+      "sec": 28.4,
+      "global_attn_sec": 11.65,
+      "peak_gb": 48.0
+    },
+    "800": {
+      "sec": 39.1,
+      "global_attn_sec": 16.77,
+      "peak_gb": 61.95
+    },
+    "1000": {
+      "sec": 52.12,
+      "global_attn_sec": 23.01,
+      "peak_gb": 75.58
+    }
+  },
+  "vggt_1b_dense": {
+    "32": {
+      "sec": 1.77,
+      "global_attn_sec": 0.87,
+      "peak_gb": 9.36
+    },
+    "100": {
+      "sec": 10.0,
+      "global_attn_sec": 7.22,
+      "peak_gb": 12.94
+    },
+    "200": {
+      "sec": 33.33,
+      "global_attn_sec": 27.78,
+      "peak_gb": 19.46
+    },
+    "300": {
+      "sec": 70.2,
+      "global_attn_sec": 61.86,
+      "peak_gb": 25.98
+    },
+    "400": {
+      "sec": 121.29,
+      "global_attn_sec": 110.11,
+      "peak_gb": 32.51
+    },
+    "600": {
+      "sec": 269.91,
+      "global_attn_sec": 253.1,
+      "peak_gb": 45.55
+    },
+    "800": {
+      "sec": 481.29,
+      "global_attn_sec": 458.89,
+      "peak_gb": 58.6
+    },
+    "1000": {
+      "sec": 757.87,
+      "global_attn_sec": 728.76,
+      "peak_gb": 71.63
+    }
+  }
+}

@@ -46,6 +46,8 @@ from src.linear_attn import (
     load_hybrid_checkpoint,
     resolve_softmax_layers,
 )
+from src.sparse_attn import inject_covisibility_sparse_attention
+from torch.utils.checkpoint import checkpoint as grad_ckpt
 
 
 def init_distributed() -> tuple[int, int, int]:
@@ -157,15 +159,24 @@ def evaluate_val(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Stage 2 End-to-End Self-Distillation for Hybrid LinearVGGT")
     parser.add_argument("--vggt-ckpt", type=str, required=True)
-    parser.add_argument("--stage1-ckpt", type=str, default=None, help="Optional Stage-1 checkpoint to initialize from")
+    parser.add_argument("--stage1-ckpt", type=str, default=None, help="Optional Stage-1 or Stage-2 checkpoint to initialize/resume from")
     parser.add_argument("--data-root", type=str, required=True)
     parser.add_argument("--output-dir", type=str, required=True)
     parser.add_argument("--operator", type=str, default="hedgehog", choices=["elu", "polaformer", "hedgehog"])
     parser.add_argument("--softmax-layers", type=str, default="spectral_5")
+    parser.add_argument("--sparse-topk", type=int, default=0, help="If >0, apply Covisibility Sparse Attention on remaining Softmax layers")
+    parser.add_argument("--anchor-k", type=int, default=10)
+    parser.add_argument("--sparse-schedule", type=str, default="uniform", choices=["uniform", "spectral"])
+    parser.add_argument("--dual-mode-sparse", action="store_true", help="Alternate 50%% Dense + 50%% ratio-matched Sparse during training")
+    parser.add_argument("--sparse-keep-ratio", type=float, default=0.25, help="Target frame keep ratio for dual-mode sparse steps")
+    parser.add_argument("--w-depth", type=float, default=1.0)
+    parser.add_argument("--w-pts", type=float, default=1.0)
     parser.add_argument("--lora-rank", type=int, default=16)
     parser.add_argument("--lora-alpha", type=float, default=32.0)
     parser.add_argument("--lora-frame-blocks", action="store_true")
     parser.add_argument("--num-views", type=int, default=12)
+    parser.add_argument("--view-choices", type=str, default="", help="Comma-separated multi-length curriculum, e.g. '12,20,28'")
+    parser.add_argument("--grad-checkpoint", action="store_true", help="Enable gradient checkpointing on aggregator blocks for long sequences")
     parser.add_argument("--steps", type=int, default=600)
     parser.add_argument("--grad-accum", type=int, default=2)
     parser.add_argument("--lr", type=float, default=3e-4)
@@ -200,13 +211,15 @@ def main() -> None:
     for p in student.parameters():
         p.requires_grad_(False)
 
+    loaded_lora_rank = 0
     if args.stage1_ckpt is not None:
         s1_cfg = load_hybrid_checkpoint(student, args.stage1_ckpt, map_location="cpu")
         operator = s1_cfg["operator"]
         softmax_layers = s1_cfg["softmax_layers"]
         use_affine_calib = s1_cfg.get("use_affine_calib", True)
+        loaded_lora_rank = int(s1_cfg.get("lora_rank", 0))
         if rank == 0:
-            print(f"[Stage 2] Loaded Stage-1 init from {args.stage1_ckpt}: {s1_cfg}", flush=True)
+            print(f"[Stage 2] Loaded init checkpoint from {args.stage1_ckpt}: {s1_cfg}", flush=True)
     else:
         operator = args.operator
         softmax_layers = resolve_softmax_layers(args.softmax_layers)
@@ -219,13 +232,49 @@ def main() -> None:
         )
 
     n_lora_mods = 0
-    if args.lora_rank > 0:
+    if loaded_lora_rank > 0:
+        args.lora_rank = loaded_lora_rank
+        args.lora_alpha = float(s1_cfg.get("lora_alpha", 2.0 * loaded_lora_rank))
+        n_lora_mods = 48
+    elif args.lora_rank > 0:
         n_lora_mods = inject_stage2_lora(
             student,
             rank=args.lora_rank,
             alpha=args.lora_alpha,
             include_frame_blocks=args.lora_frame_blocks,
         )
+
+    if args.sparse_topk > 0:
+        anchor_layers = [19] if 19 in softmax_layers else []
+        inject_covisibility_sparse_attention(
+            student,
+            sparse_layers=softmax_layers,
+            anchor_layers=anchor_layers,
+            top_k=args.sparse_topk,
+            anchor_k=args.anchor_k,
+            use_flex=True,
+            sparse_schedule=args.sparse_schedule,
+        )
+        if rank == 0:
+            print(
+                f"[Stage 2] Injected Covisibility Sparse Attention on {softmax_layers} "
+                f"(top_k={args.sparse_topk}, anchor_k={args.anchor_k}, schedule={args.sparse_schedule}, "
+                f"dual_mode={args.dual_mode_sparse}, keep_ratio={args.sparse_keep_ratio})",
+                flush=True,
+            )
+
+    if args.grad_checkpoint:
+        def _wrap_block(blk: nn.Module) -> None:
+            orig_fwd = blk.forward
+            def ckpt_fwd(x, pos=None):
+                return grad_ckpt(orig_fwd, x, pos, use_reentrant=False)
+            blk.forward = ckpt_fwd
+        for blk in student.aggregator.frame_blocks:
+            _wrap_block(blk)
+        for blk in student.aggregator.global_blocks:
+            _wrap_block(blk)
+        if rank == 0:
+            print("[Stage 2] Gradient checkpointing enabled on frame_blocks + global_blocks", flush=True)
 
     linear_params: list[nn.Parameter] = []
     lora_params: list[nn.Parameter] = []
@@ -275,10 +324,12 @@ def main() -> None:
 
     scheduler = torch.optim.lr_scheduler.LambdaLR(optimizer, lr_lambda)
 
+    view_choices = tuple(int(x.strip()) for x in args.view_choices.split(",") if x.strip()) if args.view_choices else None
     train_ds = MultiViewDistillDataset(
         args.data_root,
         split="train",
         num_views=args.num_views,
+        view_choices=view_choices,
         samples_per_epoch=max(args.steps * args.grad_accum * world_size * 2, 2000),
         seed=args.seed,
     )
@@ -358,6 +409,16 @@ def main() -> None:
                 images = next(train_iter)
 
             images = images.to(device, non_blocking=True)
+            if args.sparse_topk > 0 and args.dual_mode_sparse:
+                from src.sparse_attn import set_dynamic_sparse_mode
+                cur_S = images.shape[1]
+                use_dense = ((step + micro) % 2 == 0)
+                set_dynamic_sparse_mode(
+                    student,
+                    dense=use_dense,
+                    keep_ratio=args.sparse_keep_ratio,
+                    num_frames=cur_S,
+                )
             with torch.no_grad(), torch.amp.autocast("cuda", dtype=torch.bfloat16):
                 tea = teacher_wrapper(images)
 
@@ -369,7 +430,7 @@ def main() -> None:
             with sync_ctx:
                 with torch.amp.autocast("cuda", dtype=torch.bfloat16):
                     stu = student_ddp(images)
-                loss, parts = compute_distill_loss(stu, tea)
+                loss, parts = compute_distill_loss(stu, tea, w_depth=args.w_depth, w_pts=args.w_pts)
                 (loss / args.grad_accum).backward()
 
             for k in acc_parts:
@@ -406,6 +467,9 @@ def main() -> None:
                 })
 
         if step % args.val_every == 0 or step == args.steps:
+            if args.sparse_topk > 0 and args.dual_mode_sparse:
+                from src.sparse_attn import set_dynamic_sparse_mode
+                set_dynamic_sparse_mode(student, dense=False, keep_ratio=None)
             val_m = evaluate_val(student_wrapper, teacher_wrapper, val_loader, device, world_size, args.val_batches)
             if rank == 0:
                 print(

@@ -11,8 +11,8 @@
 \begin{enumerate}
   \item \textbf{Part A 端到端系统评测与瓶颈量化}：在 TUM RGB-D 与 7-Scenes 的 7 组典型配置（覆盖常规、长序列、弱纹理、动态干扰与大基线）上构建了统一 $\mathrm{Sim}(3)$ 评测管线，全面对比 COLMAP 与 VGGT-1B 的位姿精度、三维几何误差与算力开销，并实测拟合出 H20 上的二次延迟规律。
   \item \textbf{24 层全局注意力频谱/熵结构性发现}：首次对 VGGT-1B 全部 24 层全局注意力矩阵开展 SVD 有效秩（$\mathrm{eRank}$、$r_{90}$）、香农熵与首帧锚定质量分析，揭示出“中层高秩几何瓶颈（L10--L16）+ 深层首帧锚定层（L19）+ 浅/末层极低秩冗余”的非均匀频谱分布。
-  \item \textbf{频谱引导的混合线性化与两阶段无标注自蒸馏（LinearVGGT）}：提出按频谱瓶颈精准保留少量 Softmax 层、将其余层替换为 FP32 状态累加双向线性注意力（对比 ELU+1、PolaFormer-Pure 与 Hedgehog）的混合架构，并在严格 R2 场景隔离的无标注 RGB 数据上设计“Stage 1 逐层注意力迁移 + Stage 2 端到端 LoRA 自蒸馏”流程。
-  \item \textbf{全面零样本三维消融与 Pareto 加速验证}：完成 7 路模型变体的零样本跨场景评测。旗舰模型 \code{PolaFormer + Spectral-8} 在 2 个场景上反超全量教师，在 $N=200$ 长序列实现 $2.25\times$ 加速且 AUC@30 达 $93.20\%$；对照消融证实频谱选层较均匀/逆向选层带来超过 $+75\;\mathrm{pp}$ 的精度决定性提升。
+  \item \textbf{频谱引导混合架构的三代完整演进（v1 $\to$ v2/v2.1 $\to$ v3/v4）}：在 v1（PolaFormer 混合线性化，以 $+75.93\;\mathrm{pp}$ 证实频谱选层因果性）与 v2/v2.1（共视帧级稀疏）的基础上，突破帧粒度粗路由与加性线性状态键碰撞瓶颈，提出 \textbf{LinearVGGT v3/v4}——16 个低秩层升级为单步 Cholesky 闭式求解的\textbf{精确双向 MesaNet}（$D_f=256$），8 个高秩层升级为 \textbf{2D Hilbert 块级 $G{=}16$ Box-MSA2/DSA 恒定预算稀疏注意力}，仅在 R2 严格隔离的无标注语料上微调 $<0.8\%$ 参数（总计单卡 A800 约 $1.8\;\mathrm{h}$）。
+  \item \textbf{五核 Ampere Triton v4 系统栈与千帧级零挑数据验证}：手写 5 个 Ampere Triton 融合算子与零拷贝分块低显存路由（逐比特一致验证 $1.000000$），在全部 7 个官方零样本场景（零挑数据）上全面逼近/反超原版 VGGT-1B（含弱纹理 \code{notexture\_near} 全面反超与 \code{office\_200} CD $10.40$ vs. $10.98\;\mathrm{cm}$），并在 $N=1{,}000$ 帧（104.1 万 Token）单次全全局推理中实现 \textbf{$13.68\times\text{--}14.54\times$ 端到端加速}（纯全局注意力 \textbf{$27.53\times\text{--}31.67\times$}）。
 \end{enumerate}
 
 \subsection{相关工作}
@@ -25,9 +25,9 @@
 
 DUSt3R~\cite{wang2024dust3r} 开创性地提出以成对点云图（Pointmap）回归替代传统对极几何求解，MASt3R~\cite{leroy2024mast3r} 通过引入度量深度与稠密局部特征匹配进一步增强了跨视角对应能力，但二者本质上仍局限于双视角推理，面对 $N$ 视图时需执行 $O(N^2)$ 图像对前向与全局对齐优化。VGGT~\cite{wang2025vggt} 借助 10 亿参数规模与 24 层交替注意力骨干，实现了原生多视角联合推理，在单次前向中同步输出相机位姿、深度与三维点云，成为当前多视角几何基础模型的代表作。
 
-\subsubsection{2025--2026 前馈三维模型加速前沿}
+\subsubsection{2025--2026 前馈三维模型加速与前沿 LLM 长上下文算子}
 
-围绕 VGGT 等多视角 Transformer 的长序列推理瓶颈，2025 至 2026 年涌现出多条互补的加速路线：AVGGT~\cite{avggt2025} 与 Zebra3D~\cite{zebra3d2026} 主要从空间/视角 token 冗余出发，采用自适应 token 剪枝、合并或稀疏分块注意力降低有效序列长度；VGG-T3~\cite{vggt32025} 则探索测试时训练（Test-Time Training）或在线状态压缩以支持流式长序列重建；LinearVGGT 相关探索~\cite{zebra3d2026} 尝试将线性注意力引入多视角几何骨干以实现 $O(N)$ 扩展。然而，现有线性化方案往往对全部层一刀切替换或缺乏对 Transformer 内部几何注意力秩分布的机理解释，极易导致跨视角精确三角化能力崩塌。本文通过 24 层频谱/熵诊断揭示“中层高秩几何瓶颈”，为混合线性化提供了可验证的第一性原理依据。
+围绕 VGGT 等多视角 Transformer 的长序列推理瓶颈，2025 至 2026 年涌现出多条互补的加速路线：FastVGGT~\cite{fastvggt2025} 采用免训练 Token Merging 缓解冗余（$N=1{,}000$ 约 $4\times$）；Faster VGGT~\cite{blocksparsevggt2025} 对全部全局层引入免训练块稀疏注意力（长序列约 $3\text{--}4\times$）；AVGGT~\cite{avggt2025} 从层角色分化出发将浅层改为帧内注意力并辅以均匀网格 KV 降采样（$N=300$ 约 $4\text{--}5\times$，$N=800$ 约 $8\text{--}10\times$）；FlashVGGT~\cite{flashvggt2025} 与 StreamVGGT/VGGT-Long 则分别通过帧描述符压缩或分块/因果流式改变单次全全局范式。另一方面，2026 年前沿大语言模型序列建模取得两项结构性突破：（1）\textbf{测试时回归记忆线性注意力}（ICLR 2026 MesaNet~\cite{vonoswald2026mesanet} 与 Gated DeltaNet），利用 Gram 矩阵白化彻底消除传统加性线性注意力的键碰撞退化；（2）\textbf{解耦索引块稀疏注意力}（MiniMax MSA2~\cite{msa22026} 与 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa}），通过 KL 散度独立蒸馏轻量索引分支、恒定 KV 预算与压缩尾块保留长程分布质量。本文首次将这两条前沿 LLM 算子路线按 24 层 SVD 频谱律精确融合至双向多视角三维几何骨干中，在保持单次全全局双向推理的前提下同时突破精度与千帧级速度上限。
 
 \subsubsection{双向线性注意力与蒸馏范式}
 

@@ -26,6 +26,7 @@ class MultiViewDistillDataset(Dataset):
         data_root: str | Path,
         split: str = "train",
         num_views: int = 12,
+        view_choices: tuple[int, ...] | None = None,
         samples_per_epoch: int = 4000,
         strides: tuple[int, ...] = (1, 2, 3, 5, 8),
         random_reverse_prob: float = 0.3,
@@ -36,6 +37,7 @@ class MultiViewDistillDataset(Dataset):
         self.data_root = Path(data_root)
         self.split = split
         self.num_views = num_views
+        self.view_choices = tuple(view_choices) if (view_choices and split == "train") else None
         self.samples_per_epoch = samples_per_epoch
         self.strides = strides
         self.random_reverse_prob = random_reverse_prob if split == "train" else 0.0
@@ -97,12 +99,17 @@ class MultiViewDistillDataset(Dataset):
         else:
             s_idx = int(np.random.choice(len(self.scenes), p=self.scene_probs))
             n_total = len(self.scenes[s_idx]["files"])
-            max_stride = max(1, (n_total - 1) // max(1, self.num_views - 1))
+            if self.view_choices is not None:
+                valid_nv = [nv for nv in self.view_choices if nv <= n_total]
+                nv = random.choice(valid_nv) if valid_nv else min(self.num_views, n_total)
+            else:
+                nv = self.num_views
+            max_stride = max(1, (n_total - 1) // max(1, nv - 1))
             valid_strides = [st for st in self.strides if st <= max_stride] or [1]
             st = random.choice(valid_strides)
-            span = (self.num_views - 1) * st
+            span = (nv - 1) * st
             start = random.randint(0, max(0, n_total - 1 - span))
-            idxs = [start + k * st for k in range(self.num_views)]
+            idxs = [start + k * st for k in range(nv)]
 
             if random.random() < self.random_reverse_prob:
                 idxs = idxs[::-1]

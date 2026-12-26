@@ -1,0 +1,66 @@
+{
+  "polaformer": {
+    "params_m": 0.082,
+    "val_rel_mse": 0.2385,
+    "val_cos": 0.8809,
+    "ms_n200_per_layer": 12.92,
+    "ms_n400_per_layer": 26.07,
+    "train_s": 97.0
+  },
+  "mesa_128_noridge": {
+    "params_m": 6.669,
+    "val_rel_mse": 290.3244,
+    "val_cos": 0.6857,
+    "ms_n200_per_layer": 48.29,
+    "ms_n400_per_layer": 96.66,
+    "train_s": 89.1
+  },
+  "mesa_128_fullrope": {
+    "params_m": 6.669,
+    "val_rel_mse": 0.0533,
+    "val_cos": 0.9727,
+    "ms_n200_per_layer": 41.37,
+    "ms_n400_per_layer": 82.92,
+    "train_s": 91.8
+  },
+  "mesa_128_nope": {
+    "params_m": 6.669,
+    "val_rel_mse": 0.0729,
+    "val_cos": 0.96,
+    "ms_n200_per_layer": 41.09,
+    "ms_n400_per_layer": 81.74,
+    "train_s": 91.9
+  },
+  "mesa_128_gatedrope": {
+    "params_m": 6.67,
+    "val_rel_mse": 0.0605,
+    "val_cos": 0.968,
+    "ms_n200_per_layer": 47.55,
+    "ms_n400_per_layer": 92.05,
+    "train_s": 94.3
+  },
+  "mesa_256_gated_nonorm": {
+    "params_m": 8.832,
+    "val_rel_mse": 0.0739,
+    "val_cos": 0.9621,
+    "ms_n200_per_layer": 69.44,
+    "ms_n400_per_layer": 138.32,
+    "train_s": 107.1
+  },
+  "mesa_256_gated_rms": {
+    "params_m": 8.865,
+    "val_rel_mse": 0.4395,
+    "val_cos": 0.6967,
+    "ms_n200_per_layer": 76.44,
+    "ms_n400_per_layer": 152.1,
+    "train_s": 110.3
+  },
+  "mesa_256_softmax": {
+    "params_m": 8.832,
+    "val_rel_mse": 0.058,
+    "val_cos": 0.9714,
+    "ms_n200_per_layer": 87.45,
+    "ms_n400_per_layer": 174.07,
+    "train_s": 113.5
+  }
+}

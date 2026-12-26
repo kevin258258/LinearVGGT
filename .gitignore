@@ -19,9 +19,17 @@ outputs/*
 *.tar.gz
 *.zip
 
-# Whitelist compact incremental LinearVGGT delta weights (<= 15 MB each)
+# Whitelist compact incremental LinearVGGT delta weights (<= 45 MB)
 !weights/
 !weights/*.pt
+!weights/v3_spectral_mesa_msa2/
+weights/v3_spectral_mesa_msa2/*
+!weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt
+
+# Whitelist verified v3/v4 evaluation & scaling JSONs (~25 KB total, for 1-command figure repro)
+!outputs/eval_v3/
+outputs/eval_v3/*
+!outputs/eval_v3/*.json
 
 # Whitelist only the 7 verified report figures so Typst PDFs recompile cleanly after clone
 !outputs/smoke_test/
