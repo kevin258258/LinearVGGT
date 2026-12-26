@@ -555,19 +555,19 @@
           </div>
           <span class="lbl">VGGT-1B vs. V3+TRITON V4 FLAGSHIP (K=528, BM=128)</span>
         </div>
-        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:12px;">
-          <table class="sw" style="font-size:14px;">
+        <div class="col slide-elem" style="flex:1; justify-content:space-between; gap:14px;">
+          <table class="sw" style="font-size:14.2px; line-height:1.95;">
             <thead>
               <tr>
-                <th style="padding:11px 10px;">官方场景</th>
-                <th class="r" style="padding:11px 10px;">ATE (cm↓)</th>
-                <th class="r" style="padding:11px 10px;">Rot (°↓)</th>
-                <th class="r" style="padding:11px 10px;">AUC@5 (↑)</th>
-                <th class="r" style="padding:11px 10px;">AUC@15 (↑)</th>
-                <th class="r" style="padding:11px 10px;">AUC@30 (↑)</th>
-                <th class="r" style="padding:11px 10px;">Acc (cm↓)</th>
-                <th class="r" style="padding:11px 10px;">CD (cm↓)</th>
-                <th class="r" style="padding:11px 10px;">耗时 &amp; 加速</th>
+                <th style="padding:10px 10px;">官方场景</th>
+                <th class="r" style="padding:10px 10px;">ATE (cm↓)</th>
+                <th class="r" style="padding:10px 10px;">Rot (°↓)</th>
+                <th class="r" style="padding:10px 10px;">AUC@5 (↑)</th>
+                <th class="r" style="padding:10px 10px;">AUC@15 (↑)</th>
+                <th class="r" style="padding:10px 10px;">AUC@30 (↑)</th>
+                <th class="r" style="padding:10px 10px;">Acc (cm↓)</th>
+                <th class="r" style="padding:10px 10px;">CD (cm↓)</th>
+                <th class="r" style="padding:10px 10px;">耗时 &amp; 加速</th>
               </tr>
             </thead>
             <tbody>
@@ -648,20 +648,31 @@
                 <td class="r">16.58 (+2.82)</td>
                 <td class="r">1.39s (1.27×)</td>
               </tr>
+              <tr style="background:rgba(45,212,191,0.12); border-top:2px solid #2dd4bf;">
+                <td class="mono" style="color:#f0eeeb;"><strong>7-Scene Mean (vs VGGT)</strong></td>
+                <td class="r c-teal"><strong>3.61</strong> (3.69)</td>
+                <td class="r c-teal"><strong>2.50</strong> (2.59)</td>
+                <td class="r">51.10 (52.32)</td>
+                <td class="r">80.10 (80.52)</td>
+                <td class="r">89.53 (89.61)</td>
+                <td class="r">6.02 (5.23)</td>
+                <td class="r c-teal"><strong>10.31</strong> (10.67)</td>
+                <td class="r c-blue"><strong>最高 3.55×</strong></td>
+              </tr>
             </tbody>
           </table>
           <div class="g3">
             <div class="card-dark" style="border-top:3px solid #2dd4bf;">
-              <div class="lbl c-teal">BREAKTHROUGH · 弱纹理彻底反超</div>
-              <p class="body-t" style="font-size:12px; margin-top:5px;">曾让 v1/v2 崩塌的 <code>fail1_notex</code>，v3 <strong>K=528 7/8 反超、K=400 8/8 全胜</strong>（ATE −1.25 cm，CD −1.27 cm，AUC@30 +0.92 pp）！</p>
+              <div class="lbl c-teal">7-SCENE MEAN · 三项核心几何反超</div>
+              <p class="body-t" style="font-size:11.8px; margin-top:4px;">全 7 场景无加权均值在 <strong>ATE (3.61 vs 3.69)</strong>、<strong>Rot (2.50° vs 2.59°)</strong> 与 <strong>CD (10.31 vs 10.67)</strong> 均反超原版，AUC@30 仅差 <strong>0.08 pp</strong>。</p>
             </div>
             <div class="card-dark" style="border-top:3px solid #60a5fa;">
               <div class="lbl c-blue">8L SPARSE = ZERO LOSS</div>
-              <p class="body-t" style="font-size:12px; margin-top:5px;">在 <code>office_200</code> 上，Triton v4 稀疏版 AUC@5 (<strong>67.56%</strong>) 与 CD (<strong>10.40 cm</strong>) 甚至反超同权重 8 层全稠密消融 (67.44% / 10.79 cm)！</p>
+              <p class="body-t" style="font-size:11.8px; margin-top:4px;">在 <code>office_200</code> 上，Triton v4 稀疏版 (<strong>67.56% / 10.40 cm</strong>) 略胜同权重 8 层全稠密消融 (67.44% / 10.79 cm)，极线层稀疏路由几乎零损。</p>
             </div>
             <div class="card-dark" style="border-top:3px solid #f59e0b;">
-              <div class="lbl" style="color:#f59e0b;">HONEST GAPS · 仅余两处微小差距</div>
-              <p class="body-t" style="font-size:12px; margin-top:5px;">① <code>office_100/200</code> 极严 AUC@5 低 2.56–3.21 pp（源自 16L Mesa 压缩上限）；② <code>fail2_walk</code> 位姿持平，但动点前景 Acc 偏高 +5.42 cm。</p>
+              <div class="lbl" style="color:#f59e0b;">SINGLE CKPT · K=400 弱纹理 8/8 全胜</div>
+              <p class="body-t" style="font-size:11.8px; margin-top:4px;">同一 44.6 MB 权重零重训切 <code>K=400</code> 极速档：<code>fail1_notex</code> <strong>8/8 全指标反超原版</strong>（ATE 10.13, CD 9.55）；<code>office_200</code> 保持 CD 10.60 cm。</p>
             </div>
           </div>
         </div>
@@ -775,7 +786,7 @@
         <div class="hdr slide-elem">
           <div>
             <div class="en-tag">10 · UNBIASED 7-SCENE PROFILE &amp; HONEST LIMITATIONS</div>
-            <h2 class="h2-title">零挑数据全景画像：4/7 场景点云反超原版，诚实剖析两处残余边界</h2>
+            <h2 class="h2-title">零挑数据全景画像：4/7 场景点云反超原版，诚实剖析三项残余边界</h2>
           </div>
           <span class="lbl">FIG. 11 · ALL 7 OFFICIAL SCENES (A800-80GB)</span>
         </div>
@@ -784,17 +795,17 @@
             <img src="figures/fig_v3_7scenes_unbiased.png" alt="Unbiased 7-Scene AUC@30 and Chamfer Comparison">
           </div>
           <div class="g3">
-            <div class="card" style="border-left:3px solid var(--teal); background:rgba(13,148,136,0.06);">
-              <div class="lbl c-teal">SOLVED · 弱纹理白墙彻底反超</div>
-              <p class="body-t" style="font-size:12.2px; margin-top:4px;">老版 v1/v2 在 <code>notexture_near</code> 退化至 9.2–9.9 cm；v3 逆 Gram 白化 + 恒定预算块稀疏一举反超原版（K=528 ATE <strong>10.06 vs 11.31</strong>, CD <strong>9.40 vs 10.67</strong>；K=400 <strong>8/8 全胜</strong>）。</p>
-            </div>
             <div class="card" style="border-left:3px solid var(--amber); background:rgba(217,119,6,0.06);">
-              <div class="lbl c-amber">HONEST GAP 1 · 长序列极严 AUC@5</div>
-              <p class="body-t" style="font-size:12.2px; margin-top:4px;"><code>office_100/200</code> 上 AUC@30 仅差 0.55–0.58 pp（CD 10.40 反超原版），但 AUC@5 差 2.56–3.21 pp；8L-Dense 消融证实其源自 16L MesaNet D_f=256 压缩而非稀疏路由。</p>
+              <div class="lbl c-amber">GAP 1 · 长序列极严 AUC@5 (−2.56–3.21 pp)</div>
+              <p class="body-t" style="font-size:12px; margin-top:4px;">由 8L-Dense 消融锁定为 16L Mesa-256 (<code>D_f=256</code>) 高频容量上限 → <strong>后续方向</strong>：扩充 R2 无标注语料并引入轻量共轭梯度步精化。</p>
             </div>
             <div class="card" style="border-left:3px solid var(--alert); background:rgba(220,38,38,0.05);">
-              <div class="lbl c-red">HONEST GAP 2 · 动态前景点云与 Amdahl 墙</div>
-              <p class="body-t" style="font-size:12.2px; margin-top:4px;">① <code>walking_xyz</code> 位姿持平原版 (1.37 cm / 90.40%)，动点 Acc 偏高 +5.42 cm；② 千帧下未改动的 DINOv2+Frame+DPT (29.1s) 与 FP32 缓存层成为下一阶段新瓶颈。</p>
+              <div class="lbl c-red">GAP 2 · 动态前景点云单向精度 (+5.42 cm)</div>
+              <p class="body-t" style="font-size:12px; margin-top:4px;"><code>walking_xyz</code> 位姿已持平反超 (1.37 cm / 90.40%)，纯静态蒸馏语料导致动点边缘偶发飞点 → <strong>后续方向</strong>：加入动态无标注片段校准置信度头。</p>
+            </div>
+            <div class="card" style="border-left:3px solid var(--accent); background:rgba(37,99,235,0.05);">
+              <div class="lbl c-blue">GAP 3 · 千帧 Amdahl 底噪与 FP32 缓存</div>
+              <p class="body-t" style="font-size:12px; margin-top:4px;">24L 全局注意力已压至 23.0s（低于未改动 DINOv2+Frame+DPT 的 29.1s），4 缓存层 FP32 占 31.8 GB → <strong>后续方向</strong>：全 BF16 缓存冲刺 &gt;20×。</p>
             </div>
           </div>
         </div>

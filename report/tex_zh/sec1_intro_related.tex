@@ -3,32 +3,21 @@
 
 \subsection{研究背景与问题动机}
 
-从无序或连续的多视角二维图像中联合恢复相机外参位姿（Camera Pose）与场景三维几何结构，是计算机视觉与机器人感知领域的核心基础问题。过去二十年间，以 COLMAP~\cite{schoenberger2016sfm} 为代表的经典增量式运动恢复结构（Structure-from-Motion, SfM）管线凭借局部特征提取（SIFT）、几何对极验证与全局光束法平差（Bundle Adjustment, BA），在纹理丰富、重叠充分的静态场景中确立了亚厘米级精度标杆。然而，经典管线严重依赖手工特征匹配与静物假设，在弱纹理墙面、极稀疏大基线视角以及动态行人遮挡场景下极易出现注册失败或三维点云严重畸变。
+从多视角二维图像联合恢复相机位姿与场景三维结构是计算机视觉的核心问题。以 COLMAP~\cite{schoenberger2016sfm} 为代表的经典增量式运动恢复结构（SfM）在纹理丰富、重叠充分的静态场景中精度卓越，却高度依赖手工特征匹配与静物假设，在弱纹理墙面、稀疏大基线或动态遮挡下极易丢帧甚至崩溃。
 
-近期，以 DUSt3R~\cite{wang2024dust3r}、MASt3R~\cite{leroy2024mast3r} 和 VGGT（Visual Geometry Grounded Transformer）~\cite{wang2025vggt} 为代表的前馈三维基础模型重塑了多视角重建范式。特别是 VGGT-1B 通过 24 层交替注意力（Alternating Attention：帧内 Frame Attention 与跨帧 Global Attention 交替堆叠），无需后处理光束法平差即可在单次前向推理中同步预测全部视角的相机内外参、深度图与全局点云。然而，我们在 NVIDIA H20 上的系统剖析揭示了该范式的根本扩展性瓶颈：当输入视角数从 $N=8$ 增至 $N=256$ 时，全局跨视角自注意力的计算复杂度按 $O((N \cdot P)^2)$（其中 $P$ 为单帧 token 数）急剧膨胀，其延迟占比从 $38.84\%$ 飙升至 $90.54\%$，单次前向推理耗时高达 $72.72\;\mathrm{s}$。如何在几乎不损失零样本三维重建精度的前提下打破 VGGT 的二次复杂度魔咒，成为推动前馈三维基础模型走向长序列与实时应用的关键挑战。
+以 DUSt3R~\cite{wang2024dust3r}、MASt3R~\cite{leroy2024mast3r} 和 VGGT-1B~\cite{wang2025vggt} 为代表的前馈三维基础模型彻底改变了这一范式。VGGT-1B 通过 24 层交替注意力（帧内 Frame Attention 与跨视角 Global Attention 交替堆叠），在单次前向中直接输出全部视角的相机参数、深度与稠密点云。然而，跨视角全局注意力的复杂度随帧数呈 $O((N\cdot P)^2)$ 爆炸（$P=1{,}041$ 为单帧 Token 数）：我们在 H20 与 A800 上的实测表明，当 $N=256$ 时全局注意力已占总延迟的 $90.54\%$；当 $N=1{,}000$（$1.04\mathrm{M}$ Token）时，单次推理耗时飙升至 $757.9\;\mathrm{s}$（12.6 分钟），其中全局注意力独占 $96.16\%$。如何在保持单次双向全全局重建精度的前提下打破二次算力墙，是前馈三维基础模型迈向大规模场景的关键瓶颈。
 
-针对上述问题，本文完成了以下四项核心贡献：
+围绕这一核心问题，本文完成三项紧密衔接的工作：
 \begin{enumerate}
-  \item \textbf{Part A 端到端系统评测与瓶颈量化}：在 TUM RGB-D 与 7-Scenes 的 7 组典型配置（覆盖常规、长序列、弱纹理、动态干扰与大基线）上构建了统一 $\mathrm{Sim}(3)$ 评测管线，全面对比 COLMAP 与 VGGT-1B 的位姿精度、三维几何误差与算力开销，并实测拟合出 H20 上的二次延迟规律。
-  \item \textbf{24 层全局注意力频谱/熵结构性发现}：首次对 VGGT-1B 全部 24 层全局注意力矩阵开展 SVD 有效秩（$\mathrm{eRank}$、$r_{90}$）、香农熵与首帧锚定质量分析，揭示出“中层高秩几何瓶颈（L10--L16）+ 深层首帧锚定层（L19）+ 浅/末层极低秩冗余”的非均匀频谱分布。
-  \item \textbf{频谱引导混合架构的三代完整演进（v1 $\to$ v2/v2.1 $\to$ v3/v4）}：在 v1（PolaFormer 混合线性化，以 $+75.93\;\mathrm{pp}$ 证实频谱选层因果性）与 v2/v2.1（共视帧级稀疏）的基础上，突破帧粒度粗路由与加性线性状态键碰撞瓶颈，提出 \textbf{LinearVGGT v3/v4}——16 个低秩层升级为单步 Cholesky 闭式求解的\textbf{精确双向 MesaNet}（$D_f=256$），8 个高秩层升级为 \textbf{2D Hilbert 块级 $G{=}16$ Box-MSA2/DSA 恒定预算稀疏注意力}，仅在 R2 严格隔离的无标注语料上微调 $<0.8\%$ 参数（总计单卡 A800 约 $1.8\;\mathrm{h}$）。
-  \item \textbf{五核 Ampere Triton v4 系统栈与千帧级零挑数据验证}：手写 5 个 Ampere Triton 融合算子与零拷贝分块低显存路由（逐比特一致验证 $1.000000$），在全部 7 个官方零样本场景（零挑数据）上全面逼近/反超原版 VGGT-1B（含弱纹理 \code{notexture\_near} 全面反超与 \code{office\_200} CD $10.40$ vs. $10.98\;\mathrm{cm}$），并在 $N=1{,}000$ 帧（104.1 万 Token）单次全全局推理中实现 \textbf{$13.68\times\text{--}14.54\times$ 端到端加速}（纯全局注意力 \textbf{$27.53\times\text{--}31.67\times$}）。
+  \item \textbf{Part A 系统评测与瓶颈量化}：构建统一 $\mathrm{Sim}(3)$ 评测管线，在 TUM RGB-D 与 7-Scenes 的 7 组代表性配置上全面对比 COLMAP 与 VGGT-1B 的精度、几何与三类典型失效模式，并实测刻画从 $N=8$ 至 $N=1{,}000$ 的全局注意力二次延迟墙。
+  \item \textbf{Part E 频谱机制发现与纯前沿 LLM 混合架构（LinearVGGT）}：通过对 24 层全局注意力开展 SVD 有效秩与香农熵诊断，揭示“16 个低秩弥散层 + 8 个高秩极线/首帧锚定层（L10--L16, L19）”的三明治层级律（对照消融证实频谱选层较均匀选层净胜 $+75.93\;\mathrm{pp}$）。据此摒弃加性线性核与粗粒度帧级稀疏，将 16 个低秩层升级为单步闭式求解的\textbf{精确双向 MesaNet}（$D_f=256$，误差较 PolaFormer 降 $7.72\times$），将 8 个高秩层升级为 \textbf{2D Hilbert 分块 $G{=}16$ Box-MSA2/DSA 恒定预算稀疏注意力}，在 R2 严格隔离的无标注语料上仅微调 $<0.8\%$ 参数（单卡 A800 总计 $\sim 1.8\;\mathrm{h}$）。
+  \item \textbf{五核 Ampere Triton v4 系统栈与千帧级零挑数据验证}：编写 5 个 Ampere Triton 融合算子与逐比特一致（$1.000000$）的低显存分块路由，在零挑数据全部 7 个官方场景上实现 7 场景均值 ATE/Rot/CD 反超原版，并在 $N=1{,}000$ 帧达成 $13.68\times\text{--}14.54\times$ 端到端加速（纯全局注意力 $27.53\times\text{--}31.67\times$）。
 \end{enumerate}
 
 \subsection{相关工作}
 
-\subsubsection{经典 SfM 与视觉 SLAM 管线}
+\textbf{经典 SfM、前馈三维基础模型与 SLAM}。COLMAP~\cite{schoenberger2016sfm} 代表经典增量式几何优化上限；DROID-SLAM~\cite{teed2021droid}、MASt3R-SLAM~\cite{murai2025mast3rslam} 与 VGGT-SLAM~\cite{maggio2025vggtslam} 将学习式几何先验接入滑动窗口与位姿图后端以扩展至长轨迹，但底层前馈骨干本身的二次复杂度仍制约单窗吞吐。DUSt3R~\cite{wang2024dust3r} 与 MASt3R~\cite{leroy2024mast3r} 局限于双视角成对推理，而 VGGT~\cite{wang2025vggt} 实现了原生多视角联合推理，成为当前代表基座。
 
-经典三维重建以特征点匹配与非线性优化为核心。COLMAP~\cite{schoenberger2016sfm} 将 SIFT 提取、穷举/词汇树匹配、RANSAC 基础矩阵验证与增量式三角化/BA 工程化至极致，是离线 SfM 的黄金标准。在实时在线定位建图领域，DROID-SLAM~\cite{teed2021droid} 通过可微稠密光流与递归迭代 BA 显著提升了鲁棒性；MASt3R-SLAM~\cite{murai2025mast3rslam} 与 VGGT-SLAM~\cite{maggio2025vggtslam} 则进一步将前馈双视角/多视角基础模型接入实时 SLAM 后端，利用局部子图对齐与闭环优化将单帧/短窗几何先验扩展至长轨迹，但底层前馈骨干本身的二次推理代价仍限制了单窗吞吐量。
+\textbf{2025--2026 VGGT 推理加速路线}。近期针对 VGGT 长序列瓶颈涌现出多类方法：FastVGGT~\cite{fastvggt2025} 采用免训练 Token Merging（$N=1{,}000$ 约 $4\times$）；Faster VGGT~\cite{blocksparsevggt2025} 对全部全局层实施免训练块稀疏（长序列约 $3\text{--}4\times$）；AVGGT~\cite{avggt2025} 观察到层间功能分化，将浅层改为帧内注意力并做均匀网格 KV 降采样（$N=300$ 约 $4\text{--}5\times$，$N=800$ 约 $8\text{--}10\times$）；FlashVGGT~\cite{flashvggt2025} 与流式方案则通过描述符压缩或分块因果改变单次全全局范式。与直接丢弃浅层跨帧交互或全层一刀切稀疏不同，本文以 SVD 有效秩为依据对低秩层与高秩层分别匹配最优次二次算子。
 
-\subsubsection{前馈三维视觉基础模型}
-
-DUSt3R~\cite{wang2024dust3r} 开创性地提出以成对点云图（Pointmap）回归替代传统对极几何求解，MASt3R~\cite{leroy2024mast3r} 通过引入度量深度与稠密局部特征匹配进一步增强了跨视角对应能力，但二者本质上仍局限于双视角推理，面对 $N$ 视图时需执行 $O(N^2)$ 图像对前向与全局对齐优化。VGGT~\cite{wang2025vggt} 借助 10 亿参数规模与 24 层交替注意力骨干，实现了原生多视角联合推理，在单次前向中同步输出相机位姿、深度与三维点云，成为当前多视角几何基础模型的代表作。
-
-\subsubsection{2025--2026 前馈三维模型加速与前沿 LLM 长上下文算子}
-
-围绕 VGGT 等多视角 Transformer 的长序列推理瓶颈，2025 至 2026 年涌现出多条互补的加速路线：FastVGGT~\cite{fastvggt2025} 采用免训练 Token Merging 缓解冗余（$N=1{,}000$ 约 $4\times$）；Faster VGGT~\cite{blocksparsevggt2025} 对全部全局层引入免训练块稀疏注意力（长序列约 $3\text{--}4\times$）；AVGGT~\cite{avggt2025} 从层角色分化出发将浅层改为帧内注意力并辅以均匀网格 KV 降采样（$N=300$ 约 $4\text{--}5\times$，$N=800$ 约 $8\text{--}10\times$）；FlashVGGT~\cite{flashvggt2025} 与 StreamVGGT/VGGT-Long 则分别通过帧描述符压缩或分块/因果流式改变单次全全局范式。另一方面，2026 年前沿大语言模型序列建模取得两项结构性突破：（1）\textbf{测试时回归记忆线性注意力}（ICLR 2026 MesaNet~\cite{vonoswald2026mesanet} 与 Gated DeltaNet），利用 Gram 矩阵白化彻底消除传统加性线性注意力的键碰撞退化；（2）\textbf{解耦索引块稀疏注意力}（MiniMax MSA2~\cite{msa22026} 与 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa}），通过 KL 散度独立蒸馏轻量索引分支、恒定 KV 预算与压缩尾块保留长程分布质量。本文首次将这两条前沿 LLM 算子路线按 24 层 SVD 频谱律精确融合至双向多视角三维几何骨干中，在保持单次全全局双向推理的前提下同时突破精度与千帧级速度上限。
-
-\subsubsection{双向线性注意力与蒸馏范式}
-
-线性注意力利用核特征映射 $\phi(\cdot)$ 将 Softmax 注意力的矩阵乘法重排为 $\phi(Q)(\phi(K)^\top V)$，从而将复杂度由 $O(L^2 d)$ 降至 $O(L d^2)$。早期代表如 Katharopoulos 等人~\cite{katharopoulos2020linear} 采用非负映射 $\phi(x) = \mathrm{ELU}(x) + 1$，但因平滑化效应丢失注意力尖峰（Spikiness）。近期研究在两个方向取得突破：一是算子表达力增强，如 Hedgehog~\cite{zhang2024hedgehog} 通过可学习低维特征映射拟合 Softmax 尖锐分布，PolaFormer~\cite{meng2025polaformer} 通过拆分正负极性特征并结合有界幂函数激活显著恢复高对比度权重；二是高效迁移蒸馏，如 LoLCATs~\cite{zhang2025lolcats} 提出“注意力迁移（Attention Transfer）+ LoRA~\cite{hu2022lora} 微调”两阶段范式，以极少参数将预训练大模型线性化。本文将该思想拓展至非因果、双向跨视角三维几何 Transformer，并针对多视角三维推理的数值稳定性引入 FP32 状态累加与端到端多任务几何自蒸馏。
+\textbf{前沿长上下文序列建模算子}。传统加性线性注意力（ELU+1~\cite{katharopoulos2020linear}、Hedgehog~\cite{zhang2024hedgehog}、PolaFormer~\cite{meng2025polaformer}）虽具 $O(N)$ 复杂度，但在多视角重复背景上因键向量叠加碰撞存在固有精度上限；ICLR 2026 的 MesaNet~\cite{vonoswald2026mesanet} 通过测试时岭回归与逆 Gram 白化突破了这一瓶颈。与此同时，MiniMax MSA2~\cite{msa22026} 与 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 通过解耦索引分支 KL 蒸馏、恒定 KV 预算与压缩尾块，在高秩稀疏注意力上实现了几乎无损的线性扩展。本文首次将二者统一至双向多视角三维骨干中，并从算子与硬件层面打通百万 Token 推理。

@@ -1,327 +1,111 @@
-% 第四章：Part E 频谱引导混合线性化 VGGT 实验与消融
-\section{Part E：频谱引导混合线性化 VGGT 实验与消融}
+% 第四章：Part E 实验结果、千帧级缩放与系统消融
+\section{Part E：频谱引导混合加速实验与深度消融}
 \label{sec:part_e}
 
 \begin{tcolorbox}[
   enhanced, arc=3pt, colback=Charcoal, colframe=Charcoal, boxrule=0pt,
-  left=0pt, right=0pt, top=0pt, bottom=0pt, before skip=2pt, after skip=10pt, clip upper
+  left=0pt, right=0pt, top=0pt, bottom=0pt, before skip=2pt, after skip=8pt, clip upper
 ]
   \includegraphics[width=\textwidth]{../figures/banner_part_e_spectral.jpg}
 \end{tcolorbox}
 
-\subsection{24 层全局注意力频谱/熵结构性发现}
+\subsection{24 层频谱结构发现与因果选层验证}
 
-图~\ref{fig:rank_profile} 展示了我们对 VGGT-1B 全部 24 层全局自注意力矩阵执行 SVD 奇异值分解与香农熵统计的结果（在 \code{kitchen} 与 \code{room} 两场景 $N=8$ 上取均值，每层统计全部 16 个注意力头）。结果揭示了极具规律性的\textbf{三段式频谱层级结构}：
-
-\begin{itemize}
-  \item \textbf{浅层低秩特征聚合区（L00--L09）}：L00--L01 的有效秩极低（$\mathrm{eRank} = 16.85 / 22.90$，$r_{90} \approx 1.6$），归一化香农熵接近均匀分布（$0.9788 / 0.9923$）；L02--L09 秩温和抬升（$r_{90} \in [2.1, 12.7]$），但仍维持较高熵值（$0.88\text{--}0.96$），表明浅层主要执行宽泛的全局语义上下文混合。
-  \item \textbf{中层高秩几何瓶颈区（L10--L16）}：从 L10 开始频谱特征发生断崖式跃迁，并在 \textbf{L11--L15} 形成尖锐的高秩低熵核心带，尤以 \textbf{L14} 达到全网极值——有效秩 $\mathrm{eRank}$ 高达 \textbf{$379.36$}、$r_{90} = 189.66$、归一化熵骤降至 \textbf{$0.5449$}、Top-16 权重集中度飙升至 \textbf{$46.48\%$}。这意味着 VGGT 将最关键的跨视角精细点对应与三角化约束高度浓缩于中层少数层中，任何低秩线性核在此处近似都会直接摧毁几何精度。
-  \item \textbf{深层低秩广播与首帧锚定枢纽（L17--L23）}：L17 之后有效秩瞬间塌缩回极低水平（L18/L22 的 $\mathrm{eRank}$ 仅 $4.73 / 4.50$，$r_{90} \approx 1.00$，熵 $>0.97$）。唯独 \textbf{L19} 呈现出显著的功能特异性：其首帧锚定质量（Frame-0 Mass）飙升至全网最高的 \textbf{$0.4793$}（近半数跨帧注意力直指参考帧 0），承担将全部视角对齐至第 0 帧世界坐标系的关键锚定职责。
-\end{itemize}
-
-\begin{keyfinding}[AccentTeal]{核心发现 2：VGGT-1B 24 层全局注意力的三段式频谱层级结构}
-  VGGT-1B 的跨视角几何推理并非均匀分布于 24 层，而是高度浓缩于\textbf{中层高秩低熵几何瓶颈（L10--L16，L14 $\mathrm{eRank}=379.36$）}与\textbf{深层首帧锚定枢纽（L19，Frame-0 Mass $= 0.4793$）}；其余 16 层均呈极低秩高熵分布（$r_{90} \approx 1\text{--}2$）。据此，我们设计了 \code{Spectral-5}（保留 \code{[L11--L15]}，线性化 $79.2\%$）与旗舰 \code{Spectral-8}（保留 \code{[L10--L16, L19]}，线性化 $66.7\%$）两套混合架构。
-\end{keyfinding}
+图~\ref{fig:rank_profile} 展示了 VGGT-1B 全部 24 层全局注意力的 SVD 有效秩、归一化香农熵与首帧锚定质量画像（\code{kitchen} 与 \code{room} 均值，统计全 16 头），清晰暴露三段式“三明治结构”：
+（1）\textbf{浅层低秩区（L00--09）}与\textbf{深层低秩区（L17--18, L20--23）}共 16 层呈高熵低秩（L00/L18 的 $r_{90}\approx 1.0\text{--}1.6$，熵 $0.95\text{--}0.99$），执行宽泛全局语义融合；
+（2）\textbf{中层高秩极线瓶颈（L10--16）}呈断崖式尖峰，L14 达全网极值（$\mathrm{eRank}=379.36$, $r_{90}=189.66$, 熵骤降至 $0.5449$, Top-16 占比 $46.48\%$），集中承担跨视角精细点对应；
+（3）\textbf{深层首帧锚定枢纽（L19）}虽为低秩，但其 Frame-0 Mass 飙升至全网最高的 \textbf{$0.4793$}，专职将全部视角锚定至第 0 帧世界系。
 
 \begin{figure}[htbp]
   \centering
-  \includegraphics[width=0.98\textwidth]{../../outputs/rank_analysis/global_attn_24layer_profile.png}
-  \caption{VGGT-1B 全部 24 层全局自注意力的 SVD 有效秩（$\mathrm{eRank}$ / $r_{90}$）、归一化香农熵、Top-16 质量与首帧锚定质量（Frame-0 Mass）频谱画像，清晰揭示中层高秩几何瓶颈（L10--L16）与深层首帧锚定枢纽（L19）。}
+  \includegraphics[width=0.94\textwidth]{../../outputs/rank_analysis/global_attn_24layer_profile.png}
+  \caption{VGGT-1B 24 层全局注意力 SVD 有效秩（$\mathrm{eRank}$/$r_{90}$）、归一化熵、Top-16 质量与首帧锚定质量画像，揭示 16 低秩弥散层与 8 高秩极线/首帧锚定层（L10--16, L19）的三明治结构。}
   \label{fig:rank_profile}
 \end{figure}
 
-\subsection{Stage 1：四算子逐层注意力迁移擂台赛}
-
-为在端到端蒸馏前公平筛选最具几何表达力的双向线性核，我们在 R2 严格隔离的 14 训练场景 / 3 验证场景上开展了 Stage 1 逐层注意力迁移擂台赛，对比无参数基线 \code{elu\_raw}、带逐通道仿射校准的 \code{elu}、\code{polaformer\_v2}（PolaFormer-Pure）与 \code{hedgehog\_v2}。表~\ref{tab:stage1} 给出了验证集汇总结果：
-\begin{itemize}
-  \item 未经校准的 \code{elu\_raw} 验证集相对 MSE 高达 $0.9223$，余弦相似度仅 $0.7213$，直接替换必然导致特征塌缩；
-  \item 仅需引入 $38.9\mathrm{K}$ 仿射校准参数，\code{elu} 即可将 Rel-MSE 砍半至 $0.3926$（Cos $0.8089$）；
-  \item \textbf{\code{polaformer\_v2}（PolaFormer-Pure）以仅 $97.6\mathrm{K}$ 参数全面胜出}，取得最低的 Rel-MSE（\textbf{$0.3733$}）、最低的 Rel-L2（\textbf{$0.5606$}）与最高的余弦相似度（\textbf{$0.8394$}），凭借正负极性拆分与可学习有界幂次显著恢复了注意力尖锐度；
-  \item 参数量最大（$2.57\mathrm{M}$）的 \code{hedgehog\_v2} 反而出现明显过拟合趋势（Rel-MSE $0.4634$，Cos $0.7688$），说明高维特征投影在有限无标注多视角语料下不如物理结构先验更强的极性幂次核泛化性好。
-\end{itemize}
+表~\ref{tab:causal_layer} 的严格控制变量实验（固定仅保留 5 层精确 Softmax、相同线性核与 LoRA 秩 $r=16$）提供了频谱选层的决定性因果证据：按 SVD 诊断保留中层瓶颈的 \code{Spectral-5} 在长闭环 \code{office\_200} 上保持 $86.68\%$ AUC@30，而传统 LLM 等距选层（\code{Uniform-5}）与逆向首尾选层（\code{Reverse-5}）分别崩塌至 $10.75\%$ 与 $5.31\%$——\textbf{仅频谱选层一项即贡献 $+75.93\;\mathrm{pp}$ 至 $+81.37\;\mathrm{pp}$ 精度跃升}；进一步补充过渡肩层 L10/L16 与首帧锚定层 L19（\code{Spectral-8}）后，ATE 误差再降 $61.9\%$。这确立了后续 16/8 非对称拆分的第一性原理依据。
 
 \begin{table}[htbp]
   \centering
-  \caption{Stage 1 逐层注意力迁移（Attention Transfer）四算子验证集擂台赛对比。PolaFormer-Pure 以极低参数量在全部三项保真度指标上夺冠。}
-  \label{tab:stage1}
-  \renewcommand{\arraystretch}{1.28}
-  \setlength{\tabcolsep}{7pt}
-  \small
-  \begin{tabular}{@{}lrrrrr@{}}
-    \toprule
-    \rowcolor{TblHead}
-    \tblhdr{线性核算子} & \tblhdr{可训练参数量} & \tblhdr{Val Rel-MSE ($\downarrow$)} & \tblhdr{Val Rel-L2 ($\downarrow$)} & \tblhdr{Val Cosine ($\uparrow$)} & \tblhdr{训练耗时 (s)} \\
-    \midrule
-    \code{elu\_raw}（无校准）     & 0                & 0.9223          & 0.8368          & 0.7213          & 14.8 \\
-    \code{elu}（仿射校准）        & 38,912           & 0.3926          & 0.5881          & 0.8089          & 199.5 \\
-    \rowcolor{TblHighlight}
-    \textbf{\code{polaformer\_v2}} & \textbf{97,584}  & \textbf{0.3733} & \textbf{0.5606} & \textbf{0.8394} & 258.3 \\
-    \code{hedgehog\_v2}           & 2,568,496        & 0.4634          & 0.6506          & 0.7688          & 228.3 \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\subsection{完整 7 路零样本三维评测与消融总表}
-
-完成 Stage 2 端到端 LoRA 无标注自蒸馏后，我们在全部未见过的评测场景上进行了严格的零样本三维评估。表~\ref{tab:part_e_main} 汇总了全量 VGGT-1B 教师与 6 路 LinearVGGT 混合变体（共 7 路模型）的完整结果，图~\ref{fig:part_e_ablation} 与图~\ref{fig:part_e_pareto} 分别展示了消融柱状对比与精度-延迟 Pareto 缩放前沿。
-
-\begin{table}[htbp]
-  \centering
-  \caption{Part E 完整 7 路模型零样本三维评测与消融总表。各场景指标格式为“ATE RMSE (cm$\downarrow$) / AUC@30 (\%$\uparrow$)”，耗时与加速比统计自 \code{office}（$N=200$）。\code{Spectral-8} 保留 \code{[L10--L16, L19]}；\code{Spectral-5} 保留 \code{[L11--L15]}；\code{Uniform-5} 为 \code{[2,7,12,17,22]}；\code{Reverse-5} 为 \code{[0,1,21,22,23]}。}
-  \label{tab:part_e_main}
-  \renewcommand{\arraystretch}{1.28}
-  \setlength{\tabcolsep}{3.6pt}
-  \scriptsize
-  \begin{tabular}{@{}lrrrrrrr@{}}
-    \toprule
-    \rowcolor{TblHead}
-    \tblhdr{模型配置（Softmax 层 / 秩）} & \tblhdr{\code{heads}32} & \tblhdr{\code{desk}32} & \tblhdr{\code{office}32} & \tblhdr{\code{office}100} & \tblhdr{\code{office}200} & \tblhdr{耗时(s$\downarrow$)} & \tblhdr{加速($\uparrow$)} \\
-    \midrule
-    VGGT-1B 教师（全 24 层） & 1.62 / 89.23 & 1.92 / 91.47 & 3.04 / 95.17 & 3.34 / 94.79 & 3.68 / 94.43 & 56.10 & 1.00$\times$ \\
-    \rowcolor{TblHighlight}
-    \textbf{旗舰 Pola + Spectral-8 ($r=24$)} & \textbf{1.46 / 89.41} & \textbf{2.53 / 86.92} & \textbf{3.92 / 94.35} & \textbf{3.85 / 94.55} & \textbf{4.96 / 93.20} & \textbf{24.94} & \textbf{2.25$\times$} \\
-    Pola + Spectral-5 ($r=16$)      & 1.93 / 88.34 & 3.19 / 85.33 & 8.36 / 91.68 & 9.66 / 89.56 & 13.03 / 86.16 & 19.22 & 2.92$\times$ \\
-    Hedgehog + Spectral-5 ($r=16$)  & 2.32 / 87.04 & 3.71 / 83.42 & 10.03 / 90.79 & 10.01 / 89.61 & 12.81 / 86.68 & 18.92 & 2.97$\times$ \\
-    ELU + Spectral-5 ($r=16$)       & 2.46 / 86.86 & 3.52 / 85.40 & 9.28 / 89.42 & 9.65 / 88.54 & 14.47 / 84.48 & 18.68 & 3.00$\times$ \\
-    \midrule
-    Hedgehog + Uniform-5 ($r=16$)   & 13.22 / 39.69 & 55.14 / 16.99 & 100.6 / 20.99 & 107.1 / 18.17 & 128.2 / 10.75 & 18.83 & 2.98$\times$ \\
-    Hedgehog + Reverse-5 ($r=16$)   & 21.00 / 24.86 & 60.99 / 14.01 & 142.7 / 9.68 & 160.6 / 7.95 & 162.7 / 5.31 & 18.83 & 2.98$\times$ \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\begin{keyfinding}[AccentTeal]{核心发现 3：旗舰近无损 $2.25\times$ 加速与频谱选层的 $+75.93\;\mathrm{pp}$ 因果验证}
-  \textbf{(1) 旗舰近无损加速且局部反超教师}：\code{PolaFormer + Spectral-8} 在 $N=200$ 长序列上实现 \textbf{$2.25\times$ 加速}（$56.10\;\mathrm{s} \to 24.94\;\mathrm{s}$）且保持 \textbf{$93.20\%$ AUC@30}（仅差教师 $1.23\;\mathrm{pp}$），并在 \code{heads}（ATE $1.46$ vs. $1.62\;\mathrm{cm}$）与动态 \code{walking\_xyz}（ATE $1.31$ vs. $1.50\;\mathrm{cm}$）上反超全量教师。\\
-  \textbf{(2) 频谱选层的决定性因果证据}：在完全固定 5 层 Softmax 预算、相同 Hedgehog 核与 $r=16$ LoRA 的严格控制变量下，\code{Spectral-5} 较等距 \code{Uniform-5} 与逆向 \code{Reverse-5} 在 $N=200$ 上分别带来 \textbf{$+75.93\;\mathrm{pp}$}（$86.68\%$ vs. $10.75\%$）与 \textbf{$+81.37\;\mathrm{pp}$}（vs. $5.31\%$）的 AUC@30 决定性跃升。
-\end{keyfinding}
-
-从表~\ref{tab:part_e_main} 与补充挑战场景测试中，可进一步提炼出四项核心实验结论：
-\begin{enumerate}
-  \item \textbf{旗舰版 \code{PolaFormer + Spectral-8} 实现“高精度 + $2.25\times$ 加速”双赢，并在两场景反超教师}：旗舰版在 \code{heads}（ATE \textbf{$1.46\;\mathrm{cm}$} vs. $1.62\;\mathrm{cm}$，AUC@30 \textbf{$89.41\%$} vs. $89.23\%$）以及动态场景 \code{walking\_xyz}（ATE \textbf{$1.31\;\mathrm{cm}$} vs. $1.50\;\mathrm{cm}$，AUC@30 \textbf{$90.29\%$} vs. $88.77\%$，耗时 $1.91\;\mathrm{s}$ vs. $2.60\;\mathrm{s}$）上均超越原始全量 VGGT-1B——表明将浅层/末层冗余全局注意力线性化并辅以 LoRA 蒸馏，对高频动态噪声起到了一定的隐式正则化效果。在最严苛的 $N=200$ 长序列 \code{long\_office} 上，旗舰版取得 \textbf{$93.20\%$ AUC@30} 与 \textbf{$4.96\;\mathrm{cm}$ ATE}，重建轨迹与稠密点云如图~\ref{fig:flagship_vis} 所示高度贴合真值。
-  \item \textbf{频谱选层机制的决定性作用（$+76\;\mathrm{pp}$ AUC 跃升）}：在完全固定 5 层 Softmax 预算、相同 Hedgehog 算子与相同 LoRA 秩（$r=16$）的严格控制变量下，按本文 SVD 诊断保留中层瓶颈的 \code{Spectral-5} 在 \code{long\_office}（$N=200$）上取得 \textbf{$86.68\%$ AUC@30}（ATE $12.81\;\mathrm{cm}$）；而传统等距放置的 \code{Uniform-5} 暴跌至 \textbf{$10.75\%$}（ATE $128.18\;\mathrm{cm}$），仅保留最低秩首尾层的 \code{Reverse-5} 更是崩塌至 \textbf{$5.31\%$}（ATE $162.66\;\mathrm{cm}$），无可辩驳地验证了“中层高秩几何瓶颈”假说。
-  \item \textbf{L10/L16 过渡层与 L19 首帧锚定层的价值}：将 Softmax 预算从 5 层微增至 8 层（补充 L10、L16 及首帧锚定层 L19）并将 LoRA 秩由 16 提至 24 后，\code{PolaFormer} 在 \code{long\_office}（$N=200$）上的 ATE 由 $13.03\;\mathrm{cm}$ 大幅收敛至 \textbf{$4.96\;\mathrm{cm}$}（误差降低 $61.9\%$），AUC@30 跃升 $+7.04\;\mathrm{pp}$（$86.16\% \to 93.20\%$），仅付出 $5.72\;\mathrm{s}$ 的增量耗时，构成了极佳的 Pareto 最优拐点。
-  \item \textbf{相同预算下算子对比}：在 \code{Spectral-5} 相同预算下，三种算子在 $N=200$ 均可达到约 \textbf{$2.92\times\text{--}3.00\times$} 加速（$18.68\text{--}19.22\;\mathrm{s}$），其中 \code{PolaFormer} 在常规与中等长度序列（\code{heads}、\code{desk}、\code{office}32）上持续领先 \code{Hedgehog} 与 \code{ELU}，与 Stage 1 擂台赛排序高度一致。
-\end{enumerate}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{../../outputs/part_e_summary/part_e_ablation_comparison.png}
-  \caption{Part E 选层策略与线性核消融对比：频谱选层（Spectral）较均匀/逆向选层带来压倒性精度优势。}
-  \label{fig:part_e_ablation}
-\end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{../../outputs/part_e_summary/part_e_pareto_scaling.png}
-  \caption{长序列缩放与精度-延迟 Pareto 前沿：旗舰模型在 $N=200$ 下以 $2.25\times$ 加速逼近全量教师精度。}
-  \label{fig:part_e_pareto}
-\end{figure}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{../../outputs/eval_hybrid/flagship_polaformer_spectral8_r24/vis_rgbd_dataset_freiburg3_long_office_household_s2_n200.png}
-  \caption{旗舰模型 \code{PolaFormer + Spectral-8} 在零样本长序列 \code{fr3\_long\_office\_household}（$N=200$）上的三维重建与轨迹可视化（ATE $4.96\;\mathrm{cm}$，AUC@30 $93.20\%$，耗时 $24.94\;\mathrm{s}$，较原版提速 $2.25\times$）。}
-  \label{fig:flagship_vis}
-\end{figure}
-
-\subsection{LinearVGGT v2 与 v2.1：全网 \texorpdfstring{$O(N)$}{O(N)} 共视稀疏注意力、双模式蒸馏与 Triton 算子加速}
-\label{subsec:linearvggt_v2}
-
-尽管 LinearVGGT v1 将 16 层低秩全局注意力压缩至 $O(N)$，残余的 8 层高秩稠密 Softmax（\code{L10--L16, L19}）在超长序列下仍残留二次算力尾项（在 NVIDIA A800 上 $N=400$ 时达 $46.56\;\mathrm{s}$，加速比上限被锁死在约 $2.35\times$），且 PyTorch 层面的多步 FP32 极性映射与显式 LoRA 旁路引入了可观的显存往返开销。为此，我们在 \textbf{LinearVGGT v2 与 v2.1} 中从算法复杂度、稀疏感知蒸馏与 GPU 算子系统三个层面同步突破，首次将完整 24 层 VGGT 骨干推进至全网严格 $O(N)$ 复杂度：
-
-\begin{itemize}
-  \item \textbf{共视引导帧级稀疏注意力（\code{src/sparse\_attn.py}）}：对残余 8 层高秩 Softmax 注入 $O(N\cdot k)$ 帧级稀疏路由。对极线核心层 \code{L10--L16}，通过均值池化 $Q/K$ 与 camera token 的轻量帧间亲和度（$<0.05\;\mathrm{ms}$）为每查询帧动态选取帧 0 世界锚点、局部窗口近邻、等距闭环骨架以及 Top-$k$ 最强共视关键帧；对首帧锚定枢纽 \code{L19}，专职连接帧 0、局部邻域与全局均匀地标帧。
-  \item \textbf{稀疏感知蒸馏（v2）、双模式频谱稀疏微调（v2.1）与频谱预算调度}：在 \textbf{v2}（\code{weights/\allowbreak flagship\_\allowbreak v2\_\allowbreak polaformer\_\allowbreak spectral8\_\allowbreak sparse.pt}）中，我们通过稀疏感知 Stage-2 LoRA 蒸馏显著消除训练-推理稀疏分布偏移；进一步地，在 \textbf{v2.1}（\code{weights/\allowbreak v2\_1\_\allowbreak spectral\_\allowbreak dualmode\_\allowbreak last.pt}）中，我们开展 800 步双模式（稠密 + 频谱稀疏）自蒸馏微调，同时支持均匀预算（\code{uniform}）与按 24 层 SVD 有效秩倾斜的频谱预算（\code{spectral}：核心层 \code{L12--L15} 扩增 $+33\%$，过渡肩层 \code{L10/L11/L16} 收缩 $-33\%$，\code{L19} 锚定层维持 $k_{\text{anchor}}$），理论算力与墙钟耗时保持一致。
-  \item \textbf{双自定义 Triton GPU 算子与 LoRA 零开销折叠（\code{src/triton\_kernels.py}）}：
-    (1) \code{triton\_\allowbreak polaformer\_\allowbreak linear\_\allowbreak attn} 将正负极性拆分、有界幂次（$p\in[1,3.5]$）与逐 token $L_1$ 归一化融合为单次 HBM 读写内核，在 A800（$S=200, P=1041, H=16, D=64$，BF16）上将单层 \code{PolaFormerLinearCore} 延迟由 PyTorch 的 $90.95\;\mathrm{ms}$ 骤降至 \textbf{$10.69\;\mathrm{ms}$}（提速 \textbf{$8.50\times$}，最大绝对误差 $6\times 10^{-5}$）；
-    (2) \code{triton\_\allowbreak frame\_\allowbreak sparse\_\allowbreak flash\_\allowbreak attn}（\code{BLOCK\_M=128}, \code{BLOCK\_N=64}, \code{num\_warps=4}, \code{num\_stages=3}）实现零拷贝间接寻址 FlashAttention-2，直接依据每帧邻居索引表流式加载 K/V 块，彻底消除 $N=200$ 下超过 $400\;\mathrm{GB}$ 的 HBM gather 搬运，将 $k=48$ 单层稀疏注意力由 PyTorch 分块 SDPA 的 $407.62\;\mathrm{ms}$ 降至 \textbf{$278.27\;\mathrm{ms}$}（提速 \textbf{$1.46\times$}，最大绝对误差 $4.9\times 10^{-4}$）；
-    (3) \code{merge\_\allowbreak lora\_\allowbreak weights} 在推理加载阶段将 48 层 LoRA 适配矩阵离线折叠入基础 \code{nn.Linear}，实现零额外推理开销。
-\end{itemize}
-
-表~\ref{tab:v2_scaling} 与图~\ref{fig:v2_triton_scaling} 给出了 NVIDIA A800-80GB 上 $N=100\to 400$ 的端到端缩放实测与双 Triton 微基准结果：当视角数翻倍至 $N=400$ 时，原版 VGGT-1B 耗时飙升至 $109.47\;\mathrm{s}$，v2 稠密 8 层受限于残余二次项升至 $46.56\;\mathrm{s}$（$2.35\times$）；而全 Triton 稀疏版本呈现近乎完美的线性斜率（\code{Sparse-48} 约 $52\;\mathrm{ms}/\text{帧}$，\code{Sparse-32} 约 $46.5\;\mathrm{ms}/\text{帧}$），将 $N=400$ 端到端推理压缩至 \textbf{$20.79\;\mathrm{s}$ ($5.27\times$)} 与 \textbf{$18.62\;\mathrm{s}$ ($5.88\times$)}。
-
-\begin{table}[htbp]
-  \centering
-  \caption{LinearVGGT v2 在 NVIDIA A800-80GB（$392\times 518$, BF16）上的端到端长序列缩放实测（数据源自 \code{outputs/eval\_v2/a800\_triton\_scaling\_n100\_400.json}）。全 Triton 稀疏模式彻底消除二次增长，在 $N=400$ 达成 $5.27\times\text{--}5.88\times$ 端到端提速。}
-  \label{tab:v2_scaling}
-  \renewcommand{\arraystretch}{1.28}
-  \setlength{\tabcolsep}{4.0pt}
-  \footnotesize
-  \begin{tabular}{@{}lccccc@{}}
-    \toprule
-    \rowcolor{TblHead}
-    \tblhdr{模型配置（A800, BF16）} & \tblhdr{复杂度} & \tblhdr{$N=100$} & \tblhdr{$N=200$} & \tblhdr{$N=300$} & \tblhdr{$N=400$} \\
-    \midrule
-    VGGT-1B（24 稠密） & $O(N^2)$ & 9.060\,s (1.00$\times$) & 30.234\,s (1.00$\times$) & 64.120\,s (1.00$\times$) & 109.467\,s (1.00$\times$) \\
-    v2 Dense-8（Triton） & 混合 $O(N^2)$ & 5.499\,s (1.65$\times$) & 15.049\,s (2.01$\times$) & 28.749\,s (2.23$\times$) & 46.563\,s (2.35$\times$) \\
-    \rowcolor{TblHighlight}
-    \textbf{v2 / v2.1 Sparse-48（全 Triton）} & \textbf{严格 $O(N)$} & \textbf{5.211\,s (1.74$\times$)} & \textbf{10.368\,s (2.92$\times$)} & \textbf{15.555\,s (4.12$\times$)} & \textbf{20.788\,s (5.27$\times$)} \\
-    \textbf{v2 / v2.1 Sparse-32（全 Triton）} & \textbf{严格 $O(N)$} & \textbf{4.652\,s (1.95$\times$)} & \textbf{9.267\,s (3.26$\times$)} & \textbf{13.927\,s (4.60$\times$)} & \textbf{18.624\,s (5.88$\times$)} \\
-    \bottomrule
-  \end{tabular}
-\end{table}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{../figures/fig_v2_triton_scaling.png}
-  \caption{LinearVGGT v2 的 A800-80GB 端到端 $O(N)$ 缩放曲线与自定义 Triton 微基准加速。（a）$N=100\to 400$ 端到端推理耗时对比，全 Triton 稀疏版本于 $N=400$ 取得 $5.27\times$（\code{Sparse-48}）与 $5.88\times$（\code{Sparse-32}）加速；（b）$N=200$ 端到端延迟与单层 Triton 融合核实测（\code{PolaFormerLinearCore} 提速 $8.50\times$，零拷贝间接稀疏 FlashAttention-2 提速 $1.46\times$）。}
-  \label{fig:v2_triton_scaling}
-\end{figure}
-
-表~\ref{tab:v2_spectral_n200} 与图~\ref{fig:v2_pareto_spectral} 在严格同跨度的全房间闭环零样本长序列 \code{TUM fr3\_long\_office}（\code{stride=2}, $N=200$, 跨越完整 400 帧轨迹，数据源自 \code{outputs/eval\_v2/} 与 \code{outputs/eval\_v2\_1/}）上系统对比了稠密、零训练稀疏、v2 稀疏感知微调与 v2.1 双模式微调的位姿与三维几何精度，得到三项关键实证结论：
-\begin{enumerate}
-  \item \textbf{稀疏感知蒸馏的显著增益与最优三维几何（$k=48$, $2.92\times$）}：相较直接零训练注入稀疏注意力的 \code{v2 Training-Free Sparse-48}（ATE $8.30\;\mathrm{cm}$，AUC@30 $87.92\%$，CD $16.51\;\mathrm{cm}$），稀疏感知微调后的 \textbf{\code{v2 Sparse-48}}（Uniform $k=48/24$）将 ATE RMSE 大幅降低 \textbf{$17.5\%$} 至 \textbf{$6.85\;\mathrm{cm}$}、AUC@30 提升 $+1.26\;\mathrm{pp}$ 至 $89.18\%$，三维点云 Chamfer 距离压低至 \textbf{$16.43\;\mathrm{cm}$}（优于 v2 Dense-8 的 $17.14\;\mathrm{cm}$ 与 v1 旗舰版的 $17.07\;\mathrm{cm}$），A800 耗时仅 \textbf{$10.37\;\mathrm{s}$}（提速 \textbf{$2.92\times$}）。进一步经 800 步双模式蒸馏的 \textbf{\code{v2.1 Sparse-48}} 在 $k=48$ 下将 AUC@30 推升至 \textbf{$89.28\%$}（RRA@15 $100.0\%$，RTA@15 $98.72\%$）并取得全稀疏系列最优 Chamfer 距离 \textbf{$16.37\;\mathrm{cm}$}（ATE $7.14\;\mathrm{cm}$）；在中等长度 \code{s5\_n100} 上，\code{v2.1 Spectral-48} 更达到 \textbf{$92.83\%$ AUC@30}（较 v2 的 $92.45\%$ 提升 $+0.38\;\mathrm{pp}$）。
-  \item \textbf{诚实的体制边界发现（Regime Boundary）与极端预算 \code{Spectral-32} 的 $+2.79\;\mathrm{pp}$ 跃升}：在全闭环 \code{s2\_n200} 严格同跨度审计下，我们清晰观测到非均匀频谱稀疏预算存在明确的\textbf{架构适用边界}——当预算较充裕（$k=48$）时，将过渡肩层 \code{L10/11/16} 收缩至 $k=32$ 的 \code{Spectral-48}（v2: $8.98\;\mathrm{cm} / 86.85\%$，v2.1: $9.05\;\mathrm{cm} / 86.64\%$）反而不及均匀 \code{Uniform-48}（$6.85\;\mathrm{cm} / 89.18\%$ 与 $7.14\;\mathrm{cm} / 89.28\%$）；然而当预算压缩至极端稀疏（$k=32$, $9.27\;\mathrm{s}$, $3.26\times$, $N=400$ 达 $5.88\times$）时，\textbf{\code{v2.1 Spectral-32}}（\code{L12--15:43, L10/11/16:21, L19:16}）结合双模式微调将 Pose AUC@30 较均匀 \code{v2 Uniform-32} 净提升 \textbf{$+2.79\;\mathrm{pp}$}（$82.43\% \to \mathbf{85.22\%}$，RRA@15 $100.0\%$，RTA@15 $98.24\%$），同时将 ATE 降低 $4.2\%$（$10.41 \to \mathbf{9.97\;\mathrm{cm}}$）、Chamfer 降低 $1.9\%$（$17.08 \to \mathbf{16.75\;\mathrm{cm}}$）。其物理机理清晰：大基线闭环匹配要求过渡肩层 \code{L10/11/16} 维持足够共视上下文（$k \ge 48$），而在极端算力约束（$k=32$）下，将有限配额向高秩极线核心带 \code{L12--L15} 倾斜能够有效防止位姿估计崩塌。
-  \item \textbf{v2.1 多场景稠密模式持续反超全量教师}：在其余严格同跨度零样本场景（\code{outputs/eval\_v2\_1/dense/}）上，\code{v2.1} 依然保持卓越泛化：\code{7-Scenes heads}（\code{s6\_n32}）取得 ATE \textbf{$1.45\;\mathrm{cm}$}、AUC@30 \textbf{$89.47\%$}、Chamfer \textbf{$2.89\;\mathrm{cm}$}（超越 VGGT-1B 教师的 $1.62\;\mathrm{cm} / 89.23\%$）；动态场景 \code{TUM walking\_xyz}（\code{s5\_n32}）取得 ATE \textbf{$1.34\;\mathrm{cm}$}、AUC@30 \textbf{$90.27\%$}、Chamfer \textbf{$17.85\;\mathrm{cm}$}（全面超越 VGGT-1B 的 $1.50\;\mathrm{cm} / 88.77\%$，且较 v1 的 $20.66\;\mathrm{cm}$ 锐减 Chamfer 误差 $13.6\%$）。
-\end{enumerate}
-
-\begin{table}[htbp]
-  \centering
-  \caption{LinearVGGT v2 与 v2.1 在严格同跨度零样本全闭环长序列 \code{TUM fr3\_long\_office\_household}（\code{stride=2}, $N=200$, $392\times 518$, BF16）上的位姿精度、三维几何与 A800 耗时对比（A800 耗时取自 \code{a800\_triton\_scaling\_n100\_400.json} 独立基准）。}
-  \label{tab:v2_spectral_n200}
-  \renewcommand{\arraystretch}{1.24}
-  \setlength{\tabcolsep}{1.8pt}
-  \scriptsize
-  \begin{tabular}{@{}lcrrrrrr@{}}
-    \toprule
-    \rowcolor{TblHead}
-    \tblhdr{模型配置（\code{s2\_n200}）} & \tblhdr{稀疏预算（\code{L10-16}/\code{19}）} & \tblhdr{ATE$\downarrow$} & \tblhdr{AUC30$\uparrow$} & \tblhdr{RRA/RTA15} & \tblhdr{CD$\downarrow$} & \tblhdr{A800 耗时} & \tblhdr{加速} \\
-    \midrule
-    VGGT-1B 教师（24 层） & 稠密（全 24 层） & 3.68 & 94.43 & 100.0/99.46 & 10.90$^\dagger$ & 30.23\,s & 1.00$\times$ \\
-    v1 旗舰版（Dense-8） & 稠密 8 层 & 4.96$^\dagger$ & 93.20 & 100.0/99.28 & 17.07$^\dagger$ & 15.12\,s & 2.00$\times$ \\
-    v2 Dense-8（Triton Pola） & 稠密 8 层 & 5.12 & 93.19 & 100.0/99.30 & 17.14 & 15.05\,s & 2.01$\times$ \\
-    \midrule
-    v2 Training-Free Sp-48 & 均匀 $k=48/24$（无微调） & 8.30 & 87.92 & — & 16.51 & 10.58\,s & 2.86$\times$ \\
-    \rowcolor{TblHighlight}
-    \textbf{v2 Sparse-48（全 Triton）} & \textbf{均匀 $k=48/24$} & \textbf{6.85} & 89.18 & 100.0/98.72 & 16.43 & \textbf{10.37\,s} & \textbf{2.92$\times$} \\
-    \rowcolor{TblHighlight}
-    \textbf{v2.1 Sparse-48（双模式 FT）} & \textbf{均匀 $k=48/24$} & 7.14 & \textbf{89.28} & 100.0/98.72 & \textbf{16.37} & \textbf{10.37\,s} & \textbf{2.92$\times$} \\
-    v2/v2.1 Spectral-48（审计） & 12-15:64, 10/11/16:32, 19:24 & 8.98/9.05 & 86.85/86.64 & 100.0/98.9$^*$ & 16.73/16.65 & 10.37\,s & 2.92$\times$ \\
-    \midrule
-    v2 Uniform-32 & 均匀 $k=32/16$ & 10.41 & 82.43 & 100.0/97.64 & 17.08 & 9.27\,s & 3.26$\times$ \\
-    \rowcolor{TblHighlight}
-    \textbf{v2.1 Spectral-32（双模式 FT）} & \textbf{12-15:43, 10/11/16:21, 19:16} & \textbf{9.97} & \textbf{85.22} & \textbf{100.0/98.24} & \textbf{16.75} & \textbf{9.27\,s} & \textbf{3.26$\times$} \\
-    \bottomrule
-  \end{tabular}
-
-  \vspace{3pt}
-  \noindent\parbox{\textwidth}{\raggedright\scriptsize\color{MutedSlate}注：ATE 与 Chamfer 距离（CD）单位为 cm，AUC@30 与 RRA/RTA@15 单位为 \%。$^\dagger$标注 H20 实测值（A800 对应复现为 VGGT-1B CD $10.98\;\mathrm{cm}$，v1 Flagship ATE $4.93\;\mathrm{cm}$ / CD $16.97\;\mathrm{cm}$）；$^*$v2/v2.1 Spectral-48 的 RTA@15 分别为 $98.98\%$ 与 $98.84\%$。}
-\end{table}
-
-\begin{keyfinding}[AccentTeal]{核心发现 4：全网 $O(N)$ 线性缩放、稀疏蒸馏收益与频谱调度的清晰体制边界}
-  \textbf{(1) 算子与复杂度双突破}：双自定义 Triton 核（\code{PolaFormer} $8.50\times$ + 零拷贝稀疏 FlashAttention-2 $1.46\times$）叠加共视帧稀疏，使 LinearVGGT v2/v2.1 在 A800 上随视角数严格按 $O(N)$ 线性扩展，$N=400$ 端到端提速高达 \textbf{$5.27\times\text{--}5.88\times$}（$109.47\;\mathrm{s}\to 20.79 / 18.62\;\mathrm{s}$）。\\
-  \textbf{(2) 稀疏微调显著收敛误差并反超稠密 Chamfer}：在严格同跨度 \code{s2\_n200} 上，\code{v2 Sparse-48} 较零训练稀疏将 ATE 降低 \textbf{$17.5\%$}（$8.30\to 6.85\;\mathrm{cm}$），耗时仅 $10.37\;\mathrm{s}$（$2.92\times$）；\code{v2.1 Sparse-48} 进一步将稀疏 Chamfer 降至 \textbf{$16.37\;\mathrm{cm}$}（AUC@30 $89.28\%$），优于稠密 8 层（$17.14\;\mathrm{cm}$）。\\
-  \textbf{(3) 频谱非均匀调度的清晰体制边界}：全闭环中等预算（$k=48$）下肩层 \code{L10/11/16} 需要充足共视上下文（$k\ge 48$），故均匀 \code{Uniform-48} 优于 \code{Spectral-48}；但在极端稀疏预算（$k=32$, $3.26\times$/$5.88\times$）下，\code{v2.1 Spectral-32} 凭借向核心极线层 \code{L12--L15} 倾斜容量实现 \textbf{$+2.79\;\mathrm{pp}$ AUC@30}（$82.43\%\to 85.22\%$）显著防崩塌增益。
-\end{keyfinding}
-
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{../figures/fig_v2_pareto_spectral.png}
-  \caption{LinearVGGT v2 与 v2.1 严格同跨度长序列精度-延迟 Pareto 前沿与三维几何对比（\code{TUM fr3\_long\_office}, \code{s2\_n200}, A800）。（a）ATE RMSE 对 A800 延迟 Pareto 图：展示从 \code{v2.1 Spectral-32}（$3.26\times$）经 \code{v2 Sparse-48}（$2.92\times$，较零训练降 ATE $17.5\%$）到 \code{v1 Flagship} 与 \code{VGGT-1B} 的完整前沿；（b）全 8 路变体的三维 Chamfer 距离与 Pose AUC@30 联合对比，\code{v2 / v2.1 Sparse-48} 取得最优稀疏 Chamfer（$16.43 / 16.37\;\mathrm{cm}$，优于 Dense-8），\code{v2.1 Spectral-32} 在 $k=32$ 下较均匀稀疏跃升 $+2.79\;\mathrm{pp}$ AUC@30。}
-  \label{fig:v2_pareto_spectral}
-\end{figure}
-
-\subsection{LinearVGGT v3 与 v4：精确双向 MesaNet + Box-MSA2/DSA 与千帧级 Triton v4 加速}
-\label{subsec:linearvggt_v3}
-
-尽管 v2/v2.1 首次实现了全网严格 $O(N)$ 缩放，其帧级稀疏路由与加性 PolaFormer 核在长闭环 \code{s2\_n200} 上仍留下约 $5.1\;\mathrm{pp}$ AUC@30 与 $3.2\;\mathrm{cm}$ ATE 缺口，且弱纹理场景未获根本解决。在 \textbf{LinearVGGT v3/v4} 中，我们采用第 2 节提出的\textbf{精确双向 MesaNet（16L）+ 2D Hilbert $G{=}16$ Box-MSA2/DSA（8L）+ 五核 Ampere Triton v4} 架构，在全部 7 个官方场景与千帧缩放上实现了质变跃升。
-
-\subsubsection{Stage 1A 八路 MesaNet 消融、Stage 1B KL 索引与 Stage 2 解耦蒸馏}
-
-图~\ref{fig:v3_stage1_pareto}(a) 与表~\ref{tab:v3_stage1} 汇总了 16 个低秩层上的 Stage 1 逐层注意力迁移消融结果（固定 100\% 冻结 VGGT 主干）：
-\begin{itemize}
-  \item \textbf{Gram 白化与移除 RMSNorm 的决定性作用}：去掉逆 Gram 岭求解的 \code{mesa\_128\_noridge} 相对 MSE 爆炸至 \textbf{$290.32$}（Cos $0.6857$），直接证明多视角线性记忆必须依靠 Gram 白化消除背景键碰撞；而盲目照搬 LLM 的 Headwise RMSNorm（\code{mesa\_256\_gated\_rms}）会破坏闭式岭回归的精确幅度，误差反升至 $0.4395$（差于 PolaFormer 的 $0.2385$）。
-  \item \textbf{完整 2D RoPE + 多长度升级带来 $7.72\times$ 误差直降}：在 120 步同口径对比中，\code{mesa\_128\_fullrope}（$0.0533$）显著优于 NoPE（$0.0729$）与 GatedRoPE（$0.0605$），将误差压低至 PolaFormer（$0.2385$）的 $1/4.47$；经多长度 $N\in\{12,20,28,36\}$ 350 步训练后，\textbf{\code{MultiLen Mesa-256}} 将 Val $N=24$ Rel-MSE 进一步压至 \textbf{$0.0309$}（Cos \textbf{$0.9846$}），较 PolaFormer 降低 \textbf{$7.72\times$}，且因主干完全冻结实现零过拟合。
-  \item \textbf{Stage 1B $G{=}16$ Box-MSA2 KL 蒸馏与 Stage 2 外科手术微调}：针对 VGGT 的 16 头 MHA，将路由分组由 $G{=}4$ 升至 $G{=}16$ 逐头路由并叠加无 $\exp$ 的 Box-Envelope Tensor Core GEMM 后，200 步 KL 蒸馏（仅 $212.6\;\mathrm{s}$）将验证 KL 由 $0.8494$ 压至 \textbf{$0.3108$}，零 Stage-2 直接替换（\code{tail=NO}）的 \code{office\_200} AUC@5 暴涨 $+29.6\;\mathrm{pp}$（$23.7\%\to 53.3\%$）。Stage 2 对比证实：激进的 \code{Run A}（\code{tail=NO}, LoRA $r{=}32$, $\mathrm{lr}=2\times 10^{-4}$）会导致弱纹理 \code{notexture\_near} 严重过拟合崩塌；改用 \textbf{\code{Run B}}（\code{tail=YES}, 恒定预算 $K_{\mathrm{const}}$, detach 索引分支, LoRA $r{=}8$, $\mathrm{lr}=4\times 10^{-5}$, 225 步仅 $93.7\;\mathrm{min}$）在 step 150 达最优验证损失（$0.2672\to 0.2522$），一举全面超越原版弱纹理表现。
-\end{itemize}
-
-\begin{table}[htbp]
-  \centering
-  \caption{Stage 1A 16 个低秩层双向 MesaNet 八路架构消融与多长度升级汇总（数据源自 \code{stage1\_mesanet\_shootout.json} 与 \code{multilen\_s1.log}）。}
-  \label{tab:v3_stage1}
-  \renewcommand{\arraystretch}{1.22}
-  \setlength{\tabcolsep}{5.5pt}
+  \caption{频谱选层因果验证（固定 5 层 Softmax 预算、同 Hedgehog 核与 $r=16$ LoRA，H20 零样本实测）。}
+  \label{tab:causal_layer}
+  \renewcommand{\arraystretch}{1.20}
+  \setlength{\tabcolsep}{5.0pt}
   \footnotesize
   \begin{tabular}{@{}lrrrr@{}}
     \toprule
     \rowcolor{TblHead}
-    \tblhdr{16 层低秩算子配置（100\% 冻结 VGGT 主干）} & \tblhdr{参数量} & \tblhdr{Val Rel-MSE ($\downarrow$)} & \tblhdr{Val Cosine ($\uparrow$)} & \tblhdr{相对 PolaFormer} \\
+    \tblhdr{选层策略（保留 Softmax 层）} & \tblhdr{\code{heads}32 ATE/AUC} & \tblhdr{\code{desk}32 ATE/AUC} & \tblhdr{\code{office}200 ATE/AUC} & \tblhdr{相对 \code{Uniform-5}} \\
     \midrule
-    旧版 \code{PolaFormer}（v1/v2 基线，120 步） & 0.082\,M & 0.2385 & 0.8809 & 1.00$\times$ \\
-    \code{mesa\_128\_noridge}（移除 Gram 白化消融） & 6.669\,M & 290.32 & 0.6857 & 崩溃 \\
-    \code{mesa\_256\_gated\_rms}（引入 RMSNorm 消融） & 8.865\,M & 0.4395 & 0.6967 & 0.54$\times$ \\
-    \code{mesa\_128\_nope} / \code{gatedrope}（120 步） & 6.67\,M & 0.0729 / 0.0605 & 0.9600 / 0.9680 & 3.27--3.94$\times$ \\
-    \code{mesa\_128\_fullrope}（完整 2D RoPE，120 步） & 6.669\,M & 0.0533 & 0.9727 & 4.47$\times$ \\
-    \code{MultiLen Mesa-128}（$N\in[12,36]$，350 步） & 6.669\,M & 0.0338 & 0.9830 & 7.06$\times$ \\
     \rowcolor{TblHighlight}
-    \textbf{\code{MultiLen Mesa-256}（旗舰，350 步）} & \textbf{8.832\,M} & \textbf{0.0309} & \textbf{0.9846} & \textbf{7.72$\times$} \\
+    \textbf{\code{Spectral-5}}（\code{[L11-L15]}） & \textbf{2.32 / 87.04} & \textbf{3.71 / 83.42} & \textbf{12.81 / 86.68} & \textbf{$+75.93\;\mathrm{pp}$} \\
+    \code{Uniform-5}（\code{[2,7,12,17,22]}）       & 13.22 / 39.69 & 55.14 / 16.99 & 128.2 / 10.75 & 基准（崩塌） \\
+    \code{Reverse-5}（\code{[0,1,21,22,23]}）      & 21.00 / 24.86 & 60.99 / 14.01 & 162.7 / 5.31  & $-5.44\;\mathrm{pp}$ \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=\textwidth]{../figures/fig_v3_stage1_and_pareto.png}
-  \caption{LinearVGGT v3/v4 架构选优与代际 Pareto 全面支配图。（a）Stage 1A 八路 MesaNet 消融与多长度升级，\code{MultiLen Mesa-256} 较旧版 PolaFormer 误差直降 $7.72\times$；（b）全闭环 \code{TUM office (s2\_n200)} 上从 v1/v2/v2.1 到 v3/v4 的精度-延迟演进前沿——旗舰 \code{v3+Triton v4 K=528}（$9.14\;\mathrm{s}$, ATE $4.19\;\mathrm{cm}$, AUC@30 $93.88\%$, CD $10.40\;\mathrm{cm}$）在速度与精度上严格支配全部 v1/v2/v2.1 版本，且点云 Chamfer 反超原版 VGGT-1B（$10.98\;\mathrm{cm}$）。}
-  \label{fig:v3_stage1_pareto}
-\end{figure}
+\subsection{零挑数据全 7 场景质量评测（A800-80GB 同卡基准）}
 
-\subsubsection{零挑数据全 7 场景 $\times$ 全 8 指标同卡评测（A800-80GB）}
-
-为杜绝任何选择性汇报，表~\ref{tab:v3_7scenes} 与图~\ref{fig:v3_7scenes} 给出了同卡 A800 上原版 \code{VGGT-1B} 与旗舰 \textbf{\code{v3+Triton v4 (K=528, BM=128)}} 在全部 7 个官方评测场景上的全量 8 项指标及精确差值 $\Delta$（数据源自 \code{baseline\_vggt\_a800\_7scenes.json} 与 \code{eval\_runB\_k528\_tritonv4\_q128.json}）：
+表~\ref{tab:v3_7scenes} 与图~\ref{fig:v3_7scenes} 在同一张 A800-80GB 上无删减汇报了原版 \code{VGGT-1B} 与本文旗舰 \textbf{\code{LinearVGGT v3/v4 (K=528, BM=128)}} 在全部 7 个官方零样本场景上的 8 项指标及精确差值 $\Delta$（源自 \code{baseline\_vggt\_a800\_7scenes.json} 与 \code{eval\_runB\_k528\_tritonv4\_q128.json}）。
 
 \begin{table}[htbp]
   \centering
-  \caption{LinearVGGT v3+Triton v4 旗舰版（\code{K=528, BLOCK\_M=128}）与原版 VGGT-1B 在同卡 A800-80GB 上全部 7 个官方场景的零挑数据全指标对比。括号内为相对原版的精确差值 $\Delta$，加粗项表示持平或反超原版 VGGT-1B。}
+  \caption{全部 7 个官方场景的零挑数据全指标对比（同卡 A800-80GB，括号内为 $\Delta = \text{Ours} - \text{VGGT-1B}$，加粗为持平或反超原版）。底部汇总 7 场景无加权均值。}
   \label{tab:v3_7scenes}
-  \renewcommand{\arraystretch}{1.24}
-  \setlength{\tabcolsep}{2.4pt}
+  \renewcommand{\arraystretch}{1.22}
+  \setlength{\tabcolsep}{2.3pt}
   \scriptsize
   \begin{tabular}{@{}lrrrrrrr@{}}
     \toprule
     \rowcolor{TblHead}
-    \tblhdr{官方评测场景} & \tblhdr{ATE (cm$\downarrow$)} & \tblhdr{Rot ($^\circ\downarrow$)} & \tblhdr{AUC@5 ($\uparrow$)} & \tblhdr{AUC@15 ($\uparrow$)} & \tblhdr{AUC@30 ($\uparrow$)} & \tblhdr{CD (cm$\downarrow$)} & \tblhdr{耗时 / 加速} \\
+    \tblhdr{官方场景（同卡 A800）} & \tblhdr{ATE (cm$\downarrow$)} & \tblhdr{Rot ($^\circ\downarrow$)} & \tblhdr{AUC@5 ($\uparrow$)} & \tblhdr{AUC@15 ($\uparrow$)} & \tblhdr{AUC@30 ($\uparrow$)} & \tblhdr{CD (cm$\downarrow$)} & \tblhdr{耗时 / 加速} \\
     \midrule
-    \code{heads\_s6\_n32} & \textbf{1.44} ($-0.01$) & \textbf{2.23} ($-0.14$) & 38.41 ($-0.27$) & 78.68 ($-0.20$) & 89.30 ($-0.12$) & 2.82 ($+0.26$) & 1.40\,s ($1.24\times$) \\
-    \code{desk\_s2\_n32}  & \textbf{2.39} ($0.00$)  & \textbf{1.89} ($-0.05$) & 41.09 ($-0.10$) & \textbf{76.74} ($0.00$) & 88.05 ($-0.02$) & \textbf{6.14} ($-0.31$) & 1.40\,s ($1.24\times$) \\
-    \code{office\_s16\_n32} & 2.90 ($+0.09$) & 0.88 ($+0.04$) & 71.21 ($-1.41$) & 90.19 ($-0.48$) & 95.10 ($-0.24$) & \textbf{13.83} ($-3.74$) & 1.40\,s ($1.24\times$) \\
-    \code{office\_s5\_n100} & 2.95 ($+0.15$) & 0.82 ($+0.10$) & 71.64 ($-3.21$) & 90.13 ($-1.14$) & 95.04 ($-0.58$) & 13.03 ($+0.30$) & 4.61\,s ($2.13\times$) \\
+    \code{heads\_s6\_n32}    & \textbf{1.44} ($-0.01$) & \textbf{2.23} ($-0.14$) & 38.41 ($-0.27$) & 78.68 ($-0.20$) & 89.30 ($-0.12$) & 2.82 ($+0.26$) & 1.40\,s ($1.24\times$) \\
+    \code{desk\_s2\_n32}     & \textbf{2.39} ($0.00$)  & \textbf{1.89} ($-0.05$) & 41.09 ($-0.10$) & \textbf{76.74} ($0.00$) & 88.05 ($-0.02$) & \textbf{6.14} ($-0.31$) & 1.40\,s ($1.24\times$) \\
+    \code{office\_s16\_n32}  & 2.90 ($+0.09$) & 0.88 ($+0.04$) & 71.21 ($-1.41$) & 90.19 ($-0.48$) & 95.10 ($-0.24$) & \textbf{13.83} ($-3.74$) & 1.40\,s ($1.24\times$) \\
+    \code{office\_s5\_n100}  & 2.95 ($+0.15$) & 0.82 ($+0.10$) & 71.64 ($-3.21$) & 90.13 ($-1.14$) & 95.04 ($-0.58$) & 13.03 ($+0.30$) & 4.61\,s ($2.13\times$) \\
     \rowcolor{TblHighlight}
     \textbf{\code{office\_s2\_n200}} & 4.19 ($+0.51$) & 0.81 ($+0.03$) & 67.56 ($-2.56$) & 88.11 ($-1.00$) & 93.88 ($-0.55$) & \textbf{10.40} ($-0.58$) & \textbf{9.28\,s ($3.55\times$)} \\
     \rowcolor{TblHighlight}
     \textbf{\code{fail1\_notex\_n32}} & \textbf{10.06} ($-1.25$) & \textbf{10.28} ($-0.57$) & 17.66 ($-0.41$) & 55.78 ($-0.16$) & \textbf{74.95} ($+0.92$) & \textbf{9.40} ($-1.27$) & 1.39\,s ($1.27\times$) \\
-    \code{fail2\_walk\_n32} & \textbf{1.37} ($0.00$) & \textbf{0.62} ($-0.01$) & 50.13 ($-0.59$) & \textbf{81.10} ($+0.06$) & \textbf{90.40} ($+0.03$) & 16.58 ($+2.82$) & 1.39\,s ($1.27\times$) \\
+    \code{fail2\_walk\_n32}  & \textbf{1.37} ($0.00$) & \textbf{0.62} ($-0.01$) & 50.13 ($-0.59$) & \textbf{81.10} ($+0.06$) & \textbf{90.40} ($+0.03$) & 16.58 ($+2.82$) & 1.39\,s ($1.27\times$) \\
+    \midrule
+    \textbf{7 场景均值（Ours vs VGGT）} & \textbf{3.61} (3.69) & \textbf{2.50} (2.59) & 51.10 (52.32) & 80.10 (80.52) & 89.53 (89.61) & \textbf{10.31} (10.67) & --- \\
     \bottomrule
   \end{tabular}
 
-  \vspace{3pt}
-  \noindent\parbox{\textwidth}{\raggedright\scriptsize\color{MutedSlate}注：原版 VGGT-1B 在同卡 A800 上的 7 场景基准（ATE / AUC@30 / CD / 耗时）依次为：\code{heads} $1.45 / 89.42 / 2.56 / 1.73\text{s}$；\code{desk} $2.39 / 88.07 / 6.45 / 1.74\text{s}$；\code{office32} $2.81 / 95.34 / 17.57 / 1.74\text{s}$；\code{office100} $2.80 / 95.62 / 12.73 / 9.82\text{s}$；\code{office200} $3.68 / 94.43 / 10.98 / 32.97\text{s}$；\code{fail1\_notex} $11.31 / 74.03 / 10.67 / 1.76\text{s}$；\code{fail2\_walk} $1.37 / 90.37 / 13.76 / 1.76\text{s}$。极速档 \code{K=400} 在 \code{fail1\_notex} 上更实现全部 8/8 指标全面反超原版（AUC@5 $18.37$ vs. $18.07\%$，AUC@30 $75.14\%$，ATE $10.13\;\mathrm{cm}$，CD $9.55\;\mathrm{cm}$）。}
+  \vspace{2pt}
+  \noindent\parbox{\textwidth}{\raggedright\scriptsize\color{MutedSlate}注：极速档 \code{K=400}（同单权重零重训切换，\code{eval\_runB\_k400.json}）在 \code{fail1\_notex\_n32} 上实现全部 8/8 指标全面反超原版（ATE $10.13\;\mathrm{cm}$、Rot $9.97^\circ$、AUC@5 $18.37\%$、AUC@30 $75.14\%$、CD $9.55\;\mathrm{cm}$），在 \code{office\_s2\_n200} 上取得 ATE $4.16\;\mathrm{cm}$ / CD $10.60\;\mathrm{cm}$（仍优于原版 $10.98\;\mathrm{cm}$）。}
 \end{table}
 
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{../figures/fig_v3_7scenes_unbiased.png}
-  \caption{全部 7 个官方评测场景上的零挑数据对比（原版 VGGT-1B vs. 旗舰 \code{v3+Triton v4 K=528} vs. \code{K=400}）。（a）全部 7 场景 Pose AUC@30 与原版差距均在 $0.58\;\mathrm{pp}$ 以内，并在弱纹理与动态场景反超；（b）三维点云 Chamfer 距离在 4/7 场景（含弱纹理 \code{notexture\_near} 与长闭环 \code{office\_200}）优于原版 VGGT-1B。}
+  \caption{全部 7 个官方零样本场景对比：全场景 AUC@30 差距均在 $0.58\;\mathrm{pp}$ 内，4/7 场景三维 Chamfer 距离优于原版 VGGT-1B。}
   \label{fig:v3_7scenes}
 \end{figure}
 
-表~\ref{tab:v3_7scenes} 带来了三项突破性验证：（1）\textbf{全面支配 v1/v2/v2.1 并彻底攻克弱纹理短板}：在曾令 v1/v2 棘手的 \code{fail1\_notex\_n32} 上，v3 凭借逆 Gram 白化与恒定预算块稀疏，在 \code{K=528} 下 7/8 指标反超原版（ATE $-1.25\;\mathrm{cm}$, CD $-1.27\;\mathrm{cm}$, AUC@30 $+0.92\;\mathrm{pp}$），\code{K=400} 更是 8/8 全胜；（2）\textbf{长序列 \code{office\_s2\_n200} 实现“更快且大幅更准”}：相比 v2 Sparse-48（$6.85\;\mathrm{cm} / 89.18\% / \text{CD } 16.43\;\mathrm{cm} @ 10.37\;\mathrm{s}$），v3+Triton v4 \code{K=528} 将 ATE 骤降 $38.8\%$ 至 \textbf{$4.19\;\mathrm{cm}$}、AUC@30 跃升 $+4.70\;\mathrm{pp}$ 至 \textbf{$93.88\%$}、CD 锐减 $36.7\%$ 至 \textbf{$10.40\;\mathrm{cm}$}（反超原版 $10.98\;\mathrm{cm}$！），且实测比 v2 还快 $1.23\;\mathrm{s}$；（3）\textbf{8 层块稀疏几乎零精度代价}：在 \code{office\_200} 上，Triton v4 \code{BM=128} 稀疏版的 AUC@5（$67.56\%$）与 CD（$10.40\;\mathrm{cm}$）甚至略优于同权重的 8 层全稠密消融（\code{eval\_runB\_dense8.json}: $67.44\%$ / $10.79\;\mathrm{cm}$），证明极线匹配注意力高度稀疏。
+表~\ref{tab:v3_7scenes} 揭示三项关键质量事实：
+（1）\textbf{全局均值持平乃至反超原版}：7 场景平均 ATE（$3.61$ vs. $3.69\;\mathrm{cm}$）、Rot（$2.50^\circ$ vs. $2.59^\circ$）与 CD（$10.31$ vs. $10.67\;\mathrm{cm}$）均优于原版 VGGT-1B，平均 AUC@30 仅差 $0.08\;\mathrm{pp}$；
+（2）\textbf{彻底攻克弱纹理并实现 8 层块稀疏零损}：借助逆 Gram 白化与恒定预算块稀疏，曾在加性线性核下严重退化的白墙场景 \code{fail1\_notex} 全面反超原版；同时在 \code{office\_200} 上，Triton v4 稀疏版（AUC@5 $67.56\%$, CD $10.40\;\mathrm{cm}$）甚至略胜同权重的 8 层全稠密消融（$67.44\%$, $10.79\;\mathrm{cm}$），证实极线瓶颈层的稀疏路由几乎零精度损失；
+（3）\textbf{两处残余细微差距清晰可解释}：\code{office\_100/200} 的极严 AUC@5 低 $2.56\text{--}3.21\;\mathrm{pp}$（由 8L-Dense 消融锁定为 16L MesaNet $D_f=256$ 的微小高频压缩上限），而 \code{fail2\_walk} 相机位姿持平反超，仅动态人体边缘点云单向精度 Acc 偏高 $+5.42\;\mathrm{cm}$。
 
-\subsubsection{A800-80GB 千帧级（$N=32\to 1{,}000$, 104 万 Token）端到端实测与 Triton v4 系统剖析}
+\subsection{千帧级（\texorpdfstring{$N=32\to 1{,}000$}{N=32 to 1000}, 104 万 Token）端到端缩放与 Triton v4 系统剖析}
 
-表~\ref{tab:v3_scaling_1000} 与图~\ref{fig:v3_scaling_1000} 给出了单卡 NVIDIA A800-80GB 上从 $N=32$ 直至 \textbf{$N=1{,}000$（$L=1{,}041{,}000$ Token）}的完整端到端单次全全局实测数据（含 DINOv2、24L Frame、24L Global 及全部 DPT/Camera 解码头，两端完全同口径，源自 \code{scaling\_a800\_n32\_to\_1000.json}）：
+表~\ref{tab:v3_scaling_1000} 与图~\ref{fig:v3_scaling_1000} 给出了 A800-80GB 上完整 \code{VGGT.forward()}（含 DINOv2、24L Frame、24L Global 与全部 DPT/Camera 头，无流式/分块近似）从 $N=32$ 到 $N=1{,}000$ 的同口径实测数据（\code{scaling\_a800\_n32\_to\_1000.json}）。
 
 \begin{table}[htbp]
   \centering
-  \caption{NVIDIA A800-80GB 上 $N=32 \to 1{,}000$（最高 104.1 万 Token）单次全全局端到端与纯 24 层全局注意力实测加速比及峰值显存对比（逐比特一致验证 \code{sorted\_idx\_match = 1.000000}）。}
+  \caption{NVIDIA A800-80GB 上 $N=32 \to 1{,}000$ 单次全全局端到端与纯 24 层全局注意力加速比及显存实测（逐比特一致验证 \code{sorted\_idx\_match = 1.000000}）。}
   \label{tab:v3_scaling_1000}
-  \renewcommand{\arraystretch}{1.24}
+  \renewcommand{\arraystretch}{1.20}
   \setlength{\tabcolsep}{3.4pt}
   \scriptsize
-  \begin{tabular}{@{}rrrrrr@{}}
+  \begin{tabular}{@{}rrrrr@{}}
     \toprule
     \rowcolor{TblHead}
-    \tblhdr{视图数 $N$（Token $L$）} & \tblhdr{VGGT-1B（全局24L）} & \tblhdr{v4 \code{K=528}（E2E / 全局24L）} & \tblhdr{v4 \code{K=400}（E2E / 全局24L）} & \tblhdr{峰值显存 (VGGT/v4)} \\
+    \tblhdr{视图数 $N$（Token $L$）} & \tblhdr{VGGT-1B（全局24L）} & \tblhdr{旗舰 \code{K=528}（E2E / 全局24L）} & \tblhdr{极速 \code{K=400}（E2E / 全局24L）} & \tblhdr{峰值显存 (V/v4)} \\
     \midrule
     32 (33\,K)    & 1.77\,s (0.87\,s)   & 1.40\,s (1.26$\times$ / 1.67$\times$)   & 1.44\,s (1.23$\times$ / 1.58$\times$)   & 9.4 / 9.2\,GB \\
     100 (104\,K)  & 10.00\,s (7.22\,s)  & 4.52\,s (2.21$\times$ / 3.97$\times$)   & 4.37\,s (2.29$\times$ / 4.43$\times$)   & 12.9 / 13.2\,GB \\
@@ -336,15 +120,58 @@
   \end{tabular}
 \end{table}
 
-\clearpage
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{../figures/fig_v3_scaling_n1000.png}
-  \caption{NVIDIA A800-80GB 上 $N=32\to 1{,}000$（104 万 Token）单次全全局缩放实测、Amdahl 耗时分解与 Triton v4 系统逐级提速。（a）千帧级端到端延迟对比，原版 VGGT-1B 需 $757.9\;\mathrm{s}$（12.6 分钟），v3+Triton v4 压至 $55.4\;\mathrm{s}$（$13.68\times$）与 $52.1\;\mathrm{s}$（$14.54\times$）；（b）上：千帧 Amdahl 分解，全局注意力由 $728.8\;\mathrm{s}$（占 $96.2\%$）暴降至 $26.5 / 23.0\;\mathrm{s}$（$27.53\times / 31.67\times$）；下：$N=400$ 逐级 Triton 系统优化瀑布图，峰值显存同步由 $48.9\;\mathrm{GB}$ 压回 $34.1\;\mathrm{GB}$。}
+  \caption{A800-80GB 上 $N=32\to 1{,}000$ 端到端缩放、千帧 Amdahl 分解与 $N=400$ Triton v4 逐级优化瀑布图。}
   \label{fig:v3_scaling_1000}
 \end{figure}
 
-\begin{keyfinding}[AccentTeal]{核心发现 5：千帧级 $14.54\times$ 端到端加速与 2026 同赛道顶会横向定位}
-  \textbf{(1) 百万 Token 单次全全局突破}：在 $N=1{,}000$（$1.04\mathrm{M}$ Token）下，原版 VGGT-1B 的 24 层全局注意力耗时 $728.76\;\mathrm{s}$（占 $96.16\%$）；LinearVGGT v3/v4 将其压缩至 \textbf{$26.47\;\mathrm{s}$（$27.53\times$）} 与 \textbf{$23.01\;\mathrm{s}$（$31.67\times$）}，端到端全模型耗时由 $12.63$ 分钟降至 \textbf{$55.38\;\mathrm{s}$（$13.68\times$）} / \textbf{$52.12\;\mathrm{s}$（$14.54\times$）}。\\
-  \textbf{(2) 四项关键 Triton 系统工程洞见}：实测剖析揭示了决定真实墙钟速度的四项硬核优化——（i）移除 \code{pv\_skip} 内循环分支修复 Ampere \code{cp.async} 软件流水线（$N=200$ 直降 $1.23\;\mathrm{s}$）；（ii）通过 A800 微基准扫描将 \code{BLOCK\_M=128} 核锁定为 \code{num\_warps=4, num\_stages=3} + 排序块索引（寄存器减半、SM 占用率翻倍，单层降 $91\;\mathrm{ms}$）；（iii）\code{chunk\_q=512} 分块路由与零拷贝 \code{L\_pad} 预分配消除 $38\;\mathrm{GB}$ 路由得分矩阵与 $4.26\;\mathrm{GB}$ 拷贝，将千帧显存压回与原版同量级；（iv）与同赛道 2026 单次全全局加速文献对比（FastVGGT $N=1{,}000$ 约 $4\times$、Faster VGGT 约 $3\text{--}4\times$、AVGGT $N=800$ 约 $8\text{--}10\times$），本文在 $N=800$ 达 $11.81\times\text{--}12.31\times$、$N=1{,}000$ 达 $13.68\times\text{--}14.54\times$，处于国际前沿第一梯队。
+\begin{keyfinding}[AccentTeal]{系统工程洞见：从算法复杂度到真实千帧 $14.54\times$ 墙钟提速的三重关键}
+  \textbf{(1) 硬件流水线与占用率}：移除 \code{pv\_skip} 内循环分支恢复 Ampere \code{cp.async} 流水线（$N=200$ 降 $1.23\;\mathrm{s}$）；A800 微基准扫描锁定 \code{BLOCK\_M=128, num\_warps=4, num\_stages=3} + 排序块索引，寄存器减半、SM 占用翻倍（单层降 $91\;\mathrm{ms}$）；\code{Mesa-256} 单层 $126.3\;\mathrm{ms}$ 较稠密 FA2（$4{,}441\;\mathrm{ms}$）提速 $35.2\times$。\\
+  \textbf{(2) 零拷贝低显存解锁千帧}：\code{chunk\_q=512} 分块路由与零拷贝 \code{L\_pad} 预分配分别消除 $38\;\mathrm{GB}$ 路由得分矩阵与 $8.5\;\mathrm{GB}$ 置换拷贝，使千帧峰值显存落回原版同量级（$75.6$ vs. $71.6\;\mathrm{GB}$）。\\
+  \textbf{(3) 横向文献定位}：同属单次全全局赛道的 FastVGGT~\cite{fastvggt2025}（$N=1{,}000$ 约 $4\times$）、Faster VGGT~\cite{blocksparsevggt2025}（约 $3\text{--}4\times$）与 AVGGT~\cite{avggt2025}（$N=800$ 约 $8\text{--}10\times$）相比，我们在 $N=800$ 达 $11.81\times\text{--}12.31\times$、$N=1{,}000$ 达 $13.68\times\text{--}14.54\times$，且已将全局注意力压低至非注意力固定开销（$29.1\;\mathrm{s}$）之下。
 \end{keyfinding}
+
+\subsection{核心组件消融：为什么每一项设计都不可或缺？}
+
+图~\ref{fig:v3_stage1_pareto} 与表~\ref{tab:unified_ablation} 从线性记忆核心、高秩稀疏路由与 Stage 2 训练纪律三个维度验证了每项关键设计（所有消融均保留为可复现的实测检查点与 JSON）：
+\begin{itemize}
+  \item \textbf{16L 线性记忆核心}：去掉逆 Gram 岭求解（\code{noridge}）误差直接爆炸至 $290.32$；照搬 LLM 的 RMSNorm 破坏闭式岭幅度使误差恶化至 $0.4395$；保留完整 2D RoPE 并经多长度 $N\in\{12,20,28,36\}$ 蒸馏后，\textbf{\code{MultiLen Mesa-256}} 将误差较早期 PolaFormer（$0.2385$）骤降 \textbf{$7.72\times$} 至 \textbf{$0.0309$}（Cos $0.9846$）。
+  \item \textbf{8L 稀疏路由粒度与头分组}：早期帧级共视稀疏（v2 \code{Sparse-48}）受限于 $1{,}041$-token 粗粒度，在 \code{office\_200} 上 ATE 掉至 $6.85\;\mathrm{cm}$、AUC@30 掉至 $89.18\%$、CD 恶化至 $16.43\;\mathrm{cm}$；而按 2D Hilbert 块级路由时，将 $G{=}4$ 升至匹配 VGGT MHA 的 \textbf{$G{=}16$ 逐头路由 + Box-Envelope GEMM} 后，KL 降至 $0.3108$，零 Stage-2（\code{tail=NO}）的 \code{office\_200} AUC@5 暴涨 $+29.6\;\mathrm{pp}$。最终 v3/v4 较 v2 \code{Sparse-48} 将 ATE 降 $38.8\%$、AUC@30 升 $+4.70\;\mathrm{pp}$、CD 降 $36.7\%$ 且更快。
+  \item \textbf{Stage 2 解耦蒸馏纪律}：直接截断尾块（\code{tail=NO}）并配激进 LoRA $r{=}32$（\code{Run A}）在纹理场景过拟合，导致白墙 \code{fail1\_notex} 崩塌至 ATE $\sim 50\;\mathrm{cm}$；改用 \textbf{\code{Run B}}（\code{tail=YES} + 恒定预算 $K_{\mathrm{const}}$ + detach 索引 + 极轻 LoRA $r{=}8, \mathrm{lr}=4\times 10^{-5}$）后，验证损失平稳收敛（$0.2672\to 0.2522$），一举全面反超原版弱纹理表现。
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{跨组件核心消融总表：验证 Gram 白化、移除 RMSNorm、块级 $G{=}16$ 路由与解耦 \code{tail=YES} 蒸馏的必要性。}
+  \label{tab:unified_ablation}
+  \renewcommand{\arraystretch}{1.18}
+  \setlength{\tabcolsep}{4.5pt}
+  \scriptsize
+  \begin{tabular}{@{}lllrr@{}}
+    \toprule
+    \rowcolor{TblHead}
+    \tblhdr{消融维度} & \tblhdr{对比变体} & \tblhdr{关键评测指标} & \tblhdr{实测结果} & \tblhdr{核心结论} \\
+    \midrule
+    16L 线性核心 & 旧版 \code{PolaFormer}（v1/v2） & Stage-1 Val RelMSE / Cos & 0.2385 / 0.8809 & 加性键碰撞上限 \\
+    16L 线性核心 & \code{Mesa-128 noridge}（去白化） & Stage-1 Val RelMSE / Cos & 290.32 / 0.6857 & 逆 Gram 白化必需 \\
+    16L 线性核心 & \code{Mesa-256 + RMSNorm}       & Stage-1 Val RelMSE / Cos & 0.4395 / 0.6967 & RMSNorm 破坏岭幅度 \\
+    \rowcolor{TblHighlight}
+    \textbf{16L 线性核心} & \textbf{\code{MultiLen Mesa-256}} & \textbf{Stage-1 Val RelMSE / Cos} & \textbf{0.0309 / 0.9846} & \textbf{误差直降 7.72$\times$} \\
+    \midrule
+    8L 稀疏路由 & 早期 v2 帧级稀疏（\code{Sparse-48}） & \code{office200} ATE/AUC30/CD & 6.85 / 89.18 / 16.43 & 整帧粒度过粗 \\
+    8L 稀疏路由 & \code{G=4} vs \code{G=16 Box-MSA2}（0-S2） & \code{office200} AUC@5 (no-tail) & 23.7\% $\to$ \textbf{53.3\%} & 逐头+Box 净胜 +29.6\,pp \\
+    Stage-2 纪律 & \code{Run A}（no-tail, $r{=}32$, $2\text{e-}4$） & \code{fail1\_notex} ATE & 50.0\,cm（过拟合崩塌） & 截尾+高 lr 摧毁泛化 \\
+    \rowcolor{TblHighlight}
+    \textbf{完整旗舰} & \textbf{v3/v4 \code{Run B} (\code{K=528}, BM128)} & \textbf{\code{office200} / \code{notex} ATE} & \textbf{4.19 / 10.06\,cm} & \textbf{全面支配 v1/v2} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/fig_v3_stage1_and_pareto.png}
+  \caption{（a）Stage 1A 八路 MesaNet 消融与多长度升级；（b）全闭环 \code{TUM office (s2\_n200)} 上从旧版 v1/v2/v2.1 到旗舰 v3/v4 的 Pareto 全面支配演进。}
+  \label{fig:v3_stage1_pareto}
+\end{figure}

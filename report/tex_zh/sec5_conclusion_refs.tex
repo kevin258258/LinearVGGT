@@ -1,96 +1,84 @@
-% 第五章：局限性、总结展望、参考文献与个人贡献声明
+% 第五章：局限性、总结、个人贡献与参考文献
 \section{局限性、总结与展望}
 
-\subsection{局限性与边界条件分析}
+\subsection{诚实局限性与未来方向}
 
-尽管 LinearVGGT v3/v4 通过精确双向 MesaNet + Box-MSA2/DSA + 五核 Triton v4 彻底攻克了早期 v1/v2 在弱纹理 \code{notexture\_near} 上的精度崩塌（如今在 7/8 乃至 8/8 指标上全面反超原版 VGGT-1B），并在 $N=1{,}000$ 帧实现 $13.68\times\text{--}14.54\times$ 端到端加速，零挑数据全量评测仍诚实暴露出三项值得后续攻克的边界条件：
+零挑数据全量评测明确暴露出三项残余边界条件，构成后续迭代的直接抓手：
 \begin{enumerate}
-  \item \textbf{长序列极严阈值 AUC@5 的微小落差（$-2.56\text{--}3.21\;\mathrm{pp}$）}：在 \code{office\_s5\_n100} 与 \code{office\_s2\_n200} 上，旗舰 \code{K=528} 的 AUC@30 仅低于原版 $0.55\text{--}0.58\;\mathrm{pp}$（Chamfer 距离 $10.40\;\mathrm{cm}$ 甚至反超原版 $10.98\;\mathrm{cm}$），但极严 $5^\circ$ 阈值 AUC@5 仍存在 $-2.56\text{--}3.21\;\mathrm{pp}$ 差距。8 层全稠密消融（\code{eval\_runB\_dense8.json}，\code{office\_200} AUC@5 $67.44\%$ vs. 稀疏版 $67.56\%$）定位到该差距主要源于 16 层 MesaNet 的 $D_f=256$ 状态压缩上限而非 8 层稀疏路由；后续可在 Stage 2 延长至更多训练场景并适度增加 $D_f$ 或引入微步共轭梯度精化进一步收敛。
-  \item \textbf{强动态前景点云单向精度（\code{fail2\_walk\_n32}）}：在动态行人场景 \code{walking\_xyz} 上，v3/v4 相机位姿全面持平/反超原版（ATE $1.37\;\mathrm{cm}$ 持平，Rot $0.62^\circ$ vs. $0.63^\circ$，AUC@30 $90.40\%$ vs. $90.37\%$），但动点前景区域点云单向精度 \code{Acc} 偏高 $+5.42\;\mathrm{cm}$（CD $16.58$ vs. $13.76\;\mathrm{cm}$），反映出静态室内蒸馏语料对快速前景形变的置信度校准仍有提升空间。
-  \item \textbf{Amdahl 固定开销底噪与原版缓存层显存天花板}：在 $N=1{,}000$ 帧下，我们已将 24 层全局注意力由 $728.76\;\mathrm{s}$ 压降至 $23.01\;\mathrm{s}$（$31.67\times$），此时未改动的 DINOv2、24 层帧内注意力与 DPT 头合计固定开销（$29.11\;\mathrm{s}$）已反超全局注意力，成为新的 Amdahl 瓶颈（理论上限 $26.0\times$）；同时 VGGT 聚合器 4 个缓存层经 \code{LayerNorm} 升为 FP32 后在千帧下占用约 $31.8\;\mathrm{GB}$ 显存，导致双端峰值显存均落于 $71.6\text{--}75.6\;\mathrm{GB}$。后续结合全 BF16 激活缓存与轻量帧内/DPT 剪枝即可进一步冲破 $20\times+$ 端到端加速并下探消费级显存。
+  \item \textbf{长序列极严阈值 AUC@5 的微差（$-2.56\text{--}3.21\;\mathrm{pp}$）}：由 8L-Dense 消融锁定为 16 层 MesaNet $D_f=256$ 状态容量上限，可通过扩充 R2 无标注语料并引入轻量共轭梯度精化进一步收敛。
+  \item \textbf{强动态前景点云单向精度（\code{fail2\_walk} Acc $+5.42\;\mathrm{cm}$）}：尽管相机位姿已持平反超原版，静态蒸馏语料导致快速运动人体边缘出现轻微飞点，后续可引入动态无标注片段校准置信度头。
+  \item \textbf{千帧 Amdahl 固定开销底噪与原版 FP32 缓存显存}：在 $N=1{,}000$ 帧下，24 层全局注意力已压至 $23.01\;\mathrm{s}$（低于未改动 DINOv2 + Frame + DPT 合计 $29.11\;\mathrm{s}$），同时原版聚合器 4 个缓存层经 \code{LayerNorm} 升为 FP32 占用约 $31.8\;\mathrm{GB}$ 显存。结合全 BF16 激活缓存与轻量帧内/DPT 优化，有望冲破 $>20\times$ 端到端加速并下探消费级显存。
 \end{enumerate}
 
-\subsection{总结与未来展望}
+\subsection{总结}
 
-本文针对多视角三维视觉基础模型 VGGT-1B 开展了从系统基准评测（Part A）到频谱引导三代演进加速（Part E：v1 $\to$ v2/v2.1 $\to$ v3/v4）的完整研究。在 Part A 中，我们在 7 组多维度基准上量化了前馈模型相对于经典 COLMAP 的鲁棒性优势，并实测刻画了二次全局注意力瓶颈（H20 $N=256$ 占 $90.54\%$；A800 $N=1{,}000$ 耗时 $757.87\;\mathrm{s}$，全局注意力独占 $96.16\%$）。在 Part E 中，我们通过 24 层 SVD 有效秩与熵频谱诊断揭示出“16 个低秩弥散层 + 8 个高秩极线/首帧锚定层（L10--L16, L19）”的三段式层级律，并完成了从 CV 启发式向 2026 前沿 LLM 架构的跨越：（1）\emph{v1} 以 $+75.93\;\mathrm{pp}$ 对照消融确证频谱选层的决定性因果作用；（2）\emph{v2/v2.1} 探索了共视帧级稀疏与双 Triton 核；（3）旗舰 \textbf{\emph{LinearVGGT v3/v4}} 将 16 个低秩层升级为单步 Cholesky 闭式求解的\textbf{精确双向 MesaNet（$D_f=256$）}（Stage 1 误差较 PolaFormer 骤降 $7.72\times$），将 8 个高秩层升级为 \textbf{2D Hilbert 块级 $G{=}16$ Box-MSA2/DSA 恒定预算稀疏注意力}，在 R2 严格隔离的无标注语料上仅用单卡 A800 约 $1.8\;\mathrm{h}$ 微调 $<0.8\%$ 参数（紧凑权重 \code{flagship\_v3\_mesa256\_msa2g16.pt} 仅 $44.6\;\mathrm{MB}$），并配以\textbf{五核 Ampere Triton v4 融合算子与零拷贝分块低显存路由}。最终在零挑数据全部 7 个官方场景上全面逼近/反超原版（4/7 场景 Chamfer 优于原版，弱纹理 \code{notexture\_near} 彻底反超），并在单次全全局 $N=1{,}000$ 帧（104 万 Token）上达成 \textbf{$13.68\times\text{--}14.54\times$ 端到端加速}（纯全局注意力 \textbf{$27.53\times\text{--}31.67\times$}）。
+本文完成了针对 VGGT-1B 的系统基准剖析（Part A）与频谱引导千帧级次二次加速（Part E）。借助 24 层 SVD/熵频谱诊断揭示的“16 低秩弥散层 + 8 高秩极线/首帧锚定层”三明治结构，我们将 2026 前沿长上下文算子——单步 Cholesky 精确双向 MesaNet（$D_f=256$）与 2D Hilbert 块级 $G{=}16$ Box-MSA2/DSA 恒定预算稀疏注意力——统一至无序多视角三维骨干中，仅用单卡 A800 约 $1.8\;\mathrm{h}$ 微调 $<0.8\%$ 参数（紧凑权重 $44.6\;\mathrm{MB}$），并配套五核 Ampere Triton v4 融合算子与零拷贝分块低显存路由。最终在全部 7 个零样本官方场景上实现均值 ATE/Rot/CD 反超原版、白墙弱纹理全面反超，并在单次全全局 $N=1{,}000$ 帧（104 万 Token）上达成 $13.68\times\text{--}14.54\times$ 端到端与 $27.53\times\text{--}31.67\times$ 全局注意力加速。
 
 \subsection{个人贡献与开源归属声明}
 
-本项目为南方科技大学 AI206（2026 秋季）Track 2 \textbf{个人独立项目}，从问题定义、实验管线搭建、24 层频谱诊断、三代架构迭代（PolaFormer $\to$ Covis-Sparse $\to$ 精确双向 MesaNet + Box-MSA2/DSA）、七个自研 Triton GPU 内核编写、多阶段无标注自蒸馏训练到零挑数据全量评测与报告撰写均由本人独立完成。
+本项目为南方科技大学 AI206（2026 秋季）Track 2 \textbf{个人独立项目}，全部评测管线、频谱诊断、双路算子设计与实现、自研 Triton 内核、无标注蒸馏训练及中英文技术文档均由本人独立完成。项目复用了 Meta FAIR 开源 \code{facebookresearch/vggt} 与冻结 \code{VGGT-1B} 权重（\code{third\_party/vggt/}）、\code{pycolmap} 及公开数据集 TUM RGB-D / 7-Scenes；方法架构公开致谢 ICLR 2026 MesaNet~\cite{vonoswald2026mesanet}、MiniMax MSA2~\cite{msa22026} 与 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 的理论启发。核心原创文件包括 \code{src/\{mesanet\_attn, msa2\_sparse, triton\_v3\_kernels, linear\_attn, sparse\_attn, triton\_kernels, datasets, metrics, distill\_dataset\}.py}、完整训练/评测/千帧测速脚本 \code{scripts/} 与可零重训复现的旗舰权重 \code{weights/\allowbreak v3\_spectral\_mesa\_msa2/\allowbreak flagship\_v3\_mesa256\_msa2g16.pt}（44.6\,MB）。
 
-\textbf{开源组件与预训练权重致谢}：本项目直接复用了 Meta FAIR 开源的 \code{facebookresearch/vggt} 模型定义与官方预训练 \code{VGGT-1B} 权重（存放于 \code{third\_party/vggt/}，未修改其上游许可）、开源几何重建库 \code{pycolmap} 作为经典 SfM 基线，以及公开学术数据集 TUM RGB-D 与 Microsoft 7-Scenes；架构设计公开致谢 ICLR 2026 MesaNet~\cite{vonoswald2026mesanet}、MiniMax MSA2~\cite{msa22026} 与 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 的理论启发。
-
-\textbf{本项目全部原创代码文件清单}：
-\begin{itemize}
-  \item \textbf{核心算子库与紧凑权重（\code{src/} \& \code{weights/}）}：\code{src/mesanet\_attn.py}（v3/v4 精确闭式双向 MesaNet 核心与 L2 驻留推理路径）、\code{src/msa2\_sparse.py}（2D Hilbert 块排列、$G{=}16$ Box-Envelope MSA2/DSA 解耦索引、SRAM 块最大教师核与零拷贝 \code{chunk\_q} 低显存路由）、\code{src/triton\_v3\_kernels.py}（五核 Ampere Triton v4 融合算子栈与 \code{BLOCK\_M=128} 合并加载 FA2 v2）、\code{src/linear\_attn.py} / \code{src/sparse\_attn.py} / \code{src/triton\_kernels.py}（v1/v2 算子与 LoRA 折叠）、\code{src/datasets.py}、\code{src/metrics.py}、\code{src/distill\_dataset.py}，以及可零重训复现全部评测的紧凑权重 \code{weights/\allowbreak v3\_spectral\_mesa\_msa2/\allowbreak flagship\_v3\_mesa256\_msa2g16.pt}（v3/v4 旗舰, 44.6\,MB）与历史 v1/v2 权重。
-  \item \textbf{训练、评测与制图脚本（\code{scripts/}）}：\code{bench\_stage1\_mesanet.py}（八路 MesaNet 擂台赛）、\code{train\_stage1\_mesanet\_multilen.py}（多长度 Stage 1A）、\code{train\_stage1\_msa2\_kl.py}（Stage 1B KL 索引蒸馏）、\code{train\_stage2\_spectral\_hybrid.py}（Stage 2 外科手术解耦蒸馏）、\code{eval\_full\_7scenes\_unbiased.py}（零挑数据 7 场景 $\times$ 8 指标评测）、\code{bench\_scaling\_n1000.py}（A800 $N=32\to 1{,}000$ 端到端与全局注意力分项测速）、\code{plot\_v3\_results.py} 及全部 Part A / v1 / v2 复现脚本。
-\end{itemize}
-
-\clearpage
 % ==================== 参考文献 ====================
 \renewcommand{\refname}{\sffamily\bfseries\large\color{DeepNavy}参考文献}
-\begin{thebibliography}{20}
+\begin{thebibliography}{18}
   \footnotesize
-  \setlength{\itemsep}{2.0pt}
+  \setlength{\itemsep}{1.8pt}
   \setlength{\parskip}{0pt}
 
   \bibitem{schoenberger2016sfm}
-  J.~L. Sch\"onberger and J.-M. Frahm, ``Structure-from-Motion Revisited,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2016, pp. 4104--4113.
+  J.~L. Sch\"onberger and J.-M. Frahm, ``Structure-from-Motion Revisited,'' \emph{CVPR}, 2016.
 
   \bibitem{wang2024dust3r}
-  S.~Wang, V.~Leroy, Y.~Cabon, B.~Chidlovskii, and J.~Revaud, ``DUSt3R: Geometric 3D Vision Made Easy,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2024, pp. 20697--20709.
+  S.~Wang, V.~Leroy, Y.~Cabon, B.~Chidlovskii, and J.~Revaud, ``DUSt3R: Geometric 3D Vision Made Easy,'' \emph{CVPR}, 2024.
 
   \bibitem{leroy2024mast3r}
-  V.~Leroy, Y.~Cabon, and J.~Revaud, ``Grounding Image Matching in 3D with MASt3R,'' in \emph{Proc. Eur. Conf. Comput. Vis. (ECCV)}, 2024.
+  V.~Leroy, Y.~Cabon, and J.~Revaud, ``Grounding Image Matching in 3D with MASt3R,'' \emph{ECCV}, 2024.
 
   \bibitem{wang2025vggt}
-  J.~Wang, M.~Chen, N.~Karaev, A.~Vedaldi, C.~Rupprecht, and D.~Novotny, ``VGGT: Visual Geometry Grounded Transformer,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2025.
+  J.~Wang, M.~Chen, N.~Karaev, A.~Vedaldi, C.~Rupprecht, and D.~Novotny, ``VGGT: Visual Geometry Grounded Transformer,'' \emph{CVPR}, 2025.
 
   \bibitem{murai2025mast3rslam}
-  R.~Murai, E.~Dexheimer, and A.~J. Davison, ``MASt3R-SLAM: Real-Time Dense SLAM with 3D Reconstruction Priors,'' in \emph{Proc. IEEE/CVF Conf. Comput. Vis. Pattern Recognit. (CVPR)}, 2025.
+  R.~Murai, E.~Dexheimer, and A.~J. Davison, ``MASt3R-SLAM: Real-Time Dense SLAM with 3D Reconstruction Priors,'' \emph{CVPR}, 2025.
 
   \bibitem{maggio2025vggtslam}
-  D.~Maggio, H.~Lim, and L.~Carlone, ``VGGT-SLAM: Dense RGB SLAM Optimized on the SL(4) Manifold,'' \emph{arXiv preprint arXiv:2505.12549}, 2025.
+  D.~Maggio, H.~Lim, and L.~Carlone, ``VGGT-SLAM: Dense RGB SLAM Optimized on the SL(4) Manifold,'' \emph{arXiv:2505.12549}, 2025.
 
   \bibitem{teed2021droid}
-  Z.~Teed and J.~Deng, ``DROID-SLAM: Deep Visual SLAM for Monocular, Stereo, and RGB-D Cameras,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, 2021.
+  Z.~Teed and J.~Deng, ``DROID-SLAM: Deep Visual SLAM for Monocular, Stereo, and RGB-D Cameras,'' \emph{NeurIPS}, 2021.
 
   \bibitem{katharopoulos2020linear}
-  A.~Katharopoulos, A.~Vyas, N.~Pappas, and F.~Fleuret, ``Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention,'' in \emph{Proc. Int. Conf. Mach. Learn. (ICML)}, 2020, pp. 5156--5165.
+  A.~Katharopoulos, A.~Vyas, N.~Pappas, and F.~Fleuret, ``Transformers are RNNs: Fast Autoregressive Transformers with Linear Attention,'' \emph{ICML}, 2020.
 
   \bibitem{meng2025polaformer}
-  W.~Meng, Y.~Luo, X.~Li, D.~Jiang, and Z.~Zhang, ``PolaFormer: Polarity-Aware Linear Attention for Vision Transformers,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2025.
+  W.~Meng, Y.~Luo, X.~Li, D.~Jiang, and Z.~Zhang, ``PolaFormer: Polarity-Aware Linear Attention for Vision Transformers,'' \emph{ICLR}, 2025.
 
   \bibitem{zhang2024hedgehog}
-  M.~Zhang, K.~Bhatia, H.~Kumbong, and C.~R\'e, ``The Hedgehog \& the Porcupine: Expressive Linear Attentions with Softmax Mimicry,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2024.
-
-  \bibitem{zhang2025lolcats}
-  M.~Zhang, S.~Arora, R.~Chalamala, A.~Wu, B.~Spector, A.~Singhal, K.~Ramesh, and C.~R\'e, ``LoLCATs: On Low-Rank Linearizing of Large Language Models,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2025.
+  M.~Zhang, K.~Bhatia, H.~Kumbong, and C.~R\'e, ``The Hedgehog \& the Porcupine: Expressive Linear Attentions with Softmax Mimicry,'' \emph{ICLR}, 2024.
 
   \bibitem{hu2022lora}
-  E.~J. Hu \emph{et al.}, ``LoRA: Low-Rank Adaptation of Large Language Models,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2022.
+  E.~J. Hu \emph{et al.}, ``LoRA: Low-Rank Adaptation of Large Language Models,'' \emph{ICLR}, 2022.
 
   \bibitem{vonoswald2026mesanet}
-  J.~von Oswald \emph{et al.}, ``MesaNet: Sequence Modeling by Locally Optimal Test-Time Training,'' in \emph{Proc. Int. Conf. Learn. Represent. (ICLR)}, 2026 (\emph{arXiv:2506.05233}).
+  J.~von Oswald \emph{et al.}, ``MesaNet: Sequence Modeling by Locally Optimal Test-Time Training,'' \emph{ICLR}, 2026 (\emph{arXiv:2506.05233}).
 
   \bibitem{msa22026}
-  MiniMax Team, ``MSA2: Multi-Scale Sparse Attention with Decoupled Index Branch and Compressed Tail,'' \emph{arXiv preprint arXiv:2612.07395}, 2026.
+  MiniMax Team, ``MSA2: Multi-Scale Sparse Attention with Decoupled Index Branch and Compressed Tail,'' \emph{arXiv:2612.07395}, 2026.
 
   \bibitem{deepseekv32dsa}
   DeepSeek-AI, ``DeepSeek-V3.2-Exp: Boosting Long-Context Efficiency with DeepSeek Sparse Attention (DSA),'' Technical Report, 2025--2026.
 
   \bibitem{fastvggt2025}
-  FastVGGT Authors, ``FastVGGT: Training-Free Acceleration of Visual Geometry Transformer,'' \emph{arXiv preprint arXiv:2509.02560}, 2025 (ICLR 2026).
+  FastVGGT Authors, ``FastVGGT: Training-Free Acceleration of Visual Geometry Transformer,'' \emph{arXiv:2509.02560}, 2025 (ICLR 2026).
 
   \bibitem{blocksparsevggt2025}
-  Faster VGGT Authors, ``Block-Sparse Global Attention for Efficient Multi-View Geometry Transformers,'' \emph{arXiv preprint arXiv:2509.07120}, 2025.
+  Faster VGGT Authors, ``Block-Sparse Global Attention for Efficient Multi-View Geometry Transformers,'' \emph{arXiv:2509.07120}, 2025.
 
   \bibitem{avggt2025}
-  AVGGT Authors, ``AVGGT: Rethinking Global Attention for Accelerating VGGT,'' \emph{arXiv preprint arXiv:2512.02541}, 2025.
+  AVGGT Authors, ``AVGGT: Rethinking Global Attention for Accelerating VGGT,'' \emph{arXiv:2512.02541}, 2025.
 
   \bibitem{flashvggt2025}
   FlashVGGT Authors, ``FlashVGGT: Compressed Descriptor Attention for Scalable Feed-Forward 3D Reconstruction,'' \emph{CVPR}, 2026.
 
   \bibitem{sturm2012tum}
-  J.~Sturm, N.~Engelhard, F.~Endres, W.~Burgard, and D.~Cremers, ``A Benchmark for the Evaluation of RGB-D SLAM Systems,'' in \emph{Proc. IEEE/RSJ Int. Conf. Intell. Robots Syst. (IROS)}, 2012; B.~Glocker \emph{et al.}, ``Real-Time RGB-D Camera Relocalization (7-Scenes),'' in \emph{ISMAR}, 2013.
+  J.~Sturm \emph{et al.}, ``A Benchmark for the Evaluation of RGB-D SLAM Systems,'' \emph{IROS}, 2012; B.~Glocker \emph{et al.}, ``Real-Time RGB-D Camera Relocalization (7-Scenes),'' \emph{ISMAR}, 2013.
 \end{thebibliography}
