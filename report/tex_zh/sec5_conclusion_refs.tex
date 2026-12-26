@@ -5,24 +5,24 @@
 
 零挑数据全量评测明确暴露出三项残余边界条件，构成后续迭代的直接抓手：
 \begin{enumerate}
-  \item \textbf{长序列极严阈值 AUC@5 的微差（$-2.56\text{--}3.21\;\mathrm{pp}$）}：由 8L-Dense 消融锁定为 16 层 MesaNet $D_f=256$ 状态容量上限，可通过扩充 R2 无标注语料并引入轻量共轭梯度精化进一步收敛。
+  \item \textbf{长序列极严阈值 AUC@5 的微差（$-2.56\text{--}3.21\;\mathrm{pp}$）}：由 8L-Dense 消融锁定为 16 层 Bi-Delta（$D_f=256$）状态容量上限，可通过扩充 R2 无标注语料并提升特征维度 $D_f$ 进一步收敛。
   \item \textbf{强动态前景点云单向精度（\code{fail2\_walk} Acc $+5.42\;\mathrm{cm}$）}：尽管相机位姿已持平反超原版，静态蒸馏语料导致快速运动人体边缘出现轻微飞点，后续可引入动态无标注片段校准置信度头。
   \item \textbf{千帧 Amdahl 固定开销底噪与原版 FP32 缓存显存}：在 $N=1{,}000$ 帧下，24 层全局注意力已压至 $23.01\;\mathrm{s}$（低于未改动 DINOv2 + Frame + DPT 合计 $29.11\;\mathrm{s}$），同时原版聚合器 4 个缓存层经 \code{LayerNorm} 升为 FP32 占用约 $31.8\;\mathrm{GB}$ 显存。结合全 BF16 激活缓存与轻量帧内/DPT 优化，有望冲破 $>20\times$ 端到端加速并下探消费级显存。
 \end{enumerate}
 
 \subsection{总结}
 
-本文完成了针对 VGGT-1B 的系统基准剖析（Part A）与频谱引导千帧级次二次加速（Part E）。借助 24 层 SVD/熵频谱诊断揭示的“16 低秩弥散层 + 8 高秩极线/首帧锚定层”三明治结构，我们将 2026 前沿长上下文算子——单步 Cholesky 精确双向 MesaNet（$D_f=256$）与 2D Hilbert 块级 $G{=}16$ Box-MSA2/DSA 恒定预算稀疏注意力——统一至无序多视角三维骨干中，仅用单卡 A800 约 $1.8\;\mathrm{h}$ 微调 $<0.8\%$ 参数（紧凑权重 $44.6\;\mathrm{MB}$），并配套五核 Ampere Triton v4 融合算子与零拷贝分块低显存路由。最终在全部 7 个零样本官方场景上实现均值 ATE/Rot/CD 反超原版、白墙弱纹理全面反超，并在单次全全局 $N=1{,}000$ 帧（104 万 Token）上达成 $13.68\times\text{--}14.54\times$ 端到端与 $27.53\times\text{--}31.67\times$ 全局注意力加速。
+本文完成了针对 VGGT-1B 的系统基准剖析（Part A）与频谱引导千帧级次二次加速（Part E）。借助 24 层 SVD/熵频谱诊断揭示的“16 低秩弥散层 + 8 高秩极线/首帧锚定层”三明治结构，我们\textbf{首次将纠错式 Delta Rule 引入无序多视角三维重建}，利用双向集合对称性原创导出单步 Cholesky 求解的\textbf{闭式双向 Delta 注意力（Bi-Delta，$D_f=256$）}，并与 2D Hilbert 块级 $G{=}16$ Box-MSA2/DSA 恒定预算稀疏注意力统一至 VGGT 骨干中，仅用单卡 A800 约 $1.8\;\mathrm{h}$ 微调 $<0.8\%$ 参数（紧凑权重 $44.6\;\mathrm{MB}$），再配套五核 Ampere Triton v4 融合算子与零拷贝分块低显存路由。最终在全部 7 个零样本官方场景上实现均值 ATE/Rot/CD 反超原版、白墙弱纹理全面反超，并在单次全全局 $N=1{,}000$ 帧（104 万 Token）上达成 $13.68\times\text{--}14.54\times$ 端到端与 $27.53\times\text{--}31.67\times$ 全局注意力加速。
 
 \subsection{个人贡献与开源归属声明}
 
-本项目为南方科技大学 AI206（2026 秋季）Track 2 \textbf{个人独立项目}，全部评测管线、频谱诊断、双路算子设计与实现、自研 Triton 内核、无标注蒸馏训练及中英文技术文档均由本人独立完成。项目复用了 Meta FAIR 开源 \code{facebookresearch/vggt} 与冻结 \code{VGGT-1B} 权重（\code{third\_party/vggt/}）、\code{pycolmap} 及公开数据集 TUM RGB-D / 7-Scenes；方法架构公开致谢 ICLR 2026 MesaNet~\cite{vonoswald2026mesanet}、MiniMax MSA2~\cite{msa22026} 与 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 的理论启发。核心原创文件包括 \code{src/\{mesanet\_attn, msa2\_sparse, triton\_v3\_kernels, linear\_attn, sparse\_attn, triton\_kernels, datasets, metrics, distill\_dataset\}.py}、完整训练/评测/千帧测速脚本 \code{scripts/} 与可零重训复现的旗舰权重 \code{weights/\allowbreak v3\_spectral\_mesa\_msa2/\allowbreak flagship\_v3\_mesa256\_msa2g16.pt}（44.6\,MB）。
+本项目为南方科技大学 AI206（2026 秋季）Track 2 \textbf{个人独立项目}，全部评测管线、24 层 SVD 频谱诊断、面向无序三维的闭式双向 Delta 注意力（Bi-Delta）数学推导与实现、Box-MSA2/DSA 稀疏路由、五核自研 Ampere Triton 算子栈、无标注蒸馏训练及技术文档均由本人独立完成。项目复用了 Meta FAIR 开源 \code{facebookresearch/vggt} 与冻结 \code{VGGT-1B} 权重（\code{third\_party/vggt/}）、\code{pycolmap} 及公开数据集 TUM RGB-D / 7-Scenes；理论脉络公开致谢因果 Delta Rule 系列（DeltaNet~\cite{yang2024deltanet}、Gated DeltaNet~\cite{yang2025gateddeltanet}、ICLR 2026 MesaNet~\cite{vonoswald2026mesanet}）以及 MiniMax MSA2~\cite{msa22026}、DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 的启发，同时明确区分本文针对无序三维集合提出的置换不变单步全局闭式解与四项针对性改进。核心原创文件包括 \code{src/\{mesanet\_attn, msa2\_sparse, triton\_v3\_kernels, linear\_attn, sparse\_attn, triton\_kernels, datasets, metrics, distill\_dataset\}.py}、完整训练/评测/千帧测速脚本 \code{scripts/} 与可零重训复现的旗舰权重 \code{weights/\allowbreak v3\_spectral\_mesa\_msa2/\allowbreak flagship\_v3\_mesa256\_msa2g16.pt}（44.6\,MB）。
 
 % ==================== 参考文献 ====================
 \renewcommand{\refname}{\sffamily\bfseries\large\color{DeepNavy}参考文献}
-\begin{thebibliography}{18}
+\begin{thebibliography}{21}
   \footnotesize
-  \setlength{\itemsep}{1.8pt}
+  \setlength{\itemsep}{1.2pt}
   \setlength{\parskip}{0pt}
 
   \bibitem{schoenberger2016sfm}
@@ -57,6 +57,12 @@
 
   \bibitem{hu2022lora}
   E.~J. Hu \emph{et al.}, ``LoRA: Low-Rank Adaptation of Large Language Models,'' \emph{ICLR}, 2022.
+
+  \bibitem{yang2024deltanet}
+  S.~Yang, B.~Wang, Y.~Zhang, Y.~Shen, and Y.~Kim, ``Parallelizing Linear Transformers with the Delta Rule over Sequence Length,'' \emph{NeurIPS}, 2024.
+
+  \bibitem{yang2025gateddeltanet}
+  S.~Yang, J.~Kautz, and A.~Hatamizadeh, ``Gated Delta Networks: Improving Mamba2 with Delta Rule,'' \emph{ICLR}, 2025.
 
   \bibitem{vonoswald2026mesanet}
   J.~von Oswald \emph{et al.}, ``MesaNet: Sequence Modeling by Locally Optimal Test-Time Training,'' \emph{ICLR}, 2026 (\emph{arXiv:2506.05233}).

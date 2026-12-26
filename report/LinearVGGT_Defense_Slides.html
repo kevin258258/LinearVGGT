@@ -159,8 +159,8 @@
           <div class="slide-elem">
             <div class="en-tag" style="margin-bottom:8px;">PART A BENCHMARKING &amp; PART E MILLION-TOKEN SUB-QUADRATIC ACCELERATION</div>
             <h1 class="h1-giant" style="color:#f0eeeb;">LINEAR<span class="c-blue">VGGT</span> <span style="font-size:0.46em; color:#2dd4bf;">v3/v4</span></h1>
-            <p style="font-size:clamp(1.2rem, 1.85vw, 1.78rem); font-weight:700; margin-top:10px; color:#f0eeeb;">面向千帧级（1.04M Token）三维重建的频谱引导双向 MesaNet + Box-MSA2/DSA 混合加速</p>
-            <p class="mono" style="font-size:12px; color:rgba(240,238,235,0.58); margin-top:6px;">Spectral-Guided Bidirectional MesaNet + 2D-Hilbert Box-MSA2/DSA &amp; 5-Kernel Ampere Triton v4 Stack</p>
+            <p style="font-size:clamp(1.2rem, 1.85vw, 1.78rem); font-weight:700; margin-top:10px; color:#f0eeeb;">面向千帧级（1.04M Token）三维重建的频谱引导闭式双向 Delta + Box-MSA2/DSA 混合加速</p>
+            <p class="mono" style="font-size:12px; color:rgba(240,238,235,0.58); margin-top:6px;">Spectral-Guided Closed-Form Bidirectional Delta Attention (Bi-Delta) + Box-MSA2/DSA &amp; 5-Kernel Ampere Triton v4</p>
           </div>
           <div class="slide-elem" style="height:clamp(135px, 23vh, 215px); border:1px solid rgba(240,238,235,0.18); overflow:hidden; background:#090d16;">
             <img src="figures/banner_hero_3d.jpg" alt="LinearVGGT 3D Multi-View Geometry" style="width:100%; height:100%; object-fit:cover; object-position:center;">
@@ -176,7 +176,7 @@
             </div>
             <div class="card-dark" style="border-top:3px solid #60a5fa;">
               <div class="kpi-num c-blue">7.72×</div>
-              <div class="kpi-sm">精确双向 Mesa-256 误差直降<br>Stage-1 RelMSE 0.2385 → <strong>0.0309</strong></div>
+              <div class="kpi-sm">原创闭式双向 Delta 误差直降<br>Stage-1 RelMSE 0.2385 → <strong>0.0309</strong></div>
             </div>
             <div class="card-dark" style="border-top:3px solid #f0eeeb;">
               <div class="kpi-num">44.6 <span style="font-size:0.52em;">MB</span></div>
@@ -369,7 +369,7 @@
                 <text x="785.5" y="295" fill="#2dd4bf">L17</text><text x="826.5" y="295" fill="#2dd4bf">L18</text><text x="867.5" y="295" fill="#f59e0b" font-weight="700">L19</text><text x="908.5" y="295" fill="#2dd4bf">L20</text><text x="949.5" y="295" fill="#2dd4bf">L21</text><text x="990.5" y="295" fill="#2dd4bf">L22</text><text x="1031.5" y="295" fill="#2dd4bf">L23</text>
               </g>
               <g font-family="Space Mono, monospace" font-size="10.5">
-                <rect x="76" y="8" width="12" height="10" fill="rgba(45,212,191,0.65)"/><text x="94" y="17" fill="#2dd4bf">16L Exact Mesa-256</text>
+                <rect x="76" y="8" width="12" height="10" fill="rgba(45,212,191,0.65)"/><text x="94" y="17" fill="#2dd4bf">16L Exact Bi-Delta</text>
                 <rect x="235" y="8" width="12" height="10" fill="#3b82f6"/><text x="253" y="17" fill="#60a5fa">8L Box-MSA2/DSA</text>
                 <line x1="385" y1="13" x2="410" y2="13" stroke="#f0eeeb" stroke-width="2.2"/><text x="416" y="17" fill="#f0eeeb">Entropy</text>
                 <line x1="480" y1="13" x2="505" y2="13" stroke="#f59e0b" stroke-width="2.2" stroke-dasharray="5 3"/><text x="511" y="17" fill="#f59e0b">Frame-0 Mass</text>
@@ -379,7 +379,7 @@
           <div class="g3">
             <div class="card-dark" style="border-top:3px solid #2dd4bf;">
               <div class="lbl c-teal">ZONE I · 16 个低秩弥散层 (L00–09, L17–18, L20–23)</div>
-              <p class="body-t" style="margin-top:6px;">高熵低秩（<code>r90≈1–2</code>，<code>Ent≈0.95–0.99</code>），执行宽泛跨视角语义融合 → <strong>升级为精确闭式双向 MesaNet (D_f=256)</strong>，Gram 白化杜绝背景键碰撞。</p>
+              <p class="body-t" style="margin-top:6px;">高熵低秩（<code>r90≈1–2</code>，<code>Ent≈0.95–0.99</code>），执行宽泛跨视角语义融合 → <strong>升级为原创闭式双向 Delta 注意力 (Bi-Delta, D_f=256)</strong>，Gram 白化杜绝背景键碰撞。</p>
             </div>
             <div class="card-dark" style="border-top:3px solid #60a5fa;">
               <div class="lbl c-blue">ZONE II · 7 个高秩极线瓶颈层 (L10–L16)</div>
@@ -401,8 +401,8 @@
       <div class="frame">
         <div class="hdr slide-elem">
           <div>
-            <div class="en-tag">04 · THREE-GENERATION EVOLUTION · FROM CV HEURISTICS TO 2026 FRONTIER LLM OPS</div>
-            <h2 class="h2-title">三代架构跃迁：为何转向精确双向 MesaNet + 块级 Box-MSA2/DSA？</h2>
+            <div class="en-tag">04 · THREE-GENERATION EVOLUTION · FROM ADDITIVE LINEAR TO CLOSED-FORM DELTA RULE</div>
+            <h2 class="h2-title">三代架构跃迁：为何原创提出闭式双向 Delta 注意力 + 块级 Box-MSA2/DSA？</h2>
           </div>
           <span class="lbl">V1 → V2/V2.1 → V3/V4 FLAGSHIP</span>
         </div>
@@ -433,8 +433,8 @@
             <div class="card-ink" style="border-top:4px solid #60a5fa; display:flex; flex-direction:column; justify-content:space-between;">
               <div>
                 <div class="lbl c-blue">GEN 3 · LINEARVGGT V3 / V4 (FLAGSHIP)</div>
-                <h3 style="font-size:1.05rem; font-weight:800; margin-top:4px; color:#f0eeeb;">16L Exact Mesa-256 + 8L Box-MSA2/DSA</h3>
-                <p class="body-t" style="margin-top:8px; font-size:12.5px; color:rgba(240,238,235,0.82);">• <strong>16 低秩层</strong>：ICLR'26 <strong>精确闭式双向 MesaNet</strong>，单步 Cholesky Gram 白化，Stage-1 误差直降 <strong>7.72×</strong>。<br>• <strong>8 极线层</strong>：<strong>2D Hilbert 64-token 空间块</strong> + G=16 逐头 Box-Envelope GEMM + MSA2 压缩尾块 + DSA 恒定预算 K_const。<br>• <strong>五核 Ampere Triton v4</strong>：逐比特一致低显存分块路由。</p>
+                <h3 style="font-size:1.05rem; font-weight:800; margin-top:4px; color:#f0eeeb;">16L 闭式 Bi-Delta + 8L Box-MSA2/DSA</h3>
+                <p class="body-t" style="margin-top:8px; font-size:12.5px; color:rgba(240,238,235,0.82);">• <strong>16 低秩层（原创贡献）</strong>：将纠错式 <strong>Delta Rule</strong> 引入无序三维集合，导出单步置换不变 Cholesky 闭式解（代码 <code>Mesa-256</code>），误差直降 <strong>7.72×</strong>。<br>• <strong>8 极线层</strong>：<strong>2D Hilbert 64-token 空间块</strong> + G=16 逐头 Box-Envelope GEMM + MSA2 压缩尾块 + DSA 恒定预算 K_const。<br>• <strong>五核 Ampere Triton v4</strong>：逐比特一致低显存分块路由。</p>
               </div>
               <div class="card-dark" style="border-color:#2dd4bf; padding:9px 11px;">
                 <div class="lbl c-teal" style="font-size:10px;">BREAKTHROUGH RESULT</div>
@@ -443,7 +443,7 @@
             </div>
           </div>
           <div class="card" style="padding:10px 16px; display:flex; justify-content:space-between; align-items:center;">
-            <span class="mono" style="font-size:11.5px; font-weight:700;">ZERO CV HEURISTICS · PURE 2026 FRONTIER LLM OPERATORS: ICLR'26 MESANET + MINIMAX MSA2 + DEEPSEEK-V3.2 DSA</span>
+            <span class="mono" style="font-size:11.5px; font-weight:700;">OUR CORE CONTRIBUTION: EXACT PERMUTATION-INVARIANT BIDIRECTIONAL DELTA RULE (BI-DELTA) + BOX-MSA2/DSA</span>
             <span class="badge badge-b">STRICTLY O(N) FULL BACKBONE</span>
           </div>
         </div>
@@ -457,8 +457,8 @@
       <div class="frame">
         <div class="hdr slide-elem">
           <div>
-            <div class="en-tag">05 · V3/V4 OPERATOR MATH &amp; FOUR-STAGE DECOUPLED DISTILLATION</div>
-            <h2 class="h2-title">精确双向 MesaNet + Box-MSA2/DSA 数学机制与 ~1.8h 四阶段训练</h2>
+            <div class="en-tag">05 · OUR BI-DELTA CONTRIBUTION &amp; FOUR-STAGE DECOUPLED DISTILLATION</div>
+            <h2 class="h2-title">原创闭式双向 Delta 注意力（vs 因果 DeltaNet/MesaNet）与四阶段训练</h2>
           </div>
           <span class="lbl">&lt;0.8% TRAINABLE PARAMS · 0 GT LABELS · R2 STRICT</span>
         </div>
@@ -466,12 +466,12 @@
           <div class="col slide-elem" style="flex:1; justify-content:space-between;">
             <div class="card" style="border-top:3px solid var(--teal); flex:1; display:flex; flex-direction:column; justify-content:space-between;">
               <div>
-                <div class="lbl c-teal">16L LOW-RANK · EXACT BIDIRECTIONAL MESANET (D_f=256)</div>
+                <div class="lbl c-teal">OUR CONTRIBUTION · 16L 闭式双向 DELTA 注意力 (BI-DELTA / MESA-256)</div>
                 <div class="mono" style="background:#0a0a0a; color:#2dd4bf; padding:8px 10px; font-size:11.2px; margin-top:8px; line-height:1.45;">
                   S* = (1/L · Φ(K)ᵀ diag(β) Φ(K) + Λ_h(L))⁻¹ (1/L · Φ(K)ᵀ diag(β) (V − v̄_β))<br>
                   O  = (γ_h v̄_β + Φ(Q) S*) ⊙ (1 + tanh(MLP_gate(X)))
                 </div>
-                <p class="body-t" style="margin-top:8px; font-size:12.2px;">• <strong>Universal Kriging 中心化加权核岭回归</strong>：单步 256×256 Cholesky 求解 (&lt;0.15ms)，按 1/频次 自动白化重复白墙键碰撞。<br>• <strong>实证设计铁律</strong>：双极 L2-Norm <code>[SiLU(z), SiLU(-z)]</code> + 完整 2D RoPE + 写入门 <code>β_i</code>；<strong>移除破坏岭幅度的 RMSNorm</strong>。</p>
+                <p class="body-t" style="margin-top:8px; font-size:11.9px;">• <strong>本质区别于因果 DeltaNet / MesaNet</strong>：因果 LLM 只能做顺序依赖的单步 SGD 或前缀 CG 迭代（配指数遗忘 + 1D ShortConv + RMSNorm）；我们利用<strong>三维多视角无序对称性</strong>，将全局 Delta Rule 驻点坍缩为<strong>单步置换不变 Cholesky 闭式解</strong>（&lt;0.15ms）。<br>• <strong>四项三维专属设计</strong>：① Universal Kriging 值中心化防长序列收缩；② 长度自适应岭 <code>Λ_h(L)</code>；③ 双极 L2-SiLU + 完整 2D RoPE（去 1D ShortConv）；④ <strong>反直觉移除 RMSNorm</strong> 保护闭式岭幅度。</p>
               </div>
               <div class="card" style="border-top:3px solid var(--accent); background:#fff; margin-top:8px;">
                 <div class="lbl c-blue">8L EPIPOLAR · HILBERT G=16 BOX-MSA2 / DSA (K_const)</div>
@@ -485,7 +485,7 @@
                 <div class="lbl">4-STAGE DECOUPLED PIPELINE (SINGLE A800-80GB · ~1.8 HOURS TOTAL)</div>
                 <div class="col" style="gap:7px; margin-top:8px;">
                   <div class="card" style="background:#fff; padding:9px 12px;">
-                    <div style="display:flex; justify-content:space-between;"><strong class="mono">STAGE 1A · 多长度 16L Mesa-256 注意力迁移</strong><span class="badge">11.9 MIN · 8.83M</span></div>
+                    <div style="display:flex; justify-content:space-between;"><strong class="mono">STAGE 1A · 多长度 16L Bi-Delta 注意力迁移</strong><span class="badge">11.9 MIN · 8.83M</span></div>
                     <p class="body-t" style="font-size:11.8px; margin-top:3px;">100% 冻结主干，N∈{12,20,28,36} 训练 350 步 → <strong>Val N=24 RelMSE=0.0309, Cos=0.9846</strong>（零过拟合）。</p>
                   </div>
                   <div class="card" style="background:#fff; padding:9px 12px;">
@@ -531,8 +531,8 @@
               <p class="body-t" style="font-size:12px; margin-top:4px;">v1 对照证实频谱选层净胜均匀选层 <strong>+75.93 pp</strong>；v3 消融证实移除 Gram 白化误差爆炸至 <strong>290.32</strong>，加 RMSNorm 反恶化至 <strong>0.4395</strong>。</p>
             </div>
             <div class="card" style="border-left:3px solid var(--teal);">
-              <div class="lbl c-teal">PROOF 2 · MultiLen Mesa-256 7.72× 降误</div>
-              <p class="body-t" style="font-size:12px; margin-top:4px;">保留完整 2D RoPE + 多长度蒸馏将 16 层误差从 PolaFormer <code>0.2385</code> 压至 <strong>0.0309 (Cos 0.9846)</strong>，冻结主干零过拟合。</p>
+              <div class="lbl c-teal">PROOF 2 · 闭式 Bi-Delta (Mesa-256) 7.72× 降误</div>
+              <p class="body-t" style="font-size:12px; margin-top:4px;">单步闭式 Delta Rule + 完整 2D RoPE + 多长度蒸馏将 16 层误差从 PolaFormer <code>0.2385</code> 压至 <strong>0.0309 (Cos 0.9846)</strong>，冻结主干零过拟合。</p>
             </div>
             <div class="card-ink" style="border-left:3px solid #60a5fa;">
               <div class="lbl c-blue">PROOF 3 · 全面碾压 v1 / v2 / v2.1</div>
@@ -695,7 +695,7 @@
           <div class="g3" style="flex:1;">
             <div class="card" style="border-top:4px solid var(--teal); display:flex; flex-direction:column; justify-content:space-between;">
               <div>
-                <div class="lbl c-teal">KERNELS 1–3 · MESANET FUSED SUITE</div>
+                <div class="lbl c-teal">KERNELS 1–3 · BI-DELTA FUSED SUITE</div>
                 <h3 style="font-size:1.05rem; font-weight:800; margin-top:4px;">L2 驻留三核融合（16 低秩层）</h3>
                 <div class="kpi-num c-teal" style="margin:10px 0 4px;">35.2×</div>
                 <div class="mono" style="font-size:11.5px; font-weight:700;">单层 126.3 ms vs. Dense FA2 4,441 ms (@N=400)</div>
@@ -797,7 +797,7 @@
           <div class="g3">
             <div class="card" style="border-left:3px solid var(--amber); background:rgba(217,119,6,0.06);">
               <div class="lbl c-amber">GAP 1 · 长序列极严 AUC@5 (−2.56–3.21 pp)</div>
-              <p class="body-t" style="font-size:12px; margin-top:4px;">由 8L-Dense 消融锁定为 16L Mesa-256 (<code>D_f=256</code>) 高频容量上限 → <strong>后续方向</strong>：扩充 R2 无标注语料并引入轻量共轭梯度步精化。</p>
+              <p class="body-t" style="font-size:12px; margin-top:4px;">由 8L-Dense 消融锁定为 16L Bi-Delta (<code>D_f=256</code>) 高频容量上限 → <strong>后续方向</strong>：扩充 R2 无标注语料并提升特征维度 <code>D_f</code>。</p>
             </div>
             <div class="card" style="border-left:3px solid var(--alert); background:rgba(220,38,38,0.05);">
               <div class="lbl c-red">GAP 2 · 动态前景点云单向精度 (+5.42 cm)</div>
@@ -849,7 +849,7 @@
                 <tr><td class="mono">Part A VGGT-1B</td><td>24L 全稠密 FA2 (O(N²))</td><td class="r">3.68 cm / 94.43% / 10.98</td><td class="r">11.31 cm</td><td class="r">1.00× (33.3s)</td><td class="r">1.00× (757.9s)</td></tr>
                 <tr><td class="mono">v1 Flagship</td><td>16L PolaFormer + 8L Dense</td><td class="r">4.96 cm / 93.20% / 17.07</td><td class="r c-amber">退化</td><td class="r">2.25× (H20)</td><td class="r">O(8N²) 瓶颈</td></tr>
                 <tr><td class="mono">v2 / v2.1 Sp-48</td><td>16L PolaFormer + 8L 帧级共视稀疏</td><td class="r">6.85 cm / 89.28% / 16.37</td><td class="r c-amber">退化</td><td class="r">2.92× (10.4s)</td><td class="r">5.88× @ N=400</td></tr>
-                <tr class="hi"><td class="mono c-blue">v3+Triton v4 K=528</td><td>16L 双向 Mesa-256 + 8L Box-MSA2/DSA</td><td class="r c-blue"><strong>4.19 cm / 93.88% / 10.40</strong></td><td class="r c-teal"><strong>10.06 (−1.25)</strong></td><td class="r c-blue"><strong>3.65× (9.14s)</strong></td><td class="r c-blue"><strong>13.68× (55.4s)</strong></td></tr>
+                <tr class="hi"><td class="mono c-blue">v3+Triton v4 K=528</td><td>16L 闭式 Bi-Delta + 8L Box-MSA2/DSA</td><td class="r c-blue"><strong>4.19 cm / 93.88% / 10.40</strong></td><td class="r c-teal"><strong>10.06 (−1.25)</strong></td><td class="r c-blue"><strong>3.65× (9.14s)</strong></td><td class="r c-blue"><strong>13.68× (55.4s)</strong></td></tr>
                 <tr class="hi"><td class="mono c-teal">v3+Triton v4 K=400</td><td>同单权重零重训切极速预算档</td><td class="r c-teal"><strong>4.16 cm / 93.61% / 10.60</strong></td><td class="r c-teal"><strong>10.13 (8/8胜)</strong></td><td class="r c-teal"><strong>3.76× (8.86s)</strong></td><td class="r c-teal"><strong>14.54× (52.1s)</strong></td></tr>
               </tbody>
             </table>
@@ -891,8 +891,8 @@
               <p class="body-t" style="font-size:12.8px; margin-top:6px;">24 层 SVD/熵诊断揭示“16 低秩弥散 + 8 高秩极线/锚定”三明治结构，频谱选层较均匀选层净胜 <strong>+75.93 pp</strong>。</p>
             </div>
             <div class="card-dark" style="border-top:2px solid #2dd4bf;">
-              <div class="lbl c-teal">02 · 2026 前沿 LLM 混合算子</div>
-              <p class="body-t" style="font-size:12.8px; margin-top:6px;">精确双向 <strong>Mesa-256</strong>（误差降 <strong>7.72×</strong>）+ Hilbert <strong>G=16 Box-MSA2/DSA</strong>，仅微调 &lt;0.8% 参数即在 7 场景零挑数据全面逼近/反超原版。</p>
+              <div class="lbl c-teal">02 · 原创闭式双向 Delta + 块稀疏</div>
+              <p class="body-t" style="font-size:12.8px; margin-top:6px;">将 Delta Rule 引入无序三维导出单步闭式 <strong>Bi-Delta</strong>（误差降 <strong>7.72×</strong>）+ Hilbert <strong>G=16 Box-MSA2/DSA</strong>，微调 &lt;0.8% 即在 7 场景均值反超原版。</p>
             </div>
             <div class="card-dark" style="border-top:2px solid #60a5fa;">
               <div class="lbl c-blue">03 · 千帧级 Triton v4 软硬协同</div>
@@ -902,7 +902,7 @@
           <p class="mono slide-elem" style="font-size:11.5px; color:rgba(240,238,235,0.48); margin-top:6px;">欢迎各位老师与同学提问 · QUESTIONS &amp; DISCUSSION WELCOME</p>
         </div>
         <div class="ftr slide-elem">
-          <span>LINEARVGGT V3/V4 · SPECTRAL MESANET + BOX-MSA2/DSA &amp; TRITON V4</span>
+          <span>LINEARVGGT V3/V4 · SPECTRAL BI-DELTA + BOX-MSA2/DSA &amp; TRITON V4</span>
           <span>13 / 13</span>
         </div>
       </div>

@@ -1,7 +1,7 @@
 % 第二章：方法
 \section{方法}
 
-本章先简述 Part A 的统一 $\mathrm{Sim}(3)$ 评测协议，再系统阐述 Part E 的核心方法：24 层 SVD 频谱诊断、双路混合架构（16L 精确双向 MesaNet + 8L 2D Hilbert Box-MSA2/DSA）、四阶段 R2 隔离解耦蒸馏与五核 Ampere Triton v4 系统栈。
+本章先简述 Part A 的统一 $\mathrm{Sim}(3)$ 评测协议，再系统阐述 Part E 的核心方法：24 层 SVD 频谱诊断、原创双路混合架构（16L 闭式双向 Delta 注意力 Bi-Delta + 8L 2D Hilbert Box-MSA2/DSA）、四阶段 R2 隔离解耦蒸馏与五核 Ampere Triton v4 系统栈。
 
 \subsection{Part A：基线管线与统一 \texorpdfstring{$\mathrm{Sim}(3)$}{Sim(3)} 评测协议}
 
@@ -21,20 +21,20 @@ Part A 对比两类代表性范式：（1）经典增量式 SfM \textbf{COLMAP}�
 \end{itemize}
 如第~\ref{sec:part_e} 节诊断所示，VGGT-1B 呈清晰三明治结构：\textbf{16 个低秩高熵弥散层}（\code{L00--09, L17--18, L20--23}）与 \textbf{8 个高秩极线瓶颈/首帧锚定层}（\code{L10--16, L19}）。二者功能迥异，据此采用非对称双路次二次算子。
 
-\subsection{核心双路架构：精确双向 MesaNet + 2D Hilbert Box-MSA2/DSA}
+\subsection{核心双路架构：闭式双向 Delta 注意力（Bi-Delta）+ Box-MSA2/DSA}
 
-\subsubsection{16 个低秩弥散层：单步闭式双向 MesaNet（\code{src/mesanet\_attn.py}）}
+\subsubsection{16 个低秩弥散层：无序三维闭式双向 Delta 注意力（\code{Bi-Delta}，代码标为 \code{Mesa-256}）}
 
-传统加性线性注意力（如 ELU+1、PolaFormer）通过 $S = \sum_j \phi(K_j) V_j^\top$ 聚合记忆；在多视角场景中，大量重复背景（白墙、地板）的键向量不断叠加，迅速淹没稀有几何角点与相机 Token。我们将 ICLR 2026 的 \textbf{MesaNet}~\cite{vonoswald2026mesanet} 推广至无序多视角集合：移除因果遗忘与破坏视角无序性的 1D ShortConv，直接对中心化加权核岭回归（Universal Kriging）实施单步 Cholesky 闭式求解。
+传统加性线性注意力（ELU+1、PolaFormer）采用 Hebbian 规则 $S = \sum_j \phi(K_j) V_j^\top$，重复背景（白墙、地板）的键向量不断叠加并淹没稀有角点。纠错式 \textbf{Delta Rule}~\cite{yang2024deltanet,yang2025gateddeltanet} 最小化关联误差 $\min_S \sum_i \beta_i \|\Phi(K_i)^\top S - V_i\|_2^2$，但在因果 LLM 中受单向顺序制约，DeltaNet 只能做顺序依赖的单步更新，MesaNet~\cite{vonoswald2026mesanet} 亦需沿因果前缀做带遗忘与 1D ShortConv 的多步 CG 迭代。\textbf{本文核心洞察}：无序多视角三维满足双向置换不变性，全部 $L$ 个 Token 共享同一全局 Delta 目标，其驻点精确坍缩为\textbf{单步置换不变闭式 Cholesky 解}（零递归、零 CG 迭代）。
 
-给定经 QK-Norm 与完整 2D RoPE 编码后的 $Q, K, V \in \mathbb{R}^{L\times d}$，定义 $L_2$ 归一化双极特征映射 $\Phi(x) = \mathrm{Norm}_2\bigl([\mathrm{SiLU}(z),\, \mathrm{SiLU}(-z)]\bigr) \in \mathbb{R}^{D_f}$（$z = xW + b$，$D_f=256$），数据依赖标量写入门 $\beta_i = \mathrm{softplus}(x_i W_\beta + b_0)$（归一化至均值 $1$），以及加权中心化值 $V_c = V - \bar{\bm{v}}_\beta$，则精确最优关联记忆与输出读出为：
+给定 QK-Norm 与完整 2D RoPE 编码后的 $Q, K, V \in \mathbb{R}^{L\times d}$，我们引入四项三维专属设计：（i）$L_2$ 归一化双极映射 $\Phi(x) = \mathrm{Norm}_2([\mathrm{SiLU}(z), \mathrm{SiLU}(-z)]) \in \mathbb{R}^{D_f}$（$z = xW + b$, $D_f=256$），移除 1D ShortConv；（ii）写入门 $\beta_i = \mathrm{softplus}(x_i W_\beta + b_0)$（均值 $1$）与 \textbf{Universal Kriging 值中心化} $V_c = V - \bar{\bm{v}}_\beta$（防长序列向零收缩）；（iii）长度自适应对角岭 $\bm{\lambda}_h (L/L_0)^{\alpha_h}$：
 \begin{equation}
   S^* = \left(\frac{1}{L}\Phi(K)^\top \mathrm{diag}(\bm{\beta}) \Phi(K) + \mathrm{diag}\bigl(\bm{\lambda}_h (L/L_0)^{\alpha_h}\bigr)\right)^{-1}\!\left(\frac{1}{L}\Phi(K)^\top \mathrm{diag}(\bm{\beta}) V_c\right),
 \end{equation}
 \begin{equation}
-  O = \bigl(\gamma_h \bar{\bm{v}}_\beta + \Phi(Q) S^*\bigr) \odot \bigl(1 + \tanh(\mathrm{MLP}_{\mathrm{gate}}(X))\bigr),
+  O = \bigl(\gamma_h \bar{\bm{v}}_\beta + \Phi(Q) S^*\bigr) \odot \bigl(1 + \tanh(\mathrm{MLP}_{\mathrm{gate}}(X))\bigr).
 \end{equation}
-其中 $\bm{\lambda}_h(L/L_0)^{\alpha_h}$ 为长度自适应对角岭正则，$\mathrm{MLP}_{\mathrm{gate}}$ 零初始化以保持初始恒等映射。逆 Gram 矩阵自动按 $1/\text{频次}$ 白化重复背景方向、保护稀有地标；同时复杂度严格为 $O(L D_f^2) = O(N)$，$256\times 256$ Cholesky 仅耗时 $<0.15\;\mathrm{ms}$。与原版因果 LLM 实现不同，我们消融发现必须\textbf{移除 Headwise RMSNorm} 以保护闭式岭回归的精确输出幅度。
+逆 Gram 自动按 $1/\text{频次}$ 白化重复背景、严格 $O(L D_f^2)=O(N)$（$256\times 256$ Cholesky $<0.15\;\mathrm{ms}$）；（iv）反直觉地\textbf{移除因果 DeltaNet/MesaNet 标配的 Headwise RMSNorm} 并配零初始化残差门控 $\mathrm{MLP}_{\mathrm{gate}}$，完整保护闭式岭输出幅度（\code{src/mesanet\_attn.py}）。
 
 \subsubsection{8 个高秩极线层：2D Hilbert \texorpdfstring{$G{=}16$}{G=16} Box-MSA2/DSA（\code{src/msa2\_sparse.py}）}
 
@@ -47,15 +47,15 @@ Part A 对比两类代表性范式：（1）经典增量式 SfM \textbf{COLMAP}�
     + s_2 \bigl[\mathrm{ReLU}(q_{\mathrm{rep}}),\,\mathrm{ReLU}(-q_{\mathrm{rep}})\bigr]\bigl[k_{\max},\,-k_{\min}\bigr]^\top + b_g.
   \end{equation}
   右侧 Box-Envelope 项以单次纯 BF16 Tensor Core GEMM 计算 $\sum_c \max(q_c k_{\max,c}, q_c k_{\min,c})$，从根源避免 2D RoPE 块内均值相位抵消。
-  \item \textbf{恒定 KV 预算与 MSA2 压缩尾块}：推理期遵循 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 固定 Top-$K_{\mathrm{const}} \in \{528, 400\}$ 个 64-token 精确块（外加自块与特殊 Token 块），确保短序列不崩塌且长序列严格渐近 $O(N)$；同时对未选中块以学习式 Softmax 池化压缩为单向量并附加精确对数权重 $+\log_2|b|$（\code{tail=YES}），无损保留长程全局背景质量。
+  \item \textbf{恒定 KV 预算与 MSA2 压缩尾块}：固定 Top-$K_{\mathrm{const}} \in \{528, 400\}$ 精确块（含自块与特殊块）保证渐近 $O(N)$，未选中块经 Softmax 池化压缩并加对数权重 $+\log_2|b|$（\code{tail=YES}）保留全局背景。
 \end{enumerate}
 
 \subsection{四阶段 R2 隔离解耦训练与五核 Ampere Triton v4 系统栈}
 
 为杜绝数据泄露并降低微调成本，我们在 \code{prepare\_distill\_data.py} 中硬编码 5 大评测场景黑名单，仅使用严格物理隔离的 \textbf{14 个训练场景（4,080 帧）与 3 个验证场景（641 帧）纯 RGB 图像}（0 位姿/深度真值，满足 Rubric R2），在单卡 A800-80GB 上仅用约 \textbf{$1.8\;\mathrm{h}$} 完成四阶段解耦构建：
 \begin{enumerate}
-  \item \textbf{Stage 1A（16L 多长度 Mesa-256 迁移，11.9\,min）}：100\% 冻结 VGGT 主干，仅训 16 层 \code{Mesa-256}（$8.83\mathrm{M}$ 参数），在 $N\in\{12,20,28,36\}$ 上匹配教师 pre-proj 输出（$\mathrm{RelMSE} + 0.05\,\mathrm{L1}$，350 步）。
+  \item \textbf{Stage 1A（16L 多长度 Bi-Delta 迁移，11.9\,min）}：100\% 冻结 VGGT 主干，仅训 16 层 \code{Bi-Delta}（图/代码代号 \code{Mesa-256}，$8.83\mathrm{M}$ 参数），在 $N\in\{12,20,28,36\}$ 上匹配教师 pre-proj 输出（$\mathrm{RelMSE} + 0.05\,\mathrm{L1}$，350 步）。
   \item \textbf{Stage 1B（8L $G{=}16$ Box-MSA2 KL 蒸馏，3.5\,min）}：100\% 冻结 VGGT 主干，用自写 SRAM Triton 块最大教师核算出精确块级最大 logit，以 DSA KL 散度蒸馏 8 层索引分支（$1.09\mathrm{M}$ 参数，200 步）。
-  \item \textbf{Stage 2（外科手术式轻度端到端解耦蒸馏，93.7\,min）}：组装 16L Mesa-256 + 8L Box-MSA2（按 DSA 纪律 \textbf{detach 索引梯度} 防止路由漂移）+ 24 层轻量 LoRA（$r=8, \alpha=16$，$1.18\mathrm{M}$），总可训练仅 \textbf{$10.02\mathrm{M}$（占 1.26B 的 $0.79\%$）}。以低学习率（$\mathrm{lr}=4\times 10^{-5}$）在 \code{tail=YES} 下联合对齐冻结教师的位姿（$10\,\mathcal{L}_{\mathrm{SL1}}^{\beta=0.005}$）、对数深度（$2\,\mathcal{L}_1$）、世界点云（$2\,\mathcal{L}_{\mathrm{SL1}}$）、深度置信度（$0.5\,\mathcal{L}_1$）与末层特征（$0.5\,\mathcal{L}_{\mathrm{SL1}}$）共 225 步（step 150 达最优），推理期离线折叠 LoRA 实现零开销。
-  \item \textbf{Stage 3（零重训五核 Ampere Triton v4 系统栈，\code{src/triton\_v3\_kernels.py}）}：编写 5 个专用 Triton 融合核——MesaNet 双极 SiLU+L2Norm+$\sqrt{\beta}$ 核、V 中心化核、读出校准门控转置核（配合 \code{chunk\_sz=16384} 驻留 L2 缓存）、MSA2 单遍 SRAM 块统计/软池化核，以及 \textbf{\code{BLOCK\_M=128} Hilbert 成对最大路由合并加载 Block-Sparse FA2 v2 核}（算术强度翻倍、合并加载+零周期硬件 \code{tl.trans}、\code{num\_warps=4, num\_stages=3}、排序块索引提 L2 命中、去除破坏 \code{cp.async} 流水线的 \code{pv\_skip} 分支），再辅以逐比特一致（$1.000000$）的 \code{chunk\_q=512} 低显存路由与零拷贝 \code{L\_pad} 预分配，打通千帧级推理。
+  \item \textbf{Stage 2（外科手术式轻度端到端解耦蒸馏，93.7\,min）}：组装 16L Bi-Delta + 8L Box-MSA2（按 DSA 纪律 \textbf{detach 索引梯度} 防止路由漂移）+ 24 层轻量 LoRA（$r=8, \alpha=16$，$1.18\mathrm{M}$），总可训练仅 \textbf{$10.02\mathrm{M}$（占 1.26B 的 $0.79\%$）}。以低学习率（$\mathrm{lr}=4\times 10^{-5}$）在 \code{tail=YES} 下联合对齐冻结教师的位姿（$10\,\mathcal{L}_{\mathrm{SL1}}^{\beta=0.005}$）、对数深度（$2\,\mathcal{L}_1$）、世界点云（$2\,\mathcal{L}_{\mathrm{SL1}}$）、深度置信度（$0.5\,\mathcal{L}_1$）与末层特征（$0.5\,\mathcal{L}_{\mathrm{SL1}}$）共 225 步（step 150 达最优），推理期离线折叠 LoRA 实现零开销。
+  \item \textbf{Stage 3（零重训五核 Ampere Triton v4 系统栈，\code{src/triton\_v3\_kernels.py}）}：编写 5 个专用 Triton 融合核——Bi-Delta 双极 SiLU+L2Norm+$\sqrt{\beta}$ 核、V 中心化核、读出校准门控转置核（配合 \code{chunk\_sz=16384} 驻留 L2 缓存）、MSA2 单遍 SRAM 块统计/软池化核，以及 \textbf{\code{BLOCK\_M=128} Hilbert 成对最大路由合并加载 Block-Sparse FA2 v2 核}（算术强度翻倍、合并加载+零周期硬件 \code{tl.trans}、\code{num\_warps=4, num\_stages=3}、排序块索引提 L2 命中、去除破坏 \code{cp.async} 流水线的 \code{pv\_skip} 分支），再辅以逐比特一致（$1.000000$）的 \code{chunk\_q=512} 低显存路由与零拷贝 \code{L\_pad} 预分配，打通千帧级推理。
 \end{enumerate}

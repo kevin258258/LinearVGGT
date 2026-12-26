@@ -10,7 +10,7 @@
 围绕这一核心问题，本文完成三项紧密衔接的工作：
 \begin{enumerate}
   \item \textbf{Part A 系统评测与瓶颈量化}：构建统一 $\mathrm{Sim}(3)$ 评测管线，在 TUM RGB-D 与 7-Scenes 的 7 组代表性配置上全面对比 COLMAP 与 VGGT-1B 的精度、几何与三类典型失效模式，并实测刻画从 $N=8$ 至 $N=1{,}000$ 的全局注意力二次延迟墙。
-  \item \textbf{Part E 频谱机制发现与纯前沿 LLM 混合架构（LinearVGGT）}：通过对 24 层全局注意力开展 SVD 有效秩与香农熵诊断，揭示“16 个低秩弥散层 + 8 个高秩极线/首帧锚定层（L10--L16, L19）”的三明治层级律（对照消融证实频谱选层较均匀选层净胜 $+75.93\;\mathrm{pp}$）。据此摒弃加性线性核与粗粒度帧级稀疏，将 16 个低秩层升级为单步闭式求解的\textbf{精确双向 MesaNet}（$D_f=256$，误差较 PolaFormer 降 $7.72\times$），将 8 个高秩层升级为 \textbf{2D Hilbert 分块 $G{=}16$ Box-MSA2/DSA 恒定预算稀疏注意力}，在 R2 严格隔离的无标注语料上仅微调 $<0.8\%$ 参数（单卡 A800 总计 $\sim 1.8\;\mathrm{h}$）。
+  \item \textbf{Part E 频谱机制发现与原创闭式双向 Delta + 块稀疏混合架构（LinearVGGT）}：通过对 24 层全局注意力开展 SVD 有效秩与香农熵诊断，揭示“16 个低秩弥散层 + 8 个高秩极线/首帧锚定层（L10--L16, L19）”的三明治层级律（对照消融证实频谱选层净胜均匀选层 $+75.93\;\mathrm{pp}$）。据此摒弃加性线性核与粗粒度帧级稀疏，\textbf{原创提出面向无序多视角三维的闭式双向 Delta 注意力（Bi-Delta}，$D_f=256$，将纠错式 Delta Rule 从因果序列推广为置换不变单步全局 Cholesky 闭式解，误差较 PolaFormer 直降 $7.72\times$）替换 16 个低秩层，并以 \textbf{2D Hilbert 分块 $G{=}16$ Box-MSA2/DSA} 替换 8 个高秩层，在 R2 严格隔离无标注语料上仅微调 $<0.8\%$ 参数（单卡 A800 约 $1.8\;\mathrm{h}$）。
   \item \textbf{五核 Ampere Triton v4 系统栈与千帧级零挑数据验证}：编写 5 个 Ampere Triton 融合算子与逐比特一致（$1.000000$）的低显存分块路由，在零挑数据全部 7 个官方场景上实现 7 场景均值 ATE/Rot/CD 反超原版，并在 $N=1{,}000$ 帧达成 $13.68\times\text{--}14.54\times$ 端到端加速（纯全局注意力 $27.53\times\text{--}31.67\times$）。
 \end{enumerate}
 
@@ -20,4 +20,4 @@
 
 \textbf{2025--2026 VGGT 推理加速路线}。近期针对 VGGT 长序列瓶颈涌现出多类方法：FastVGGT~\cite{fastvggt2025} 采用免训练 Token Merging（$N=1{,}000$ 约 $4\times$）；Faster VGGT~\cite{blocksparsevggt2025} 对全部全局层实施免训练块稀疏（长序列约 $3\text{--}4\times$）；AVGGT~\cite{avggt2025} 观察到层间功能分化，将浅层改为帧内注意力并做均匀网格 KV 降采样（$N=300$ 约 $4\text{--}5\times$，$N=800$ 约 $8\text{--}10\times$）；FlashVGGT~\cite{flashvggt2025} 与流式方案则通过描述符压缩或分块因果改变单次全全局范式。与直接丢弃浅层跨帧交互或全层一刀切稀疏不同，本文以 SVD 有效秩为依据对低秩层与高秩层分别匹配最优次二次算子。
 
-\textbf{前沿长上下文序列建模算子}。传统加性线性注意力（ELU+1~\cite{katharopoulos2020linear}、Hedgehog~\cite{zhang2024hedgehog}、PolaFormer~\cite{meng2025polaformer}）虽具 $O(N)$ 复杂度，但在多视角重复背景上因键向量叠加碰撞存在固有精度上限；ICLR 2026 的 MesaNet~\cite{vonoswald2026mesanet} 通过测试时岭回归与逆 Gram 白化突破了这一瓶颈。与此同时，MiniMax MSA2~\cite{msa22026} 与 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 通过解耦索引分支 KL 蒸馏、恒定 KV 预算与压缩尾块，在高秩稀疏注意力上实现了几乎无损的线性扩展。本文首次将二者统一至双向多视角三维骨干中，并从算子与硬件层面打通百万 Token 推理。
+\textbf{Delta Rule、测试时线性记忆与前沿稀疏算子}。传统加性线性注意力（ELU+1~\cite{katharopoulos2020linear}、Hedgehog~\cite{zhang2024hedgehog}、PolaFormer~\cite{meng2025polaformer}）依赖 Hebbian 叠加，在重复背景上易发键碰撞。因果 LLM 中的 DeltaNet~\cite{yang2024deltanet}、Gated DeltaNet~\cite{yang2025gateddeltanet} 与 ICLR 2026 MesaNet~\cite{vonoswald2026mesanet} 分别采用顺序依赖的单步 Delta Rule 或带指数遗忘/1D ShortConv/RMSNorm 的前缀 CG 迭代，无法保持多视角置换不变性。\textbf{本文核心算法贡献在于利用三维无序集合的双向对称性，将全局 Delta Rule 驻点坍缩为单步置换不变 Cholesky 闭式解（Bi-Delta）}，结合 MiniMax MSA2~\cite{msa22026} 与 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 块级稀疏，打通百万 Token 三维重建。

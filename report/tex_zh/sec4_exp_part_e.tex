@@ -89,7 +89,7 @@
 表~\ref{tab:v3_7scenes} 揭示三项关键质量事实：
 （1）\textbf{全局均值持平乃至反超原版}：7 场景平均 ATE（$3.61$ vs. $3.69\;\mathrm{cm}$）、Rot（$2.50^\circ$ vs. $2.59^\circ$）与 CD（$10.31$ vs. $10.67\;\mathrm{cm}$）均优于原版 VGGT-1B，平均 AUC@30 仅差 $0.08\;\mathrm{pp}$；
 （2）\textbf{彻底攻克弱纹理并实现 8 层块稀疏零损}：借助逆 Gram 白化与恒定预算块稀疏，曾在加性线性核下严重退化的白墙场景 \code{fail1\_notex} 全面反超原版；同时在 \code{office\_200} 上，Triton v4 稀疏版（AUC@5 $67.56\%$, CD $10.40\;\mathrm{cm}$）甚至略胜同权重的 8 层全稠密消融（$67.44\%$, $10.79\;\mathrm{cm}$），证实极线瓶颈层的稀疏路由几乎零精度损失；
-（3）\textbf{两处残余细微差距清晰可解释}：\code{office\_100/200} 的极严 AUC@5 低 $2.56\text{--}3.21\;\mathrm{pp}$（由 8L-Dense 消融锁定为 16L MesaNet $D_f=256$ 的微小高频压缩上限），而 \code{fail2\_walk} 相机位姿持平反超，仅动态人体边缘点云单向精度 Acc 偏高 $+5.42\;\mathrm{cm}$。
+（3）\textbf{两处残余细微差距清晰可解释}：\code{office\_100/200} 的极严 AUC@5 低 $2.56\text{--}3.21\;\mathrm{pp}$（由 8L-Dense 消融锁定为 16L Bi-Delta $D_f=256$ 的微小高频压缩上限），而 \code{fail2\_walk} 相机位姿持平反超，仅动态人体边缘点云单向精度 Acc 偏高 $+5.42\;\mathrm{cm}$。
 
 \subsection{千帧级（\texorpdfstring{$N=32\to 1{,}000$}{N=32 to 1000}, 104 万 Token）端到端缩放与 Triton v4 系统剖析}
 
@@ -128,7 +128,7 @@
 \end{figure}
 
 \begin{keyfinding}[AccentTeal]{系统工程洞见：从算法复杂度到真实千帧 $14.54\times$ 墙钟提速的三重关键}
-  \textbf{(1) 硬件流水线与占用率}：移除 \code{pv\_skip} 内循环分支恢复 Ampere \code{cp.async} 流水线（$N=200$ 降 $1.23\;\mathrm{s}$）；A800 微基准扫描锁定 \code{BLOCK\_M=128, num\_warps=4, num\_stages=3} + 排序块索引，寄存器减半、SM 占用翻倍（单层降 $91\;\mathrm{ms}$）；\code{Mesa-256} 单层 $126.3\;\mathrm{ms}$ 较稠密 FA2（$4{,}441\;\mathrm{ms}$）提速 $35.2\times$。\\
+  \textbf{(1) 硬件流水线与占用率}：移除 \code{pv\_skip} 内循环分支恢复 Ampere \code{cp.async} 流水线（$N=200$ 降 $1.23\;\mathrm{s}$）；A800 微基准扫描锁定 \code{BLOCK\_M=128, num\_warps=4, num\_stages=3} + 排序块索引，寄存器减半、SM 占用翻倍（单层降 $91\;\mathrm{ms}$）；\code{Bi-Delta} 单层 $126.3\;\mathrm{ms}$ 较稠密 FA2（$4{,}441\;\mathrm{ms}$）提速 $35.2\times$。\\
   \textbf{(2) 零拷贝低显存解锁千帧}：\code{chunk\_q=512} 分块路由与零拷贝 \code{L\_pad} 预分配分别消除 $38\;\mathrm{GB}$ 路由得分矩阵与 $8.5\;\mathrm{GB}$ 置换拷贝，使千帧峰值显存落回原版同量级（$75.6$ vs. $71.6\;\mathrm{GB}$）。\\
   \textbf{(3) 横向文献定位}：同属单次全全局赛道的 FastVGGT~\cite{fastvggt2025}（$N=1{,}000$ 约 $4\times$）、Faster VGGT~\cite{blocksparsevggt2025}（约 $3\text{--}4\times$）与 AVGGT~\cite{avggt2025}（$N=800$ 约 $8\text{--}10\times$）相比，我们在 $N=800$ 达 $11.81\times\text{--}12.31\times$、$N=1{,}000$ 达 $13.68\times\text{--}14.54\times$，且已将全局注意力压低至非注意力固定开销（$29.1\;\mathrm{s}$）之下。
 \end{keyfinding}
@@ -137,7 +137,7 @@
 
 图~\ref{fig:v3_stage1_pareto} 与表~\ref{tab:unified_ablation} 从线性记忆核心、高秩稀疏路由与 Stage 2 训练纪律三个维度验证了每项关键设计（所有消融均保留为可复现的实测检查点与 JSON）：
 \begin{itemize}
-  \item \textbf{16L 线性记忆核心}：去掉逆 Gram 岭求解（\code{noridge}）误差直接爆炸至 $290.32$；照搬 LLM 的 RMSNorm 破坏闭式岭幅度使误差恶化至 $0.4395$；保留完整 2D RoPE 并经多长度 $N\in\{12,20,28,36\}$ 蒸馏后，\textbf{\code{MultiLen Mesa-256}} 将误差较早期 PolaFormer（$0.2385$）骤降 \textbf{$7.72\times$} 至 \textbf{$0.0309$}（Cos $0.9846$）。
+  \item \textbf{16L 闭式双向 Delta 核心（图 6 标为 \code{Mesa-*}）}：去掉逆 Gram 岭求解（\code{noridge}）误差直接爆炸至 $290.32$；照搬因果 DeltaNet/MesaNet 的 RMSNorm 破坏闭式岭幅度使误差恶化至 $0.4395$；保留完整 2D RoPE 并经多长度 $N\in\{12,20,28,36\}$ 蒸馏后，\textbf{\code{Bi-Delta}（\code{MultiLen Mesa-256}）}将误差较早期 PolaFormer（$0.2385$）骤降 \textbf{$7.72\times$} 至 \textbf{$0.0309$}（Cos $0.9846$）。
   \item \textbf{8L 稀疏路由粒度与头分组}：早期帧级共视稀疏（v2 \code{Sparse-48}）受限于 $1{,}041$-token 粗粒度，在 \code{office\_200} 上 ATE 掉至 $6.85\;\mathrm{cm}$、AUC@30 掉至 $89.18\%$、CD 恶化至 $16.43\;\mathrm{cm}$；而按 2D Hilbert 块级路由时，将 $G{=}4$ 升至匹配 VGGT MHA 的 \textbf{$G{=}16$ 逐头路由 + Box-Envelope GEMM} 后，KL 降至 $0.3108$，零 Stage-2（\code{tail=NO}）的 \code{office\_200} AUC@5 暴涨 $+29.6\;\mathrm{pp}$。最终 v3/v4 较 v2 \code{Sparse-48} 将 ATE 降 $38.8\%$、AUC@30 升 $+4.70\;\mathrm{pp}$、CD 降 $36.7\%$ 且更快。
   \item \textbf{Stage 2 解耦蒸馏纪律}：直接截断尾块（\code{tail=NO}）并配激进 LoRA $r{=}32$（\code{Run A}）在纹理场景过拟合，导致白墙 \code{fail1\_notex} 崩塌至 ATE $\sim 50\;\mathrm{cm}$；改用 \textbf{\code{Run B}}（\code{tail=YES} + 恒定预算 $K_{\mathrm{const}}$ + detach 索引 + 极轻 LoRA $r{=}8, \mathrm{lr}=4\times 10^{-5}$）后，验证损失平稳收敛（$0.2672\to 0.2522$），一举全面反超原版弱纹理表现。
 \end{itemize}
@@ -172,6 +172,6 @@
 \begin{figure}[htbp]
   \centering
   \includegraphics[width=\textwidth]{../figures/fig_v3_stage1_and_pareto.png}
-  \caption{（a）Stage 1A 八路 MesaNet 消融与多长度升级；（b）全闭环 \code{TUM office (s2\_n200)} 上从旧版 v1/v2/v2.1 到旗舰 v3/v4 的 Pareto 全面支配演进。}
+  \caption{（a）Stage 1A 八路闭式双向 Delta（实验代号 \code{Mesa-*}）消融与多长度升级；（b）全闭环 \code{TUM office (s2\_n200)} 上从旧版 v1/v2/v2.1 到旗舰 v3/v4 的 Pareto 全面支配演进。}
   \label{fig:v3_stage1_pareto}
 \end{figure}
