@@ -11,7 +11,7 @@
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../figures/editorial_fig_architecture.pdf}
-  \caption{LinearVGGT 非对称双路架构与几何机理全景。上路（支路 A）展示闭式双向 Delta 注意力如何借助逆 Gram 白化克服 Hebbian 键碰撞，并从因果 Delta Rule 坍缩为无序三维单步 Cholesky 闭式解；下路（支路 B）展示二维 Hilbert 空间分块、16 头无 $\exp$ 包围盒路由、恒定精确块与压缩尾块协同接入成对查询 Triton 内核的完整数据流。}
+  \caption{LinearVGGT 非对称双路架构与几何机理全景。上方展示多视角无序集合经频谱路由分流后的双路协同结构：支路 A 以三维关联记忆流形与逆 Gram 白化单步求解闭式双向 Delta（Bi-Delta），支路 B 以二维 Hilbert 空间分块、16 头无 $\exp$ 包围盒路由与压缩尾块接入成对查询 Triton 内核；下方对照阐明 Bi-Delta 与因果 DeltaNet / MesaNet 的本质数学区别。}
   \label{fig:arch}
 \end{figure}
 
@@ -86,7 +86,7 @@ VGGT 采用 16 头独立多头注意力（MHA），不同注意力头往往专�
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../figures/editorial_fig_distill_pipeline.pdf}
-  \caption{参数高效的两阶段零泄露无标注蒸馏与硬件部署管线。左栏（阶段一 A）在变长多视角下冻结主干迁移 16 层 Bi-Delta；中栏（阶段一 B）以精确片上块最大分布 KL 蒸馏 8 层逐头索引分支；右栏（阶段二）引入梯度阻断屏障保护路由稳定，在压缩尾块开启状态下仅以 $0.79\%$ 轻量参数精调几何预测头，最终离线折叠权重并接入五核 Ampere Triton 推理栈。}
+  \caption{参数高效的两阶段零泄露无标注蒸馏与实证诊断全景。上方展示严格场景隔离的变长多视角流如何驱动冻结教师与学生模型（仅微调 $0.79\%$ 参数）完成两阶段解耦对齐、离线折叠 LoRA 并部署至五核 Ampere Triton 推理栈；下方三组诊断子图（1--3）依次给出阶段一 16 层注意力迁移误差收敛、16 头块索引 KL 对齐诊断以及 TUM Long Office 200 帧实测 $\mathrm{Sim}(3)$ 三维闭环轨迹验证。}
   \label{fig:distill}
 \end{figure}
 
