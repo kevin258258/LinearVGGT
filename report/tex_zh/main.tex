@@ -102,6 +102,16 @@
 
 \newcommand{\code}[1]{{\ttfamily\small #1}}
 
+% ==================== 极简 OPSD 左侧细线洞察提要（纯白无底色无圆角） ====================
+\newenvironment{insight}[1]{%
+  \par\vspace{5pt}\noindent
+  \begin{tabular}{@{}!{\color{CiteBlue}\vrule width 2.0pt}@{\hspace{8pt}}p{\dimexpr\textwidth-10pt\relax}@{}}
+    {\bfseries\color{CiteBlue}#1}\\[2pt]
+    \small\linespread{1.28}\selectfont
+}{%
+  \end{tabular}\par\vspace{6pt}
+}
+
 \begin{document}
 \thispagestyle{firstpage}
 

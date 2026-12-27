@@ -102,7 +102,7 @@ def plot_7scenes() -> Path:
     x = np.arange(len(scenes))
     w = 0.25
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(13.2, 3.65), gridspec_kw={"wspace": 0.22})
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 3.35), gridspec_kw={"wspace": 0.24})
 
     auc_b = [base[k]["auc30"] for k, _ in scenes]
     auc_5 = [k528[k]["auc30"] for k, _ in scenes]
@@ -175,8 +175,8 @@ def plot_scaling() -> Path:
     g_k528 = np.array([sc1000["mesa256_msa2_k528_tritonv4_chunkq"][str(n)]["global_attn_sec"] for n in ns])
     g_k400 = np.array([sc1000["mesa256_msa2_k400_tritonv4_chunkq"][str(n)]["global_attn_sec"] for n in ns])
 
-    fig = plt.figure(figsize=(13.2, 4.35))
-    gs = gridspec.GridSpec(1, 2, width_ratios=[1.12, 1.0], wspace=0.38)
+    fig = plt.figure(figsize=(10.8, 4.10))
+    gs = gridspec.GridSpec(1, 2, width_ratios=[1.05, 1.05], wspace=0.48)
 
     # (a) End-to-End Scaling Curve (Tufte hollow baseline vs filled plum curves)
     ax1 = fig.add_subplot(gs[0, 0])
@@ -249,8 +249,8 @@ def plot_scaling() -> Path:
     stages = [
         "VGGT-1B (Dense)",
         "+ Bi-Delta (16L)",
-        "+ Block-Sparse (8L, PyTorch)",
-        "+ Fused Triton Kernels (K=528)",
+        "+ Block-Sparse (PyTorch)",
+        "+ Fused Triton (K=528)",
         "+ Fast Budget (K=400)",
     ]
     vals_400 = np.array([
@@ -294,7 +294,7 @@ def plot_ablation() -> Path:
     sc1000 = load_json(EVAL_V3 / "scaling_a800_n32_to_1000.json")
 
     fig, (ax1, ax2) = plt.subplots(
-        1, 2, figsize=(13.2, 4.15), gridspec_kw={"width_ratios": [1.04, 1.12], "wspace": 0.28}
+        1, 2, figsize=(10.8, 3.85), gridspec_kw={"width_ratios": [1.02, 1.12], "wspace": 0.30}
     )
 
     # (a) Tufte Lollipop Ablation (hollow circles for baselines, filled plum for final Bi-Delta!)
@@ -319,11 +319,10 @@ def plot_ablation() -> Path:
                  fontsize=7.4, fontweight="bold" if hi else "normal",
                  color=col if hi else INK_SUB)
 
-    # Open OPSD left-accented note (ZERO gray box!)
-    ax1.plot([0.335, 0.335], [1.15, 3.85], color=PLUM_4, lw=2.0, zorder=4)
-    ax1.text(0.352, 2.50,
-             "Note: Omitting inverse-Gram\nwhitening diverges to\nRel-MSE = 290.3 (Cos 0.686).\n\nFinal Bi-Delta reduces error\nby 7.72× vs. PolaFormer.",
-             fontsize=7.3, color=INK_SUB, style="italic", va="center", ha="left")
+    ax1.plot([0.345, 0.345], [1.45, 3.65], color=PLUM_4, lw=2.0, zorder=4)
+    ax1.text(0.362, 2.55,
+             "No whitening: Rel-MSE = 290.3\nFinal Bi-Delta: −7.72× error",
+             fontsize=7.6, color=INK_SUB, style="italic", va="center", ha="left")
 
     ax1.set_yticks(y1)
     ax1.set_yticklabels([x[0] for x in items], fontsize=7.9)
@@ -339,7 +338,7 @@ def plot_ablation() -> Path:
          base["office_s2_n200"]["cd_cm"], INK, "o", 56, False, (34.6, 5.85), "right"),
         ("Additive Linear + Dense-8", 15.12, 4.96, 17.07, INK_MUTE, "s", 46, False, (17.5, 6.25), "left"),
         ("Frame-Sparse (k=48)", 10.37, 6.85, 16.43, SLATE_MID, "^", 52, False, (13.3, 7.55), "left"),
-        ("Frame-Sparse (k=32)", 9.27, 9.97, 16.75, INK_MUTE, "v", 48, False, (12.2, 9.95), "left"),
+        ("Frame-Sparse (k=32)", 9.27, 9.97, 16.75, INK_MUTE, "v", 48, False, (11.5, 9.35), "left"),
         ("Bi-Delta + Dense-8", 16.41, d8["office_s2_n200"]["ate_cm"], d8["office_s2_n200"]["cd_cm"],
          SLATE_DARK, "D", 48, True, (20.6, 4.78), "left"),
         ("LinearVGGT (K=528)", sc1000["mesa256_msa2_k528_tritonv4_chunkq"]["200"]["sec"],
@@ -368,7 +367,7 @@ def plot_ablation() -> Path:
                      arrowprops=dict(arrowstyle="-", color=col, lw=0.7, alpha=0.8), zorder=7)
 
     ax2.set_xlim(4.8, 35.6)
-    ax2.set_ylim(2.2, 10.8)
+    ax2.set_ylim(2.2, 11.4)
     ax2.set_xlabel(r"A800 Latency at $N=200$ (s) $\downarrow$")
     ax2.set_ylabel(r"Sim(3) Trajectory ATE (cm) $\downarrow$")
     ax2.set_title("(b) Accuracy–Latency Trade-off on Long Office (200 Views)", loc="left", pad=8)
