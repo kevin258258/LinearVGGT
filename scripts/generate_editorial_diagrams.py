@@ -85,7 +85,13 @@ def lerp_hex(c1: str, c2: str, t: float) -> str:
 
 
 def cmap_plum(t: float) -> str:
-    stops = [(0.0, "#FBF7F9"), (0.28, "#EAC7D6"), (0.58, "#BC668B"), (0.82, "#8C335F"), (1.0, "#4B1952")]
+    stops = [
+        (0.00, "#FAF8F9"),
+        (0.18, "#F2DCE6"),
+        (0.42, "#DC9FB9"),
+        (0.70, "#9E3868"),
+        (1.00, "#3D1047"),
+    ]
     t = max(0.0, min(1.0, t))
     for i in range(len(stops) - 1):
         t0, c0 = stops[i]
@@ -227,10 +233,11 @@ def svg_defs() -> str:
         <path d="M 0 1.8 L 8.8 5 L 0 8.2 z" fill="{SLATE_DARK}"/>
       </marker>
       <linearGradient id="plumRamp" x1="0" x2="1" y1="0" y2="0">
-        <stop offset="0%" stop-color="#FBF7F9"/>
-        <stop offset="30%" stop-color="#EAC7D6"/>
-        <stop offset="65%" stop-color="#B85C84"/>
-        <stop offset="100%" stop-color="#4B1952"/>
+        <stop offset="0%" stop-color="#FAF8F9"/>
+        <stop offset="18%" stop-color="#F2DCE6"/>
+        <stop offset="42%" stop-color="#DC9FB9"/>
+        <stop offset="70%" stop-color="#9E3868"/>
+        <stop offset="100%" stop-color="#3D1047"/>
       </linearGradient>
       <linearGradient id="depthGrad" x1="0" x2="1" y1="0" y2="1">
         <stop offset="0%" stop-color="{PLUM_6}"/>
@@ -262,43 +269,49 @@ def build_fig_01_spectral_matrix() -> Path:
     ent_mean = [sum(sc["layers"][l]["entropy_mean"] for sc in scenes) / len(scenes) for l in range(24)]
     f0_arr = [sum(sc["layers"][l]["frame0_mass"] for sc in scenes) / len(scenes) * 100.0 for l in range(24)]
 
-    W, H = 920, 404
+    W, H = 920, 422
     p = [f'<svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg">', svg_defs()]
     p.append(f'<rect x="0" y="0" width="{W}" height="{H}" fill="#FFFFFF"/>')
 
     p.append(f'<text x="16" y="23" font-size="13.2" font-weight="600" fill="{INK}" class="serif">(a) 384 头 SVD 有效秩与稀疏集中度</text>')
-    p.append(f'<text x="16" y="40" font-size="10.4" fill="{INK_MUTE}" class="serif italic">底色 = eRank（对数）；内圆 = 1 − H</text>')
+    p.append(f'<text x="16" y="40" font-size="10.4" fill="{INK_MUTE}" class="serif italic">底色 = eRank（线性刻度 0–600+）；内圆 = 集中稀疏度 (1 − H)</text>')
 
-    mx0, my0, cw, ch = 46, 54, 17.8, 16.5
-    p.append(f'<rect x="{mx0+10*cw-1.5:.1f}" y="{my0-2:.1f}" width="{7*cw+2:.1f}" height="{16*ch+3:.1f}" fill="none" stroke="{PLUM_4}" stroke-width="1.2" stroke-dasharray="3 2"/>')
-    p.append(f'<rect x="{mx0+19*cw-1.0:.1f}" y="{my0-2:.1f}" width="{cw+1:.1f}" height="{16*ch+3:.1f}" fill="none" stroke="{INK}" stroke-width="1.0"/>')
+    mx0, my0, cw, ch = 64, 54, 17.5, 16.5
+    # Explicit rotated Y-axis title so Head 0-15 is unmistakable!
+    p.append(f'<text x="16" y="{my0+8*ch:.1f}" font-size="10.4" font-weight="600" fill="{INK_SUB}" text-anchor="middle" transform="rotate(-90 16 {my0+8*ch:.1f})">注意力头编号（Head 0–15）</text>')
+
+    p.append(f'<rect x="{mx0+10*cw-1.5:.1f}" y="{my0-2:.1f}" width="{7*cw+2:.1f}" height="{16*ch+3:.1f}" fill="none" stroke="{PLUM_4}" stroke-width="1.25" stroke-dasharray="3 2"/>')
+    p.append(f'<rect x="{mx0+19*cw-1.0:.1f}" y="{my0-2:.1f}" width="{cw+1:.1f}" height="{16*ch+3:.1f}" fill="none" stroke="{INK}" stroke-width="1.05"/>')
 
     for l in range(24):
         for h in range(16):
             x, y = mx0 + l * cw, my0 + h * ch
-            t_rank = math.log1p(erank_mat[l][h]) / math.log1p(820.0)
+            # Pure linear scale (0..600+) for razor-sharp visual separation between L00-09, L10-16, and L17-23!
+            t_rank = min(1.0, max(0.0, erank_mat[l][h] / 600.0))
             p.append(f'<rect x="{x:.1f}" y="{y:.1f}" width="{cw-1.3:.1f}" height="{ch-1.3:.1f}" fill="{cmap_plum(t_rank)}"/>')
             sp = max(0.0, 1.0 - ent_mat[l][h])
             if sp > 0.22:
-                r = 1.2 + 3.6 * min(1.0, (sp - 0.22) / 0.55)
-                dot_c = "#FFFFFF" if t_rank > 0.55 else PLUM_6
-                p.append(f'<circle cx="{x+(cw-1.3)/2:.1f}" cy="{y+(ch-1.3)/2:.1f}" r="{r:.2f}" fill="{dot_c}" fill-opacity="0.90"/>')
+                r = 1.3 + 3.6 * min(1.0, (sp - 0.22) / 0.55)
+                dot_c = "#FFFFFF" if t_rank > 0.50 else PLUM_6
+                p.append(f'<circle cx="{x+(cw-1.3)/2:.1f}" cy="{y+(ch-1.3)/2:.1f}" r="{r:.2f}" fill="{dot_c}" fill-opacity="0.92"/>')
 
     for l in [0, 4, 8, 10, 14, 16, 19, 23]:
         p.append(f'<text x="{mx0+(l+0.5)*cw-0.6:.1f}" y="{my0+16*ch+16:.1f}" font-size="10.2" fill="{INK_SUB}" text-anchor="middle" class="num">{l}</text>')
     for h in [0, 5, 10, 15]:
-        p.append(f'<text x="{mx0-7}" y="{my0+(h+0.68)*ch:.1f}" font-size="10.0" fill="{INK_MUTE}" text-anchor="end" class="num">h{h}</text>')
+        p.append(f'<text x="{mx0-7}" y="{my0+(h+0.68)*ch:.1f}" font-size="10.0" fill="{INK_SUB}" text-anchor="end" class="num">{h}</text>')
 
     p.append(f'<text x="{mx0+13.0*cw-14:.1f}" y="{my0+16*ch+34:.1f}" font-size="10.4" font-weight="600" fill="{PLUM_4}" text-anchor="middle">L10–L16 极线高秩区</text>')
     p.append(f'<line x1="{mx0+19.5*cw-0.6:.1f}" y1="{my0+16*ch+19:.1f}" x2="{mx0+19.5*cw-0.6:.1f}" y2="{my0+16*ch+24:.1f}" stroke="{INK}" stroke-width="0.9"/>')
     p.append(f'<text x="{mx0+19.5*cw-0.6:.1f}" y="{my0+16*ch+34:.1f}" font-size="10.0" font-weight="600" fill="{INK}" text-anchor="middle">L19</text>')
+    p.append(f'<text x="{mx0+12*cw:.1f}" y="{my0+16*ch+52:.1f}" font-size="10.2" fill="{INK_SUB}" text-anchor="middle">全局注意力层索引（Layer 0–23）</text>')
 
-    ly_leg = my0 + 16 * ch + 55
-    p.append(f'<text x="{mx0}" y="{ly_leg:.1f}" font-size="10.0" fill="{INK_MUTE}" class="serif italic">eRank 1</text>')
-    p.append(f'<rect x="{mx0+52}" y="{ly_leg-8:.1f}" width="110" height="8" fill="url(#plumRamp)" stroke="{RULE}" stroke-width="0.6"/>')
-    p.append(f'<text x="{mx0+168}" y="{ly_leg:.1f}" font-size="10.0" fill="{PLUM_6}" class="serif italic">830+</text>')
-    p.append(f'<circle cx="{mx0+226}" cy="{ly_leg-4:.1f}" r="3.5" fill="{PLUM_6}"/>')
-    p.append(f'<text x="{mx0+235}" y="{ly_leg:.1f}" font-size="10.0" fill="{INK_SUB}" class="serif italic">稀疏度 (1−H)</text>')
+    ly_leg = my0 + 16 * ch + 74
+    p.append(f'<text x="{mx0}" y="{ly_leg:.1f}" font-size="9.8" fill="{INK_MUTE}" class="serif italic">eRank 0</text>')
+    p.append(f'<rect x="{mx0+48}" y="{ly_leg-8:.1f}" width="118" height="8" fill="url(#plumRamp)" stroke="{RULE}" stroke-width="0.6"/>')
+    p.append(f'<text x="{mx0+107}" y="{ly_leg+10:.1f}" font-size="8.4" fill="{INK_MUTE}" text-anchor="middle" class="num">300</text>')
+    p.append(f'<text x="{mx0+172}" y="{ly_leg:.1f}" font-size="9.8" font-weight="600" fill="{PLUM_6}" class="serif italic">600+</text>')
+    p.append(f'<circle cx="{mx0+236}" cy="{ly_leg-4:.1f}" r="3.6" fill="{PLUM_6}"/>')
+    p.append(f'<text x="{mx0+245}" y="{ly_leg:.1f}" font-size="9.8" fill="{INK_SUB}" class="serif italic">内圆 = 稀疏度 (1−H)</text>')
 
     rx0, rw = 540, 358
     p.append(f'<text x="{rx0-24}" y="23" font-size="13.2" font-weight="600" fill="{INK}" class="serif">(b) 逐层频谱定量诊断</text>')
@@ -321,7 +334,7 @@ def build_fig_01_spectral_matrix() -> Path:
                 p.append(f'<text x="{xx:.1f}" y="{by+bh+15:.1f}" font-size="10.0" fill="{INK_SUB}" text-anchor="middle" class="num">{l}</text>')
             p.append(f'<text x="{rx0+rw/2:.1f}" y="{by+bh+32:.1f}" font-size="10.2" fill="{INK_SUB}" text-anchor="middle">Global Attention Layer Index</text>')
 
-    b1y, bh = 70, 82
+    b1y, bh = 74, 84
     draw_band(b1y, bh, "SVD Effective Rank (eRank)", [(0, "0"), (400, "400"), (800, "800")], 0.0, 880.0)
     pts_max = " ".join(f"{rx0+(l/23)*rw:.1f},{b1y+bh-(erank_max[l]/880)*bh:.1f}" for l in range(24))
     pts_mn = " ".join(f"{rx0+(l/23)*rw:.1f},{b1y+bh-(erank_mean[l]/880)*bh:.1f}" for l in range(24))
@@ -338,7 +351,7 @@ def build_fig_01_spectral_matrix() -> Path:
     p.append(f'<line x1="{x14+3:.1f}" y1="{y14-2:.1f}" x2="{x14+44:.1f}" y2="{y14-16:.1f}" stroke="{PLUM_4}" stroke-width="0.8"/>')
     p.append(f'<text x="{x14+47:.1f}" y="{y14-12:.1f}" font-size="9.8" font-weight="600" fill="{PLUM_6}">L14: 379.4</text>')
 
-    b2y = 180
+    b2y = 188
     draw_band(b2y, bh, "Normalized Shannon Entropy", [(0.5, "0.5"), (0.75, "0.75"), (1.0, "1.0")], 0.42, 1.04)
     pts_e = " ".join(f"{rx0+(l/23)*rw:.1f},{b2y+bh-((ent_mean[l]-0.42)/0.62)*bh:.1f}" for l in range(24))
     p.append(f'<polyline points="{pts_e}" fill="none" stroke="{INK}" stroke-width="1.8"/>')
@@ -350,7 +363,7 @@ def build_fig_01_spectral_matrix() -> Path:
         p.append(f'<circle cx="{xx:.1f}" cy="{yy:.1f}" r="{3.3 if (is_m or is_19) else 2.5}" fill="{fc}" stroke="{sc}" stroke-width="1.2"/>')
     p.append(f'<text x="{rx0+(14/23)*rw+12:.1f}" y="{b2y+bh-((ent_mean[14]-0.42)/0.62)*bh+10:.1f}" font-size="9.8" font-weight="600" fill="{PLUM_6}">L14: 0.545</text>')
 
-    b3y, bh3 = 290, 74
+    b3y, bh3 = 302, 76
     draw_band(b3y, bh3, "Frame-0 Anchor Mass (%)", [(0, "0"), (25, "25"), (50, "50")], 0.0, 56.0, show_x=True)
     for l in range(24):
         xx, yy = rx0 + (l / 23) * rw, b3y + bh3 - (f0_arr[l] / 56.0) * bh3
