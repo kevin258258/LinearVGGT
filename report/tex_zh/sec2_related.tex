@@ -1,0 +1,11 @@
+\section{相关工作}
+\label{sec:related}
+
+\paragraph{前馈三维重建与 VGGT 推理加速。}
+经典增量式 SfM~\cite{schoenberger2016sfm} 与学习式 SLAM 系统（如 DROID-SLAM~\cite{teed2021droid}、MASt3R-SLAM~\cite{murai2025mast3rslam}、VGGT-SLAM~\cite{maggio2025vggtslam}）借助局部窗口与后端位姿图优化支持长轨迹建图，但底层前馈主干的二次复杂度仍限制单窗视野。自 VGGT~\cite{wang2025vggt} 确立交替帧内/全局注意力范式以来，近期涌现出多条 VGGT 推理加速路线：FastVGGT~\cite{fastvggt2025} 采用免训练 Token 合并在千帧序列实现约 $4\times$ 提速；Faster VGGT~\cite{blocksparsevggt2025} 对全部全局层施加免训练块稀疏并实现约 $3\text{--}4\times$ 加速；AVGGT~\cite{avggt2025} 观察到层间功能差异，将浅层转为帧内注意力并对中深层执行均匀网格键值降采样（800 帧约 $8\text{--}10\times$）；FlashVGGT~\cite{flashvggt2025} 则通过帧描述符压缩与分块递归改写单次全全局范式。与直接弃用浅层跨帧交互或对全部 24 层施加同质稀疏不同，本文依据 SVD 有效秩定量划分低秩与高秩层，并分别匹配闭式线性记忆与细粒度块稀疏算子，在完整保留单次双向全全局范式的同时实现更高的长序列加速比。
+
+\paragraph{Delta Rule 与预训练注意力线性化。}
+早期加性线性注意力（如 ELU+1~\cite{katharopoulos2020linear}、Hedgehog~\cite{zhang2024hedgehog}、PolaFormer~\cite{meng2025polaformer}）依赖 Hebbian 外积累加聚合键值记忆，在多视角重复背景上极易因键向量碰撞而淹没稀疏几何地标。在因果语言模型领域，DeltaNet~\cite{yang2024deltanet} 与 Gated DeltaNet~\cite{yang2025gateddeltanet} 引入纠错式 Delta Rule 进行单步在线梯度更新以缓解键碰撞；MesaNet~\cite{vonoswald2026mesanet} 进一步对因果前缀岭回归采用多步共轭梯度（CG）迭代求解，并辅以指数遗忘门、因果一维短卷积与逐头 RMSNorm。上述方法均面向单向因果序列，受限于顺序依赖而难以直接保持多视角置换不变性。与此同时，LoLCATs~\cite{zhang2024lolcats} 与 HALO~\cite{halo2026} 表明，借助“注意力迁移 + 轻量低秩微调”的两阶段蒸馏，可以极低成本将预训练 Transformer 转化为次二次或混合模型。本文首次将纠错式 Delta Rule 推广至无序双向三维集合，推导出无须递归与迭代的单步全局闭式解，并将其与参数高效的两阶段无标注蒸馏深度结合。
+
+\paragraph{稀疏注意力与硬件对齐算子。}
+理论上的稀疏计算量并不自动等价于现代 GPU 上的真实墙钟加速。DeepSeek NSA~\cite{yuan2025nsa} 强调稀疏模式必须与 GPU 块级连续访存及 Tensor Core 算术强度协同设计，通过融合块压缩、块选择与滑动窗口并配合定制 Triton 核在长上下文中实现显著墙钟提速；DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 与 MiniMax MSA2~\cite{msa22026} 进一步采用解耦索引分支 KL 蒸馏、恒定键值预算与未选块压缩尾块，以极低路由代价维持长程信息完整。本文借鉴这一算法与硬件协同思想，针对多视角视觉的二维空间局部性引入二维 Hilbert 分块与包围盒上界路由，并设计与 Ampere 内存层级匹配的融合 Triton 算子栈。

@@ -1,0 +1,61 @@
+\section{VGGT 全局注意力的实证剖析与频谱结构}
+\label{sec:analysis}
+
+在设计加速方案之前，我们首先系统评估原版 VGGT-1B 相对于经典 SfM 的能力边界与硬件计算瓶颈，进而深入剖析其 24 层跨视角全局注意力的内部频谱规律，为非对称次二次架构建立实证依据。
+
+\subsection{基线系统表现与二次计算瓶颈}
+\label{sec:part_a_diag}
+
+\paragraph{架构概览与评测协议。}
+给定 $N$ 张输入图像，VGGT-1B 先由 DINOv2 编码器提取每帧的图像块特征，并附加 1 个相机 Token 与 4 个寄存器 Token（在 $392\times 518$ 分辨率下单帧共 $P=1{,}041$ 个 Token）。随后特征进入由 24 组交替帧内与跨视角全局注意力组成的聚合器，最后经相机头与 DPT 头输出位姿、深度与三维点云。我们在 TUM RGB-D 与 7-Scenes~\cite{sturm2012tum} 上选取七组代表性配置，覆盖常规室内场景、长序列闭环（$N=32/100/200$）、极端弱纹理白墙及动态行人干扰。由于单目重建存在全局尺度与刚体坐标系自由度，所有预测相机中心均经 Umeyama 算法进行统一 $\mathrm{Sim}(3)$ 对齐，再同时衡量相机位姿（ATE RMSE、绝对旋转均值 Rot、相对位姿综合 AUC@5/15/30）与三维点云几何误差（单向精度 Acc、双向均值 Chamfer Distance，简称 CD）。
+
+\begin{table}[t]
+  \centering
+  \caption{经典 COLMAP 与预训练 VGGT-1B 在七组基准上的系统对比（格式为 COLMAP / VGGT-1B，统一 $\mathrm{Sim}(3)$ 对齐；TUM Long Office 200 帧仅测试 VGGT-1B，耗时测于 NVIDIA H20，加粗表示较优）。}
+  \label{tab:baseline_sfm}
+  \renewcommand{\arraystretch}{1.15}
+  \setlength{\tabcolsep}{3.6pt}
+  \footnotesize
+  \begin{tabular}{@{}lrrrrrrr@{}}
+    \toprule
+    基准场景（视图数） & 注册率 (\%$\uparrow$) & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 (\%$\uparrow$) & AUC@30 (\%$\uparrow$) & CD (cm$\downarrow$) & 耗时 (s$\downarrow$) \\
+    \midrule
+    7-Scenes Heads (32)       & 53.1 / \textbf{100.0} & 2.15 / \textbf{1.62} & 2.66 / \textbf{2.36} & 27.67 / \textbf{38.66} & 85.78 / \textbf{89.23} & 10.50 / \textbf{2.26}  & 1.71 / 2.61 \\
+    TUM Desk (32)             & 93.8 / \textbf{100.0} & 2.69 / \textbf{1.92} & 1.70 / \textbf{1.41} & 49.35 / \textbf{53.14} & 90.30 / \textbf{91.47} & 7.75 / \textbf{6.32}   & 1.92 / 2.62 \\
+    TUM Long Office (32)      & 31.3 / \textbf{100.0} & \textbf{2.25} / 3.04 & 1.33 / \textbf{0.81} & 67.43 / \textbf{71.93} & 94.57 / \textbf{95.17} & 25.37 / \textbf{11.07} & 1.70 / 2.61 \\
+    TUM Long Office (100)     & 100.0 / 100.0         & \textbf{3.15} / 3.34 & 1.11 / \textbf{0.79} & 67.14 / \textbf{71.11} & 94.48 / \textbf{94.79} & \textbf{8.29} / 11.04  & 11.14 / 16.11 \\
+    TUM Long Office (200)     & \textbf{100.0}        & \textbf{3.68}        & \textbf{0.78}        & \textbf{70.16}         & \textbf{94.43}         & \textbf{10.90}         & 56.10 \\
+    TUM No-Texture (32)       & 0.0 / \textbf{100.0}  & 失败 / \textbf{1.72} & 失败 / 5.22          & --- / \textbf{31.00}   & --- / \textbf{84.86}   & --- / \textbf{5.77}    & 1.22 / 2.62 \\
+    TUM Dynamic Walking (32)  & 100.0 / 100.0         & 1.85 / \textbf{1.50} & 0.96 / \textbf{0.64} & 44.34 / \textbf{49.18} & 86.87 / \textbf{88.77} & 109.91 / \textbf{15.02}& 5.69 / 2.60 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{精度边界与二次算力墙。}
+表~\ref{tab:baseline_sfm} 清晰揭示了两种范式的代际差异。COLMAP 严重依赖纹理与静物假设：在稀疏大基线 Long Office（32 帧）中仅注册 $31.3\%$ 视角，在白墙弱纹理场景中完全崩溃（$0\%$ 注册），而在动态行人场景下产生大量前景漂浮点云（CD 高达 $109.91\;\mathrm{cm}$）。相比之下，VGGT-1B 在全部七组场景均实现 $100\%$ 稳定注册，并显著抑制动态前景干扰（退化案例轨迹对比见附录~\ref{app:kernels}）。然而，逐模块 CUDA 计时表明其计算开销存在极端失衡：在 H20 GPU 上，推理总耗时严格服从二次规律 $T(N) = 40.70\,N + 1.212\,N^2\;(\mathrm{ms})$，当 $N>34$ 时，24 层全局注意力即超越 DINOv2、帧内注意力与 DPT 头全部线性模块之和；至 $N=256$ 时全局注意力占比已达 $90.5\%$；在 A800 上扩展至 $N=1{,}000$ 帧（104 万 Token）时，单次推理长达 $757.9\;\mathrm{s}$，其中全局注意力独占 $96.2\%$（$728.8\;\mathrm{s}$）。因此，加速 VGGT 的核心矛盾高度集中于 24 层跨视角全局注意力。
+
+\subsection{全局注意力层的三阶段频谱分化}
+\label{sec:spectral_discovery}
+
+线性注意力本质上以低秩特征内积近似原始 $L\times L$ Softmax 矩阵 $A = \mathrm{softmax}(QK^\top/\sqrt{d})$。为定量判别哪些层适合低秩线性压缩、哪些层必须保留精细逐点交互，我们在多视角室内场景上提取 VGGT-1B 全部 24 层（每层 16 头）的全局注意力子矩阵 $A^{(l,h)} \in \mathbb{R}^{1024\times L}$ 进行奇异值分解 $A^{(l,h)}=U\Sigma V^\top$，度量四项指标：奇异值有效秩 $\mathrm{eRank}=\exp(-\sum_k p_k\ln p_k)$（$p_k=\sigma_k/\sum_j\sigma_j$）、$90\%$ 能量截断秩 $r_{90}$、归一化香农熵 $H_i = -\sum_j A_{ij}\ln A_{ij}/\ln L$，以及非首帧 Token 投向第 0 帧的注意力总质量（Frame-0 Mass）。结果如图~\ref{fig:spectral} 所示，24 层全局注意力自然分化为三个功能截然不同的区间：
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/paper_fig_spectral.pdf}
+  \caption{VGGT-1B 全部 24 层全局注意力的频谱与路由画像（跨场景与多头均值）。浅蓝底色标示高秩极线瓶颈层（L10--L16），浅橙底色标示深层首帧锚定层（L19）。}
+  \label{fig:spectral}
+\end{figure}
+
+\paragraph{浅层全局注意力（L00--L09）。}
+在网络前 10 层，注意力分布高度弥散，归一化熵普遍维持在 $0.86\text{--}0.99$，有效秩处于低中水平（L00/L01 的 $r_{90}<3$），Top-16 概率质量低于 $7\%$。此阶段视觉特征尚处于从二维语义向三维几何过渡的初期，全局注意力主要执行宽泛的场景级上下文汇聚，并未形成尖锐的逐点跨视角对应。
+
+\paragraph{中层高秩极线瓶颈（L10--L16）。}
+进入第 10 层后，注意力结构发生显著相变：SVD 有效秩急剧抬升并于 L14 达到全网峰值（$\mathrm{eRank}=379.4$，$r_{90}=189.7$），归一化熵同步骤降至 $0.545$，仅前 16 个键值 Token 即可汇聚高达 $46.5\%$ 的注意力质量。这表明中层全局注意力是全网真正建立跨视角精确极线对应与多视角几何对齐的核心瓶颈——高有效秩意味着低秩核函数必然在此丢失关键匹配信息，而极低的熵值则恰恰说明其高度稀疏、天然适配细粒度块稀疏路由。
+
+\paragraph{深层全局注意力与首帧锚定枢纽（L17--L23）。}
+自 L17 起，有效秩迅速回落至个位数（$r_{90}\approx 1\text{--}2$），注意力重新趋于高熵平滑，说明多视角几何表示已基本对齐，深层仅做全局微调。然而，图~\ref{fig:spectral}(c) 揭示了一个容易被单凭秩诊断忽略的关键例外：在 L19 层，非首帧投向第 0 帧的注意力质量飙升至全网最高的 $47.9\%$。由于 VGGT 以首帧定义全局世界坐标系，L19 承担着将全部视角稳固锚定至参考帧的关键枢纽功能。
+
+\subsection{对混合次二次设计的启示}
+\label{sec:spectral_implication}
+
+上述频谱分析直接确立了非对称 16/8 拆分原则：将 16 个低秩弥散层（L00--L09、L17--L18、L20--L23）交由线性复杂度的关联记忆算子处理，将 7 个高秩极线层与 1 个首帧锚定层（L10--L16、L19）交由精确细粒度稀疏注意力处理。为检验该划分的因果必要性，我们在严格控制相同 5 层精确注意力预算与相同线性核/微调配置的条件下，对比了按频谱保留中层瓶颈（L11--L15）、传统等距放置与逆向保留首尾层三种策略（见表~\ref{tab:ablation_summary}）。在 200 帧长闭环场景上，频谱选层保持 $86.68\%$ 的 AUC@30，而等距选层与逆向选层分别崩塌至 $10.75\%$ 与 $5.31\%$——仅频谱选层一项即贡献 $+75.93\;\mathrm{pp}$ 的精度跃升；进一步补入过渡肩层 L10/L16 与首帧锚定层 L19 后，轨迹误差再降 $61.9\%$。这从第一性原理上排除了均匀混排或一刀切替换的可行性。
