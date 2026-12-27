@@ -124,20 +124,24 @@ hf_hub_download(repo_id='facebook/VGGT-1B', filename='model.pt', local_dir='chec
 
 ## 5. Reproduction Commands (Rubric R1)
 
+> For an idiot-proof, step-by-step Chinese reproduction walkthrough (including dataset download URLs, GPU-VRAM tiers, expected outputs, and troubleshooting FAQ), see **[`REPRODUCE.md`](REPRODUCE.md)**.
+
 ### 5.1 Zero-Training v3/v4 Flagship Evaluation & $N=32\to 1{,}000$ Scaling Benchmark
 ```bash
 # 1) Full 7-scene x 8-metric zero-cherry-pick evaluation (Flagship K=528, Triton v4 BM=128)
 python3 scripts/eval_full_7scenes_unbiased.py \
   --vggt-ckpt checkpoints/VGGT-1B/model.pt \
   --hybrid-ckpt weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt \
-  --sparse-density 1.0 --k-max 528 --use-cmp-tail \
+  --density 1.0 --k-max 528 \
+  --baseline-json outputs/eval_v3/baseline_vggt_a800_7scenes.json \
   --out-json outputs/eval_v3/repro_v4_k528.json
 
 # 2) Same single checkpoint in Fast K=400 mode (zero retraining!)
 python3 scripts/eval_full_7scenes_unbiased.py \
   --vggt-ckpt checkpoints/VGGT-1B/model.pt \
   --hybrid-ckpt weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt \
-  --sparse-density 1.0 --k-max 400 --use-cmp-tail \
+  --density 1.0 --k-max 400 \
+  --baseline-json outputs/eval_v3/baseline_vggt_a800_7scenes.json \
   --out-json outputs/eval_v3/repro_v4_k400.json
 
 # 3) A800-80GB End-to-End Scaling Benchmark up to N=1,000 (1.04M tokens, includes bit-exact verification)
@@ -154,25 +158,29 @@ python3 scripts/analyze_global_attn_rank.py --ckpt checkpoints/VGGT-1B/model.pt 
 
 # Stage 1A: Multi-length (N=12..36) 16L Bidirectional Mesa-256 Attention Transfer (~11.9 min)
 python3 scripts/train_stage1_mesanet_multilen.py \
-  --ckpt checkpoints/VGGT-1B/model.pt --feat-dim 256 --steps 350 \
-  --out weights/v3_spectral_mesa_msa2/stage1_mesa256_multilen.pt
+  --vggt-ckpt checkpoints/VGGT-1B/model.pt --feat-dim 256 --rope-mode full --steps 350 \
+  --out-ckpt weights/v3_spectral_mesa_msa2/stage1_mesa256_multilen.pt
 
 # Stage 1B: 8L G=16 Box-MSA2/DSA KL-Divergence Indexer Distillation (~3.5 min)
 python3 scripts/train_stage1_msa2_kl.py \
-  --ckpt checkpoints/VGGT-1B/model.pt --num-groups 16 --steps 200 \
-  --out-dir outputs/eval_v3/stage1_msa2_kl_g16_box
+  --vggt-ckpt checkpoints/VGGT-1B/model.pt --num-groups 16 --steps 200 \
+  --output-dir outputs/eval_v3/stage1_msa2_kl_g16_box
 
 # Stage 2: Surgical Gentle Decoupled Hybrid Distillation (detached indexer, LoRA r=8, ~93.7 min)
-python3 scripts/train_stage2_spectral_hybrid.py \
-  --ckpt checkpoints/VGGT-1B/model.pt \
-  --mesa-ckpt weights/v3_spectral_mesa_msa2/stage1_mesa256_multilen.pt \
-  --msa2-ckpt weights/v3_spectral_mesa_msa2/msa2_indexer_best.pt \
-  --feat-dim 256 --num-groups 16 --lora-rank 8 --steps 225 --lr 4e-5 --mesa-lr 6e-5 --use-cmp-tail
+PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python3 scripts/train_stage2_spectral_hybrid.py \
+  --vggt-ckpt checkpoints/VGGT-1B/model.pt \
+  --mesa-stage1-ckpt weights/v3_spectral_mesa_msa2/stage1_mesa256_multilen.pt \
+  --msa2-indexer-ckpt weights/v3_spectral_mesa_msa2/msa2_indexer_best.pt \
+  --feat-dim 256 --rope-mode full --msa2-groups 16 --sparse-density 0.25 --k-max 528 \
+  --enable-sparse-in-train --lora-rank 8 --lora-alpha 16.0 --grad-checkpoint \
+  --steps 225 --lr 4e-5 --mesa-lr-mult 1.5 --output-dir outputs/stage2_repro
 
-# Regenerate all v3/v4 publication figures & recompile Chinese XeLaTeX report
-python3 scripts/plot_v3_results.py
+# Regenerate all publication figures, XeLaTeX report, and 12-slide defense deck
+python3 scripts/generate_editorial_diagrams.py
+python3 scripts/plot_paper_figures.py
 cd report/tex_zh && xelatex -interaction=nonstopmode main.tex && xelatex -interaction=nonstopmode main.tex
-cp main.pdf ../LinearVGGT_Report_ZH.pdf
+cp main.pdf ../LinearVGGT_Report_ZH.pdf && cd ../..
+python3 scripts/build_defense_slides.py
 ```
 
 ---
@@ -186,7 +194,8 @@ cp main.pdf ../LinearVGGT_Report_ZH.pdf
 - [`src/linear_attn.py`](src/linear_attn.py), [`src/sparse_attn.py`](src/sparse_attn.py), [`src/triton_kernels.py`](src/triton_kernels.py): v1/v2/v2.1 bidirectional linear cores, covisibility frame-sparse attention, custom v2 Triton kernels, and `merge_lora_weights` inference folding.
 - [`src/datasets.py`](src/datasets.py), [`src/metrics.py`](src/metrics.py), [`src/distill_dataset.py`](src/distill_dataset.py): Unified TUM/7-Scenes loaders, Umeyama Sim(3) ATE/AUC/Chamfer evaluator, and R2-disjoint unlabeled clip sampler.
 - [`scripts/`](scripts/): Full v3/v4 training, ablation, unbiased 7-scene evaluation, $N=1{,}000$ scaling benchmark, and Swiss Editorial visualization suite (`plot_v3_results.py`, `plot_v2_results.py`, `plot_part_e_results.py`).
-- [`report/`](report/): Upgraded Swiss Editorial Chinese XeLaTeX report ([`LinearVGGT_Report_ZH.pdf`](report/LinearVGGT_Report_ZH.pdf)), 13-page Defense Slides ([`LinearVGGT_Defense_Slides.html`](report/LinearVGGT_Defense_Slides.html) / [`LinearVGGT_Defense_Slides.pdf`](report/LinearVGGT_Defense_Slides.pdf)), and 300-DPI figures ([`report/figures/`](report/figures/)).
+- [`report/`](report/): Final Chinese XeLaTeX report ([`LinearVGGT_Report_ZH.pdf`](report/LinearVGGT_Report_ZH.pdf), 18 pages), 12-slide Defense Deck ([`LinearVGGT_Defense_Slides.html`](report/LinearVGGT_Defense_Slides.html) / [`LinearVGGT_Defense_Slides.pdf`](report/LinearVGGT_Defense_Slides.pdf)), and vector figures ([`report/figures/`](report/figures/)).
+- [`REPRODUCE.md`](REPRODUCE.md): Step-by-step Chinese reproduction walkthrough (zero-training eval, VRAM-tiered scaling benchmarks, full 1.8h distillation from scratch, and troubleshooting FAQ).
 
 ### Reused Upstream Code, Theoretical References & Pretrained Weights
 - **`facebookresearch/vggt`** (`a288dd0f14786c93483e45524328726ab7b1b4ce`) & **`facebook/VGGT-1B`** (Wang et al., CVPR 2025) — frozen teacher & base architecture.
