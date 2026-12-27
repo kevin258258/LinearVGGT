@@ -1,22 +1,21 @@
 \section{实验}
 \label{sec:experiments}
 
-本节围绕三个核心问题展开验证：（1）LinearVGGT 在无删减的七组零样本基准上能否全面保持乃至超越原版 VGGT-1B 的位姿与三维几何精度？（2）在扩展至千帧（百万 Token）规模时，端到端推理延迟与显存呈现何种真实硬件缩放规律？（3）频谱选层、闭式双向 Delta 结构、块级稀疏粒度与解耦蒸馏纪律各自贡献了多少收益？
+本节系统检验 LinearVGGT 的多视角重建精度、千帧级硬件缩放效率以及各项核心设计的真实贡献。全部零样本精度对比均遵循无删减、零挑数据原则，在同一张 NVIDIA A800-80GB GPU（BF16 精度、统一输入分辨率 $392\times 518$）上针对完整未改动的 \code{VGGT.forward()}（含 DINOv2、24 层帧内注意力、24 层全局注意力与全部预测头）端到端实测。
 
 \subsection{实验设置}
 \label{sec:exp_setup}
 
-\paragraph{评测基准与严格零泄露划分。}
-零样本评测涵盖 TUM RGB-D 与 7-Scenes~\cite{sturm2012tum} 共七组标准配置：7-Scenes Heads（32 帧）、TUM Desk（32 帧）、TUM Long Office 序列缩放组（32 / 100 / 200 帧）、极端弱纹理 TUM No-Texture（32 帧）及强动态干扰 TUM Dynamic Walking（32 帧）。无标注蒸馏语料仅取自与上述场景完全物理隔离的其他公开室内序列（4,080 帧训练、641 帧验证，不含任何位姿与深度真值）。所有精度对比与千帧缩放测速均在同一张 NVIDIA A800-80GB GPU（BF16 精度、统一输入分辨率 $392\times 518$）上针对完整未改动的 \code{VGGT.forward()} 端到端实测。同一组 44.6\,MB 增量权重无需重新训练即可在推理时灵活切换标准档（$K=528$）与极速档（$K=400$）。
+零样本评测完整覆盖第~\ref{sec:part_a_diag} 节建立的 TUM RGB-D 与 7-Scenes~\cite{sturm2012tum} 全部七组基准配置：7-Scenes Heads（32 帧）、TUM Desk（32 帧）、TUM Long Office 序列缩放组（32 / 100 / 200 帧）、极端无纹理白墙 TUM No-Texture（32 帧）与强动态行人 TUM Dynamic Walking（32 帧）。无标注蒸馏语料与上述七组评测场景保持 $100\%$ 物理隔离且不含任何真值标签。LinearVGGT 仅保存一组 $44.6\;\mathrm{MB}$ 增量权重，无需重新训练即可在推理期按需切换标准预算档（$K=528$）与极速预算档（$K=400$）。
 
 \subsection{多视角重建质量评估}
 \label{sec:exp_quality}
 
-表~\ref{tab:main_7scenes} 与图~\ref{fig:main_7scenes} 完整汇报了原版 VGGT-1B 与 LinearVGGT（标准档 $K=528$）在全部七组零样本基准上的位姿与三维点云重建指标，并在底部汇总七场景无加权均值。实验结果呈现三项清晰结论：
+表~\ref{tab:main_7scenes} 与图~\ref{fig:main_7scenes} 无删减汇报了原版 VGGT-1B 与 LinearVGGT（标准档 $K=528$）在全部七组零样本基准上的位姿与稠密三维点云指标，并在表底汇总七场景无加权均值。
 
 \begin{table}[t]
   \centering
-  \caption{全部七组官方零样本基准的完整对比（同卡 A800-80GB）。括号内给出相对原版 VGGT-1B 的差值 $\Delta = \text{Ours} - \text{VGGT}$，加粗表示持平或优于原版；底部为七场景无加权均值（Ours vs. VGGT）。}
+  \caption{全部七组官方零样本基准的完整对比（同卡 A800-80GB）。括号内给出相对原版 VGGT-1B 的差值 $\Delta = \text{Ours} - \text{VGGT}$，加粗表示持平或优于原版；底部汇总七场景无加权均值（Ours / VGGT）。}
   \label{tab:main_7scenes}
   \renewcommand{\arraystretch}{1.18}
   \setlength{\tabcolsep}{3.0pt}
@@ -42,24 +41,24 @@
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../figures/paper_fig_7scenes.pdf}
-  \caption{全部七组零样本基准的相对位姿 AUC@30 与三维 Chamfer 距离对比。所有场景的 AUC@30 差距均控制在 $0.58\;\mathrm{pp}$ 以内，4/7 场景的三维重建误差低于原版 VGGT-1B。}
+  \caption{全部七组零样本基准的相对位姿 AUC@30 与三维 Chamfer 距离对比。全部场景的 AUC@30 差距均控制在 $0.58\;\mathrm{pp}$ 以内，4/7 场景的三维重建误差优于原版 VGGT-1B。}
   \label{fig:main_7scenes}
 \end{figure}
 
-\paragraph{整体精度持平并反超原版。}
-在七组场景的无加权均值上，LinearVGGT 在相机绝对轨迹误差（$3.61$ vs. $3.69\;\mathrm{cm}$）、旋转误差（$2.50^\circ$ vs. $2.59^\circ$）与三维点云 Chamfer 距离（$10.31$ vs. $10.67\;\mathrm{cm}$）三项核心几何指标上均优于原版 VGGT-1B，平均 AUC@30 仅低 $0.08\;\mathrm{pp}$。值得注意的是，在最严苛的弱纹理白墙场景（TUM No-Texture）中，早期加性线性注意力因背景键碰撞发生严重漂移，而本文依靠逆 Gram 白化与恒定预算块稀疏，在标准档下有 7/8 指标超越原版（ATE 降低 $1.25\;\mathrm{cm}$，CD 降低 $1.27\;\mathrm{cm}$），切换至极速档 $K=400$ 时更在全部 8 项指标上全面优于原版（ATE $10.13\;\mathrm{cm}$，Rot $9.97^\circ$，AUC@30 $75.14\%$，CD $9.55\;\mathrm{cm}$）。
+\paragraph{七场景整体几何精度持平并反超原版，弱纹理白墙实现本质突破。}
+在七组官方基准的无加权均值上，LinearVGGT 在相机绝对轨迹误差（$3.61$ vs. $3.69\;\mathrm{cm}$）、旋转误差（$2.50^\circ$ vs. $2.59^\circ$）以及三维点云 Chamfer 距离（$10.31$ vs. $10.67\;\mathrm{cm}$）三项核心几何指标上均优于原版全稠密 VGGT-1B，全部七个场景的 AUC@30 差距均控制在 $0.58\;\mathrm{pp}$ 以内（均值仅差 $0.08\;\mathrm{pp}$）。尤其值得关注的是极端弱纹理场景 TUM No-Texture：早期加性线性注意力因白墙键向量严重碰撞而在此大幅退化，而本文的闭式 Bi-Delta 逆 Gram 白化恰恰在大面积重复背景中发挥最大威力——标准档 $K=528$ 在 7/8 指标上超越原版（ATE 降低 $1.25\;\mathrm{cm}$，旋转误差降低 $0.57^\circ$，AUC@30 提升 $+0.92\;\mathrm{pp}$，CD 降低 $1.27\;\mathrm{cm}$）；零重训切换至极速档 $K=400$ 时，更在全部 8 项指标上全面优于原版（ATE $10.13\;\mathrm{cm}$，Rot $9.97^\circ$，AUC@5 $18.37\%$ vs. $18.07\%$，AUC@30 $75.14\%$，CD $9.55\;\mathrm{cm}$）。
 
-\paragraph{高秩层块稀疏的近似无损性与残余边界分析。}
-在 200 帧长闭环 Long Office 上，LinearVGGT 的整体重建表现（AUC@30 $93.88\%$，CD $10.40\;\mathrm{cm}$）甚至略优于同权重的 8 层全稠密消融模型（AUC@5 $67.44\%$，CD $10.79\;\mathrm{cm}$），证实高秩极线瓶颈层的细粒度块稀疏几乎不引入精度损失。同时，完整评测也诚实暴露出两处细微边界：其一，Long Office（100/200 帧）在极严阈值 AUC@5 上较原版低 $2.56\text{--}3.21\;\mathrm{pp}$，经 8 层稠密消融验证该差距源于 16 层 Bi-Delta（$D_f=256$）对高频长程细节的微小状态容量上限；其二，Dynamic Walking 的相机位姿已完全持平并微幅反超原版（ATE $1.37\;\mathrm{cm}$，AUC@30 $90.40\%$），但因无标注蒸馏语料均为静态场景，快速移动前景边缘点云的单向精度偏高（CD $+2.82\;\mathrm{cm}$）。
+\paragraph{高秩层块稀疏的去噪效应与两处诚实残余边界。}
+在 200 帧大闭环 TUM Long Office 上，LinearVGGT 的整体重建表现（AUC@5 $67.56\%$，AUC@30 $93.88\%$，CD $10.40\;\mathrm{cm}$）不仅在三维几何上反超原版 VGGT-1B（$10.98\;\mathrm{cm}$），甚至略微胜过同权重的 8 层全稠密消融模型（AUC@5 $67.44\%$，CD $10.79\;\mathrm{cm}$）。这一看似反直觉的结果说明，2D Hilbert 块稀疏与压缩尾块不仅几乎没有造成极线匹配信息损失，还在长序列中起到了过滤远景无关背景噪点的正则化作用。与此同时，全量评测也清晰定位了仅余的两处细微边界：（1）在 Long Office（100/200 帧）的极严位姿阈值 AUC@5 上较原版低 $2.56\text{--}3.21\;\mathrm{pp}$，经 8 层稠密消融验证该差距与稀疏路由无关，而源于 16 层 Bi-Delta（$D_f=256$）对高频长程姿态细节的微小状态容量上限；（2）在 TUM Dynamic Walking 中，相机位姿已完全持平并微幅反超原版（ATE $1.37\;\mathrm{cm}$，AUC@30 $90.40\%$），但因无标注蒸馏语料均为静态室内场景，运动行人边缘点云的单向精度偏高（CD 差 $+2.82\;\mathrm{cm}$）。
 
-\subsection{千帧级推理效率与缩放分析}
+\subsection{千帧级推理效率与硬件缩放分析}
 \label{sec:exp_scaling}
 
-表~\ref{tab:scaling_1000} 与图~\ref{fig:scaling_1000} 展示了 A800-80GB 上从 $N=32$ 扩展至 $N=1{,}000$ 帧（104 万 Token）的单次全全局推理延迟、纯全局注意力加速比及峰值显存曲线。
+表~\ref{tab:scaling_1000} 与图~\ref{fig:scaling_1000} 汇总了 A800-80GB 上从 $N=32$ 扩展至 $N=1{,}000$ 帧（104 万 Token）的单次全全局推理耗时、纯 24 层全局注意力加速比与峰值显存实测结果。
 
 \begin{table}[t]
   \centering
-  \caption{NVIDIA A800-80GB 上从 32 帧到 1,000 帧的端到端与纯 24 层全局注意力加速比及显存实测。}
+  \caption{NVIDIA A800-80GB 上从 32 帧到 1,000 帧的端到端与纯 24 层全局注意力加速比及峰值显存实测。}
   \label{tab:scaling_1000}
   \renewcommand{\arraystretch}{1.16}
   \setlength{\tabcolsep}{3.6pt}
@@ -84,16 +83,16 @@
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../figures/paper_fig_scaling.pdf}
-  \caption{A800-80GB 上的千帧缩放与延迟分解。（a）端到端推理延迟随视图数线性增长；（b）千帧 Amdahl 分解与 400 帧下各优化阶段的逐级延迟及显存收益。}
+  \caption{A800-80GB 上的千帧缩放与延迟分解。（a）端到端推理延迟随视图数平滑线性增长；（b）千帧 Amdahl 分解与 400 帧下各算子与系统优化阶段的逐级延迟及峰值显存收益。}
   \label{fig:scaling_1000}
 \end{figure}
 
-随着输入视图增加，原版 VGGT-1B 呈陡峭的二次增长，而 LinearVGGT 保持平滑的近似线性扩展：在 $N=400$ 帧实现 $6.37\times\text{--}6.61\times$ 提速，在 $N=800$ 帧达到 $11.81\times\text{--}12.31\times$，在 $N=1{,}000$ 帧将单次全全局推理从 $757.9\;\mathrm{s}$ 压缩至 $55.4\;\mathrm{s}$（$13.68\times$）与 $52.1\;\mathrm{s}$（$14.54\times$），其中纯 24 层全局注意力加速比高达 $27.53\times\text{--}31.67\times$。图~\ref{fig:scaling_1000}(b) 进一步显示，在千帧规模下，我们已将全部 24 层全局注意力压低至 $23.0\text{--}26.5\;\mathrm{s}$，首次低于未改动的 DINOv2、帧内注意力与 DPT 头固定底噪（合计 $29.1\;\mathrm{s}$）；与此同时，分块低显存路由与零拷贝布局使千帧峰值显存稳定控制在 $75.6\;\mathrm{GB}$，与原版处于同一水平。与同期单次全全局加速方法相比（FastVGGT~\cite{fastvggt2025} 在千帧约 $4\times$，Faster VGGT~\cite{blocksparsevggt2025} 约 $3\text{--}4\times$，AVGGT~\cite{avggt2025} 在 800 帧约 $8\text{--}10\times$），本文方法在保持单次全全局范式与零样本精度的同时取得了更高的长序列端到端加速比。
+随着视角数从 32 帧增至 1,000 帧，原版 VGGT-1B 呈剧烈的二次膨胀，而 LinearVGGT 始终保持近乎直线的线性增长：在 $N=400$ 帧取得 $6.37\times\text{--}6.61\times$ 端到端提速，在 $N=800$ 帧达到 $11.81\times\text{--}12.31\times$，在 $N=1{,}000$ 帧（104 万 Token）将单次推理从 $757.9\;\mathrm{s}$ 大幅压缩至 $55.4\;\mathrm{s}$（$13.68\times$）与 $52.1\;\mathrm{s}$（$14.54\times$），纯 24 层全局注意力加速比高达 $27.53\times\text{--}31.67\times$。图~\ref{fig:scaling_1000}(b) 的 Amdahl 分解进一步表明，千帧下全部 24 层全局注意力已降至 $23.0\text{--}26.5\;\mathrm{s}$，首次低于未改动的 DINOv2、帧内注意力与 DPT 头合计固定开销（$29.1\;\mathrm{s}$），说明全局注意力瓶颈已被实质性攻克。同时，得益于分块流式路由与零拷贝布局，千帧峰值显存稳定控制在 $75.6\;\mathrm{GB}$，与原版处于同一量级。横向对比同期保持单次全全局范式的 VGGT 加速工作——FastVGGT~\cite{fastvggt2025}（千帧约 $4\times$）、Faster VGGT~\cite{blocksparsevggt2025}（约 $3\text{--}4\times$）与 AVGGT~\cite{avggt2025}（800 帧约 $8\text{--}10\times$）——本文在严格保留单次全全局架构与零样本重建质量的同时实现了更领先的长序列加速比。
 
 \subsection{消融实验}
 \label{sec:exp_ablation}
 
-为厘清每一项架构与训练决策的真实贡献，图~\ref{fig:ablation} 与表~\ref{tab:ablation_summary} 汇总了四个维度的受控消融实验结果。
+为定量剥离每一项设计选择的独立贡献，图~\ref{fig:ablation} 与表~\ref{tab:ablation_summary} 系统展示了四个维度的受控消融对比。
 
 \begin{figure}[t]
   \centering
@@ -129,8 +128,8 @@
   \end{tabular}
 \end{table}
 
-\paragraph{频谱选层与闭式双向 Delta 的关键设计。}
-表~\ref{tab:ablation_summary} 与图~\ref{fig:ablation}(a) 表明，逆 Gram 白化是闭式 Delta 支路成立的数学基石：移除岭求解退化为未归一化累积后，验证相对误差发散至 $290.32$；沿用因果大语言模型习惯加入逐头 RMSNorm 亦使误差恶化至 $0.4395$。在保留完整 2D RoPE、移除 RMSNorm 并引入多长度注意力迁移后，Bi-Delta 将 16 层注意力近似误差从加性线性基线（PolaFormer，$0.2385$）骤降 $7.72\times$ 至 $0.0309$（余弦相似度 $0.985$）。
+\paragraph{逆 Gram 白化、2D RoPE 与移除 RMSNorm 的决定性作用。}
+从图~\ref{fig:ablation}(a) 与表~\ref{tab:ablation_summary} 可以清晰看到闭式双向 Delta 每一项构造的精确收益：首先，移除逆 Gram 岭求解后，未归一化特征累积迅速发散至相对误差 $290.32$，印证了频次白化的数学必要性；其次，沿用因果大语言模型习惯附加逐头 RMSNorm 会破坏闭式岭回归的精确幅值比例，反而使误差恶化至 $0.4395$（比加性 PolaFormer 更差）；再次，在 $D_f=128$ 下，保留完整 2D RoPE（$0.0533$）显著优于去除位置编码（$0.0729$）与门控 RoPE（$0.0605$），证实二维空间旋转几何在低秩全局融合中同样不可或缺；最终引入多长度注意力迁移并扩维至 $D_f=256$，将验证相对误差压至 $0.0309$（余弦相似度 $0.985$），较加性线性基线 PolaFormer（$0.2385$）直降 $7.72\times$。
 
-\paragraph{空间块稀疏粒度、逐头路由与蒸馏纪律。}
-如图~\ref{fig:ablation}(b) 所示，采用帧级共视稀疏虽然同样可将复杂度压至线性，但在 200 帧长闭环上轨迹误差退化至 $6.85\;\mathrm{cm}$、三维误差升至 $16.43\;\mathrm{cm}$；转为 64-token 二维 Hilbert 块稀疏并将路由从 4 组共享扩展至匹配原版 MHA 的 16 头独立包围盒路由后，零阶段二微调下的极严 AUC@5 即净增 $+29.6\;\mathrm{pp}$，最终方案在 200 帧上较帧级稀疏将 ATE 降低 $38.8\%$、CD 降低 $36.7\%$ 且延迟更低。最后，在阶段二端到端精调中，直接截断未选尾块并施加较大 LoRA 秩会在纹理场景过拟合，导致弱纹理白墙彻底失效；保留压缩尾块、阻断索引分支梯度并采用轻量低学习率微调，是稳定兼顾长序列闭环与弱纹理泛化的必要前提。
+\paragraph{空间块稀疏粒度、逐头独立路由与解耦蒸馏纪律。}
+图~\ref{fig:ablation}(b) 直观展示了 200 帧长闭环 Long Office 上的精度--延迟 Pareto 演进前沿：基于加性线性核与帧级共视稀疏的基线虽然能够将延迟降至 $9.3\text{--}10.4\;\mathrm{s}$，却因 1,041-token 整帧粒度过粗付出沉重精度代价（$k=48$ 时 ATE 退化至 $6.85\;\mathrm{cm}$、CD 恶化至 $16.43\;\mathrm{cm}$；$k=32$ 时 ATE 进一步恶化至 $9.97\;\mathrm{cm}$）。转为二维 Hilbert 64-token 块稀疏后，将路由分组从 4 组共享升级为匹配原版 MHA 的 16 头独立包围盒路由，即便在零阶段二微调下即令极严 AUC@5 暴增 $+29.6\;\mathrm{pp}$（$23.7\% \to 53.3\%$）；最终方案将整条 Pareto 前沿大幅推向左下方，相比帧级稀疏在 200 帧上将 ATE 降低 $38.8\%$、CD 降低 $36.7\%$ 且速度更快。此外，阶段二消融表明，截断未选尾块并施加较大 LoRA 秩（$r=32$）会在纹理场景上过度适应，致使弱纹理白墙彻底失效（ATE 飙升至约 $50\;\mathrm{cm}$）；唯有同时坚持保留压缩尾块、阻断索引路由梯度与轻量低学习率微调，方能稳定兼顾长闭环精度与跨场景零样本泛化。

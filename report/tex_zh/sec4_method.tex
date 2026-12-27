@@ -1,130 +1,113 @@
 \section{方法}
 \label{sec:method}
 
-受第~\ref{sec:analysis} 节频谱发现引导，本文提出 \textbf{LinearVGGT}，在保持 VGGT 原生 DINOv2 编码器、24 层帧内注意力及全部预测头结构不变的前提下，将 24 层全局注意力替换为非对称双路次二次算子，并通过两阶段无标注蒸馏与硬件对齐融合内核实现高精度千帧加速。
+在第~\ref{sec:analysis} 节的激活解剖指导下，本文提出非对称混合次二次框架 \textbf{LinearVGGT}。我们完整保留 VGGT-1B 原生的 DINOv2 视觉编码器、24 层帧内注意力及相机/深度/点云预测头，仅将 24 层跨视角全局注意力替换为双路严格线性复杂度的次二次算子，并结合参数高效的两阶段零泄露无标注蒸馏与硬件对齐融合算子栈，实现千帧级高精度单次全全局三维重建。
 
-\subsection{整体框架}
+\subsection{整体双路框架}
 \label{sec:method_overview}
 
-记多视角展平后的输入隐状态为 $X \in \mathbb{R}^{L\times D}$（$L = N\cdot P$），经冻结线性投影、QK-Norm 与二维旋转位置编码（2D RoPE）得到每个注意力头的查询、键与值 $Q, K, V \in \mathbb{R}^{L\times d}$（VGGT-1B 共 $H=16$ 头，$d=64$）。如图~\ref{fig:arch} 所示，LinearVGGT 将 16 个低秩弥散层替换为\textbf{闭式双向 Delta 注意力（Bi-Delta）}，将 8 个高秩极线与首帧锚定层替换为\textbf{二维局部块稀疏注意力}。两条支路均具备严格渐近 $O(L)=O(N)$ 复杂度，并保留完整的单次双向全全局信息流。
+记展平后的多视角序列隐状态为 $X \in \mathbb{R}^{L\times D}$（$L = N\cdot P$），经冻结线性投影、QK-Norm 与二维旋转位置编码（2D RoPE）得到每个注意力头的查询、键与值 $Q, K, V \in \mathbb{R}^{L\times d}$（VGGT-1B 共 $H=16$ 头，$d=64$）。如图~\ref{fig:arch} 所示，LinearVGGT 依据频谱分工构建两条互补的 $O(N)$ 通道：（1）16 个低秩弥散层采用原创的\textbf{闭式双向 Delta 注意力（Bi-Delta）}，以单步逆 Gram 岭白化消除重复背景键碰撞；（2）8 个高秩极线与首帧锚定层采用\textbf{二维 Hilbert 块稀疏注意力（Box-MSA2 / DSA）}，以 64-token 空间紧凑分块、逐头包围盒路由、恒定精确键值预算与压缩尾块保留精细三维点对应。两条支路均严格保持多视角无序双向全连接语义，无需任何滑动窗口截断或顺序因果近似。
 
 \begin{figure}[t]
   \centering
-  \begin{tikzpicture}[
-    font=\footnotesize,
-    >=Stealth,
-    box/.style={draw=RuleGray, line width=0.65pt, rounded corners=2pt, align=center, inner sep=4.5pt},
-    tealbox/.style={box, draw=TealLine, fill=SoftTeal, text width=5.9cm},
-    steelbox/.style={box, draw=SteelLine, fill=SoftSteel, text width=5.9cm},
-    amberbox/.style={box, draw=RuleGray!80, fill=SoftAmber, text width=3.0cm},
-    arrow/.style={->, line width=0.7pt, draw=RuleGray}
-  ]
-    % Input
-    \node[box, fill=RowShade, text width=2.0cm, minimum height=1.25cm] (in)
-      {\textbf{多视角序列}\\$N$ 帧 ($L=NP$)\\{\scriptsize 冻结 DINOv2}};
-
-    % Branch A: 16 Low-Rank
-    \node[tealbox, right=0.80cm of in, yshift=0.95cm] (b1)
-      {\textbf{16 个低秩弥散层}（L00--09, L17--18, L20--23）\\
-       \textbf{闭式双向 Delta 注意力（Bi-Delta）}\\
-       {\scriptsize 单步 Cholesky 逆 Gram 白化 $\cdot$ 值中心化 $\cdot$ $O(L D_f^2)$}};
-
-    % Branch B: 8 High-Rank
-    \node[steelbox, right=0.80cm of in, yshift=-0.95cm] (b2)
-      {\textbf{8 个高秩极线与锚定层}（L10--16, L19）\\
-       \textbf{二维 Hilbert 块稀疏注意力（Box-MSA2 / DSA）}\\
-       {\scriptsize 64-token 分块 $\cdot$ 逐头包围盒路由 $\cdot$ 预算 $K$ + 尾块}};
-
-    % Hardware & Distillation
-    \node[amberbox, right=0.80cm of b1, yshift=-0.95cm, minimum height=2.05cm] (out)
-      {\textbf{两阶段无标注蒸馏}\\{\scriptsize $<0.8\%$ 参数微调}\\[4pt]
-       \textbf{硬件对齐 Triton 核}\\{\scriptsize 融合访存 $\cdot$ 分块路由}\\[4pt]
-       {\scriptsize $\Rightarrow$ 千帧 $14.5\times$ 提速}};
-
-    \draw[arrow] (in.east) -- ++(0.38,0) |- (b1.west);
-    \draw[arrow] (in.east) -- ++(0.38,0) |- (b2.west);
-    \draw[arrow] (b1.east) -- ++(0.38,0) |- (out.west);
-    \draw[arrow] (b2.east) -- ++(0.38,0) |- (out.west);
-  \end{tikzpicture}
-  \caption{LinearVGGT 整体架构示意。依据 24 层频谱诊断将全局注意力拆分为 16 层闭式双向 Delta 记忆通道与 8 层二维局部块稀疏匹配通道，辅以两阶段轻量无标注蒸馏与硬件对齐融合算子。}
+  \includegraphics[width=\textwidth]{../figures/editorial_fig_architecture.pdf}
+  \caption{LinearVGGT 非对称双路架构与几何机理全景。上路（支路 A）展示闭式双向 Delta 注意力如何借助逆 Gram 白化克服 Hebbian 键碰撞，并从因果 Delta Rule 坍缩为无序三维单步 Cholesky 闭式解；下路（支路 B）展示二维 Hilbert 空间分块、16 头无 $\exp$ 包围盒路由、恒定精确块与压缩尾块协同接入成对查询 Triton 内核的完整数据流。}
   \label{fig:arch}
 \end{figure}
 
-\subsection{面向低秩弥散层的闭式双向 Delta 注意力}
+\subsection{面向低秩弥散层的闭式双向 Delta 注意力（Bi-Delta）}
 \label{sec:bi_delta}
 
-\paragraph{从 Hebbian 碰撞到无序三维的 Delta Rule 闭式解。}
-传统加性线性注意力采用 Hebbian 规则 $S = \sum_{j=1}^L \phi(K_j) V_j^\top$ 聚合全局记忆。然而在多视角三维重建中，墙面、地板等大面积重复背景跨数百帧持续出现，其高度共线的键向量在线性累加中迅速占据主导，淹没稀疏的几何角点与相机锚点，导致弱纹理与长序列场景出现不可逾越的近似误差上限。
+\paragraph{为什么传统加性线性注意力在多视角三维场景中存在精度上限？}
+传统加性线性注意力（如 ELU+1~\cite{katharopoulos2020linear}、Hedgehog~\cite{zhang2024hedgehog}、PolaFormer~\cite{meng2025polaformer}）基于 Hebbian 外积累加构造全局记忆矩阵 $S_{\mathrm{add}} = \sum_{j=1}^L \phi(K_j) V_j^\top$，并通过 $O_i \propto \phi(Q_i)^\top S_{\mathrm{add}}$ 读出。这一范式在单幅图像分类中尚可接受，但在多视角三维重建中暴露出致命的\textbf{背景键碰撞（Key Collision）}缺陷：当相机围绕房间拍摄数十至数百帧时，单调白墙、地板或桌面占据每帧的大片像素，产生 $M \gg 1$ 个方向高度共线的冗余背景键向量 $\phi(K_j) \approx \bm{u}_{\mathrm{bg}}$。在加性累加中，背景记忆被线性放大 $M$ 倍：
+\begin{equation}
+  S_{\mathrm{add}} \approx M\,\bm{u}_{\mathrm{bg}}\bm{v}_{\mathrm{bg}}^\top + \sum_{r \in \mathcal{R}} \phi(K_r) V_r^\top,
+\end{equation}
+导致特征空间的主奇异方向完全被重复墙面垄断，而对相机定位与几何三角化至关重要的稀疏角点、物体边缘及相机锚点（集合 $\mathcal{R}$）被严重淹没（如图~\ref{fig:arch} 支路 A 左图所示）。这正是我们在消融实验中观察到加性线性核（PolaFormer）在 16 个低秩层上遭遇 $0.2385$ 验证误差瓶颈、并在弱纹理白墙场景下明显退化的根本原因。
 
-纠错式 Delta Rule~\cite{yang2024deltanet,yang2025gateddeltanet} 通过最小化加权关联重构误差来克服键碰撞：
+\paragraph{从因果 Delta Rule 到无序多视角三维的单步闭式固定点。}
+在关联记忆理论与近期大语言模型研究中，纠错式 \textbf{Delta Rule}~\cite{yang2024deltanet,yang2025gateddeltanet} 通过最小化加权平方重构误差而非简单外积累加来解决键碰撞问题：
 \begin{equation}
   \label{eq:delta_obj}
   \min_{S \in \mathbb{R}^{D_f \times d}} \;
-  \frac{1}{L} \sum_{i=1}^{L} \beta_i \bigl\| \Phi(K_i)^\top S - V_{c,i} \bigr\|_2^2
+  \mathcal{J}(S) = \frac{1}{L} \sum_{i=1}^{L} \beta_i \bigl\| \Phi(K_i)^\top S - V_{c,i} \bigr\|_2^2
   + \bigl\| \Lambda_h(L)^{1/2} S \bigr\|_F^2.
 \end{equation}
-在因果语言模型中，由于每个时间步 $t$ 只能访问前缀 $1\dots t$，DeltaNet 退化为依赖序列顺序的单步在线梯度更新，而 MesaNet~\cite{vonoswald2026mesanet} 亦须在每个因果前缀上运行带指数遗忘的多步共轭梯度（CG）迭代，并配合因果一维短卷积与逐头 RMSNorm。我们的核心理论观察在于：\textbf{无序多视角三维全局注意力天然满足双向置换不变性}——没有因果先后顺序，全部 $L$ 个 Token 共享同一个全局目标函数~\eqref{eq:delta_obj}。因此，该优化问题的精确驻点无须任何顺序递归或迭代近似，直接坍缩为全序列共享的\textbf{单步闭式 Cholesky 线性系统解}：
+然而，大语言模型受限于自回归因果掩码（位置 $t$ 仅能访问前缀 $1\dots t$），使得现有因果 Delta 算子付出两类沉重代价：DeltaNet 与 Gated DeltaNet 只能沿一维序列顺序执行单步在线梯度更新 $S_t = \alpha_t S_{t-1} - \beta_t \phi(K_t)(\phi(K_t)^\top S_{t-1} - V_t^\top)$，强依赖视角输入顺序且每步仅为近似更新；ICLR 2026 的 MesaNet~\cite{vonoswald2026mesanet} 虽在每个前缀求解累积岭回归，但仍必须沿因果顺序维护指数遗忘门、运行多步共轭梯度（CG）迭代，并配套因果一维短卷积与逐头 RMSNorm。
+
+\textbf{本文的核心理论贡献在于揭示并利用三维多视角集合的双向置换不变性}：在 VGGT 全局注意力中不存在因果先后顺序，序列中全部 $L$ 个（乃至百万级）Token 共享同一个无序全局 Delta Rule 目标函数~\eqref{eq:delta_obj}。令 $\nabla_S \mathcal{J}(S)=0$，该凸二次目标的全局唯一最优驻点彻底摆脱了顺序递归与迭代 CG 近似，直接坍缩为全序列共享的\textbf{单步闭式 Cholesky 线性系统解（Bi-Delta）}：
 \begin{equation}
   \label{eq:bi_delta_solve}
   S^* = \left( \frac{1}{L}\Phi(K)^\top \mathrm{diag}(\bm{\beta}) \Phi(K) + \Lambda_h(L) \right)^{-1}
         \left( \frac{1}{L}\Phi(K)^\top \mathrm{diag}(\bm{\beta}) V_c \right).
 \end{equation}
-逆 Gram 矩阵自动按出现频次的倒数白化重复背景子空间，同时完好保留稀有几何地标；无论序列扩展至数十万还是上百万 Token，求解规模始终固定为 $D_f \times D_f$（$D_f=256$ 时单步 Cholesky 耗时不足 $0.15\;\mathrm{ms}$），总复杂度严格为 $O(L D_f^2) = O(N)$ 且严格满足视角置换不变性。
+从谱白化视角审视式~\eqref{eq:bi_delta_solve} 可见其优美的几何意义：若某背景方向 $\bm{u}_{\mathrm{bg}}$ 在序列中重复出现 $M$ 次，其在归一化 Gram 矩阵 $G = \frac{1}{L}\Phi(K)^\top \mathrm{diag}(\bm{\beta}) \Phi(K)$ 中的对应特征值按 $M/L$ 增长，而逆 Gram 算子 $(G+\Lambda_h)^{-1}$ 恰将其精确缩放 $\frac{1}{M/L + \lambda}$ 倍——\textbf{自动按 $1/\text{出现频次}$ 白化重复背景子空间}，使高频墙面与稀有三维角点在关联记忆中获得均衡的信噪比（图~\ref{fig:arch} 支路 A 左图）。在计算复杂度上，Gram 矩阵 $G \in \mathbb{R}^{D_f\times D_f}$ 与右端项 $M_v \in \mathbb{R}^{D_f\times d}$ 的累加耗时 $O(L D_f^2)$，随后对极小的 $256\times 256$ 对称正定矩阵执行单次 Cholesky 分解仅耗时不足 $0.15\;\mathrm{ms}$，整体复杂度严格为 $O(L D_f^2) = O(N)$ 且对输入视图排列严格置换不变。
 
-\paragraph{面向多视角几何的四项关键设计。}
-为使闭式 Delta 注意力在无需重训主干的情况下无损替代预训练 Softmax 注意力并稳定外推至千帧，我们引入四项针对性构造：
-（1）\textbf{双极 $L_2$ 归一化特征映射}：在完整保留 2D RoPE 的基础上，定义 $\Phi(x) = \mathrm{Norm}_2\bigl([\mathrm{SiLU}(z),\, \mathrm{SiLU}(-z)]\bigr) \in \mathbb{R}^{D_f}$（$z = x W + b$，$D_f=256$），保留正负内积几何并彻底移除破坏视角无序性的因果一维卷积；
-（2）\textbf{Universal Kriging 值中心化}：引入数据依赖写入门 $\beta_i = \mathrm{softplus}(x_i W_\beta + b_0)$（归一化至均值 $1$），先将值向量去加权均值 $V_c = V - \bar{\bm{v}}_\beta$ 再求解 $S^*$，避免长序列外推时岭回归将输出向零收缩；
-（3）\textbf{长度自适应对角岭正则}：令 $\Lambda_h(L) = \mathrm{diag}\bigl(\bm{\lambda}_h (L/L_0)^{\alpha_h}\bigr)$，使 Gram 矩阵条件数在从数十帧外推至千帧时保持尺度平稳；
-（4）\textbf{移除逐头 RMSNorm 与零初始化残差门控}：与因果 DeltaNet/MesaNet 普遍附加 RMSNorm 的做法相反，我们消融发现 RMSNorm 会破坏闭式岭回归的精确幅值标定，显著劣化蒸馏拟合；因此我们彻底移除 RMSNorm，采用零初始化门控输出读出：
-\begin{equation}
-  \label{eq:bi_delta_readout}
-  O = \bigl(\gamma_h \bar{\bm{v}}_\beta + \Phi(Q) S^*\bigr) \odot \bigl(1 + \tanh(\mathrm{MLP}_{\mathrm{gate}}(X))\bigr),
-\end{equation}
-使模块在初始化时即平滑对齐预训练表征分布。
+\paragraph{面向三维多视角外推的四项专属构造。}
+将闭式 Delta Rule 从理论公式落地至冻结的预训练三维骨干并稳定外推至 $N=1{,}000$ 帧，还须克服四项关键数值与几何难题：
+\begin{enumerate}
+  \item \textbf{双极 $L_2$ 归一化特征映射与完整 2D RoPE}：移除所有破坏视角无序性的因果一维短卷积，在保留完整二维旋转位置编码后的查询/键上施加可学习正交初始化线性升维 $z = xW + b$，构造对称双极特征映射 $\Phi(x) = \mathrm{Norm}_2\bigl([\mathrm{SiLU}(z),\, \mathrm{SiLU}(-z)]\bigr) \in \mathbb{R}^{D_f}$（$D_f=256$）。正负双极拆分保留了有符号点积几何，单位 $L_2$ 球面归一化确保 Gram 矩阵谱范数有界，避免 Cholesky 分解数值病态。
+  \item \textbf{Universal Kriging 值中心化}：引入数据依赖的标量写入门 $\beta_i = \mathrm{softplus}(x_i W_\beta + b_0)$（序列内归一化至均值 $1$），先计算加权全局均值 $\bar{\bm{v}}_\beta = \frac{1}{L}\sum_i \beta_i V_i$ 并对值矩阵执行中心化 $V_c = V - \bar{\bm{v}}_\beta$ 后再求解 $S^*$。这一源自地统计学 Universal Kriging 的设计具有关键外推意义：当模型从短训练窗（$N=12\text{--}36$）直接外推至数百上千帧时，未中心化的岭回归会因正则项将未见查询的输出向零收缩，而中心化回归在正则增强时自然退化为无偏全局均值 $\gamma_h \bar{\bm{v}}_\beta$，彻底消除长序列幅值衰减。
+  \item \textbf{长度自适应逐头对角岭正则}：令 $\Lambda_h(L) = \mathrm{diag}\bigl(\bm{\lambda}_h (L/L_0)^{\alpha_h}\bigr)$，其中每头每维基线正则 $\bm{\lambda}_h > 0$ 与长度幂指数 $\alpha_h \in (0, 1)$ 均在多长度阶段一蒸馏中联合学习，保证 Gram 矩阵条件数在 $N=12\to 1{,}000$ 跨度 $30\times$ 长度外推时保持稳定。
+  \item \textbf{反直觉移除 Headwise RMSNorm 与零初始化残差门控}：因果 DeltaNet 与 MesaNet 普遍在输出端附加逐头 RMSNorm 以稳定从头预训练梯度；但我们在预训练蒸馏场景中消融发现，强制 RMSNorm 会抹平闭式岭回归精确校准出的逐查询幅值差异，导致拟合相对误差由 $0.0309$ 急剧恶化至 $0.4395$。因此，我们彻底移除 RMSNorm，采用零初始化门控残差读出：
+  \begin{equation}
+    \label{eq:bi_delta_readout}
+    O = \bigl(\gamma_h \bar{\bm{v}}_\beta + \Phi(Q) S^*\bigr) \odot \bigl(1 + \tanh(\mathrm{MLP}_{\mathrm{gate}}(X))\bigr),
+  \end{equation}
+  在训练初期保持恒等幅值传输，从而实现从冻结 Softmax 注意力到 Bi-Delta 的平滑无损迁移。
+\end{enumerate}
 
-\subsection{面向高秩极线层的二维局部块稀疏注意力}
+\subsection{面向高秩极线层的二维局部块稀疏注意力（Box-MSA2 / DSA）}
 \label{sec:block_sparse}
 
-第~\ref{sec:spectral_discovery} 节表明，8 个高秩层的注意力高度聚焦于跨视角局部几何匹配区域，而非整帧所有像素。按整帧粒度（1,041 Token）做粗粒度筛选会引入大量无关背景并造成明显精度退化；反之，直接对百万 Token 逐点路由又会重新引入 $O(L^2)$ 检索开销。因此，我们构建硬件友好的 64-token 细粒度块稀疏机制：
+第~\ref{sec:spectral_discovery} 节已证明，8 个高秩层（L10--L16、L19）承担精细的跨视角极线点对应与首帧坐标锚定。早期的帧级共视稀疏策略以整帧（$1{,}041$ 个 Token）为最小路由单元：这在三维视觉中存在显著的粒度错配——两幅图像即便存在共视区域，真正与给定查询块发生极线匹配的也只是目标帧中的局部表面 patch，整帧拉取会浪费大量带宽于无关背景，而在严格帧预算下又容易错失远距离闭环帧中的关键局部重叠区。为此，我们在 8 个高秩层构建了硬件对齐的 64-token 二维空间块稀疏注意力（图~\ref{fig:arch} 支路 B）。
 
-\paragraph{二维 Hilbert 空间分块与特殊 Token 隔离。}
-在保留每帧前 5 个相机与寄存器 Token 作为常驻锚定块的前提下，我们将每帧的二维图像块网格按二维 Hilbert 空间填充曲线重新排序并划分为连续的 64-token 块。相较常规光栅扫描，Hilbert 曲线最大限度维持了块内像素的二维邻域紧凑性，使块级粗检索与三维局部表面对应高度契合。
+\paragraph{二维 Hilbert 空间分块与特殊 Token 常驻隔离。}
+受 Block-Sparse VGGT~\cite{blocksparsevggt2025} 对特殊 Token 敏感性的启发，我们先将每帧前 5 个相机与寄存器 Token 剥离至独立的常驻锚定块，确保它们在全部 8 层中始终免稀疏全连接，稳定维系全局位姿与 L19 的首帧坐标系锚定。对于每帧剩余的 $28\times 37$ 视觉图像块网格，常规一维光栅扫描会在每行末尾产生空间跳变，使同一 64-token 块被割裂为细长条带；我们采用\textbf{二维 Hilbert 空间填充曲线}对图像块重新编号并划分为连续的 64-token 块（图~\ref{fig:arch} 支路 B 左图），最大限度保持块内像素的二维空间局部紧凑性，使单个内存块天然对应三维物体的连续局部表面，且完全不依赖任何相机轨迹先验。
 
-\paragraph{逐头包围盒路由。}
-针对 VGGT 的 16 个独立多头注意力（MHA），若跨头共享粗路由会抹杀不同头专精的极线视角方向。我们借鉴 DeepSeek DSA~\cite{deepseekv32dsa} 与 MiniMax MSA2~\cite{msa22026}，为全部 16 头分别构建轻量化解耦索引分支（维度 $d_{\mathrm{idx}}=32$）。同时，为克服 2D RoPE 高频旋转分量在块均值池化时的相位抵消问题，我们将学习式 Softmax 块池化得分与精确坐标包围盒上界项融合：
+\paragraph{逐头解耦索引与无 $\exp$ 包围盒路由（Box-Envelope）。}
+VGGT 采用 16 头独立多头注意力（MHA），不同注意力头往往专精于不同空间尺度或极线方向。若照搬大语言模型 GQA 习惯让多个头共享同一粗路由得分，会严重抹杀逐头极线分工。我们借鉴 DeepSeek-V3.2 DSA~\cite{deepseekv32dsa} 与 MiniMax MSA2~\cite{msa22026}，为全部 16 头各自配备轻量级解耦索引分支（$d_{\mathrm{idx}}=32$）。更关键的是，直接对经 2D RoPE 编码后的块内键向量取均值池化会引发高频正余弦分量相位相消（块均值趋近于零，图~\ref{fig:arch} 支路 B 中图）。为根治这一几何失真，我们在每个块内记录逐维极值包围盒 $[k_{\min}, k_{\max}]$，并将学习式 Softmax 池化得分与精确坐标包围盒上界融合：
 \begin{equation}
   \label{eq:box_route}
   S_{\mathrm{blk}}(b_m, b_n)
   = s_1 \max_{r}\bigl(\tilde{q}_{b_m}^{(r)\top}\tilde{k}_{b_n}^{(r)}\bigr)
-  + s_2 \bigl[\mathrm{ReLU}(q_{\mathrm{rep}}),\,\mathrm{ReLU}(-q_{\mathrm{rep}})\bigr]\bigl[k_{\max},\,-k_{\min}\bigr]^\top + b_g,
+  + s_2 \bigl[\mathrm{ReLU}(q_{\mathrm{rep}}),\,\mathrm{ReLU}(-q_{\mathrm{rep}})\bigr]\bigl[k_{\max},\,-k_{\min}\bigr]^\top + b_g.
 \end{equation}
-其中右侧项等价于块内逐维上界 $\sum_c \max(q_c k_{\max,c}, q_c k_{\min,c})$，可单次调用 BF16 矩阵乘高效完成。
+利用恒等式 $\max(q_c k_{\max,c},\, q_c k_{\min,c}) = \mathrm{ReLU}(q_c) k_{\max,c} + \mathrm{ReLU}(-q_c)(-k_{\min,c})$，式~\eqref{eq:box_route} 右侧的包围盒上界项无需任何逐元素非线性开销，可一次调用纯 BF16 Tensor Core 矩阵乘直接求得全部块对的紧密上界，彻底杜绝 2D RoPE 相位抵消。
 
-\paragraph{恒定键值预算与压缩尾块。}
-对于每个查询块，路由机制保留得分最高的恒定数量 $K \in \{528, 400\}$ 个精确键值块（外加自身所在块与全部特殊 Token 块），确保短序列不因过度裁剪而退化、长序列严格维持渐近 $O(N)$ 复杂度。对未被选中的其余远景块，我们并不直接丢弃，而是通过学习式 Softmax 池化将其压缩为每块单个代表向量，并在精确 Softmax 归约中为其附加对数基数权重 $+\log_2|b|$（压缩尾块），以极低代价完整保留全局背景分布。
+\paragraph{恒定精确键值预算与学习式压缩尾块。}
+在长序列推理中，固定稀疏比例（如保留 $15\%$ 块）的复杂度仍为 $O(N^2)$，而盲目截断短序列又会损害小场景精度。遵循 DeepSeek DSA 思路，我们为每个查询块设定\textbf{恒定精确键值预算} $K \in \{528, 400\}$ 个 64-token 块（外加查询自身所在块与全部特殊 Token 锚定块）：在短序列（如 $N=32$）下自动覆盖绝大多数相关区域实现零损，在长序列（$N=200\text{--}1{,}000$）下则严格锁定渐近 $O(N)$ 复杂度，且同一检查点无需重训即可按需在标准档（$K=528$）与极速档（$K=400$）之间自由切换。对于未被 Top-$K$ 选中的其余远景块，我们参照 MiniMax MSA2 不做硬截断，而是通过学习式 Softmax 池化将每个未选块压缩为单个代表键值向量，并在统一 Softmax 归约中为其附加精确对数基数偏置 $+\log_2 |b|$（压缩尾块），以极低代价完整保留全局远景与弱纹理背景质量。
 
-\subsection{参数高效的两阶段无标注蒸馏}
+\subsection{参数高效的两阶段零泄露无标注蒸馏}
 \label{sec:distill}
 
-借鉴 LoLCATs~\cite{zhang2024lolcats} 与 HALO~\cite{halo2026} 的低成本线性化范式，我们在严格物理隔离的无标注多视角 RGB 图像上（不使用任何位姿或深度真值，训练与评测场景零重叠）执行两阶段蒸馏，总训练时间在单张 A800 GPU 上不足 2 小时：
+从头预训练十亿级多视角三维基础模型动辄耗费数百 GPU 日；借鉴大语言模型注意力线性化范式（LoLCATs~\cite{zhang2024lolcats}、HALO~\cite{halo2026}），我们设计了严格物理隔离、零真值标签的两阶段解耦蒸馏管线（图~\ref{fig:distill}），仅需单张 A800 GPU 约 $1.8\;\mathrm{h}$、微调不足 $0.8\%$ 的总参数量即可完成全网迁移。全部训练语料均来自与七组评测场景完全物理隔离的其他公开室内 RGB 序列（4,080 帧训练、641 帧验证，全程不读取任何相机位姿或深度真值）。
 
-\paragraph{阶段一：冻结主干的局部注意力与索引迁移。}
-保持 VGGT-1B 全部原始权重冻结，独立对齐两条支路的局部分布：（1）对 16 个低秩层，在多视角长度 $N \in \{12, 20, 28, 36\}$ 上训练 Bi-Delta 映射参数以最小化其输出与教师 Softmax 输出的相对均方误差，多长度混合训练确保模型学会跨尺度调节岭正则 $\Lambda_h(L)$；（2）对 8 个高秩层，使用精确块最大教师分布，以 KL 散度监督逐头索引分支学习块级重要性排序。
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/editorial_fig_distill_pipeline.pdf}
+  \caption{参数高效的两阶段零泄露无标注蒸馏与硬件部署管线。左栏（阶段一 A）在变长多视角下冻结主干迁移 16 层 Bi-Delta；中栏（阶段一 B）以精确片上块最大分布 KL 蒸馏 8 层逐头索引分支；右栏（阶段二）引入梯度阻断屏障保护路由稳定，在压缩尾块开启状态下仅以 $0.79\%$ 轻量参数精调几何预测头，最终离线折叠权重并接入五核 Ampere Triton 推理栈。}
+  \label{fig:distill}
+\end{figure}
+
+\paragraph{阶段一：冻结主干的局部注意力与逐头索引迁移。}
+此阶段 $100\%$ 冻结 VGGT-1B 原始主干权重，将两条支路的对齐彻底解耦以消除相互干扰：
+（1）\textbf{多长度 Bi-Delta 注意力迁移}：仅优化 16 层 Bi-Delta 的特征映射、写入门、长度自适应岭与残差门控参数（共 $8.83\mathrm{M}$），在多长度采样 $N\in\{12, 20, 28, 36\}$ 上匹配冻结教师的投影前 Softmax 输出（优化 $\mathrm{RelMSE}+0.05\,\mathcal{L}_1$）。多长度混合采样至关重要——单长度蒸馏无法识别最优长度指数 $\alpha_h$，而变长迁移仅用 11.9 分钟即将验证集相对误差压降至 $0.0309$（余弦相似度 $0.985$），较加性线性基线 PolaFormer 降低 $7.72\times$。
+（2）\textbf{逐头块索引分支 KL 蒸馏}：针对 8 个高秩层，我们编写片上 SRAM 块最大教师核直接算出教师真实注意力在每个 64-token 块上的最大 logit 分布 $p_T(b)$，仅以 KL 散度 $D_{\mathrm{KL}}(p_T \,\|\, p_S)$ 监督 16 头独立包围盒索引分支（共 $1.09\mathrm{M}$，3.5 分钟即可将验证 KL 由 $0.8494$ 降至 $0.3108$）。
 
 \paragraph{阶段二：解耦路由的轻量端到端精调。}
-组装 16 层 Bi-Delta 与 8 层带压缩尾块的块稀疏注意力，仅在 24 层注意力投影上挂接轻量低秩适配器（LoRA，$r=8$），总可训练参数仅占 VGGT-1B 总参数量的 $0.79\%$。端到端精调时遵循 DSA 的梯度解耦原则——\textbf{阻断主任务损失向索引路由分支的反向传播}以防止路由漂移，仅以极低学习率联合对齐冻结教师输出的相机位姿、对数深度、三维点云与置信度预测。推理部署前将全部 LoRA 权重离线折叠回原线性层，实现零额外推理开销。完整训练超参数与数据划分列于附录~\ref{app:impl}。
+将阶段一收敛的 16 层 Bi-Delta 与 8 层带压缩尾块的块稀疏注意力装配入完整骨干，仅在 24 层全局注意力的投影矩阵上挂载轻量低秩适配器（LoRA，$r=8$，$1.18\mathrm{M}$），全网总可训练参数合计 $10.02\mathrm{M}$（仅占 1.26B 原模型的 $0.79\%$）。我们在实验中发现两项决定泛化生死的训练纪律：首先，必须严格遵循 DeepSeek DSA 的\textbf{路由梯度阻断原则（stop-grad / detach）}——阻断下游几何任务损失向 8 层索引分支的反向传播，防止微调过程破坏阶段一学到的精确极线路由；其次，必须在开启压缩尾块的前提下采用极低学习率（$4\times 10^{-5}$）温和对齐冻结教师输出的相机位姿、对数深度、世界点云与深度置信度，避免在纹理训练集中过拟合而破坏弱纹理白墙的零样本泛化。推理部署前将全部 LoRA 权重离线折叠回原线性层，实现零额外推理延迟。完整超参数配置详见附录~\ref{app:impl}。
 
-\subsection{硬件对齐的融合算子设计}
+\subsection{硬件对齐的融合算子与千帧低显存设计}
 \label{sec:kernels}
 
-正如 DeepSeek NSA~\cite{yuan2025nsa} 所指出，若缺乏硬件对齐的底层实现，次二次算法极易受限于显存带宽与碎片化调度，难以在真实 GPU 上兑现理论加速。为此，我们围绕 Ampere 架构的片上共享内存（SRAM）与 L2 缓存层级设计了三项协同优化（详尽参数与微基准剖析见附录~\ref{app:kernels}）：
+正如 DeepSeek NSA~\cite{yuan2025nsa} 所强调，若底层计算与 GPU 显存层级失配，理论次二次算法极易沦为显存带宽受限（memory-bound），难以兑现真实墙钟提速。我们围绕 NVIDIA Ampere 架构的寄存器、片上共享内存（SRAM）与 L2 缓存层级，构建了三项软硬协同优化（详尽内核参数与微基准剖析列于附录~\ref{app:kernels}）：
 
-\paragraph{L2 驻留的 Bi-Delta 融合内核。}
-闭式 Delta 支路的主要瓶颈在于高维特征映射（$D_f=256$）的反复全局显存读写。我们将双极激活、$L_2$ 归一化与写入门加权融合为单遍 Triton 内核，并配合值中心化与读出残差门控转置融合核以及大块分片策略，大幅削减 HBM 流量并使中间激活驻留 L2 缓存；在 $N=400$ 时单层 Bi-Delta 较稠密 FlashAttention-2 提速超过 $35\times$。
+\paragraph{L2 缓存驻留的 Bi-Delta 三核融合。}
+Bi-Delta 的矩阵乘法部分天然具有高算术强度，真正的墙钟开销隐藏在高维升维特征（$D_f=256$）的逐元素激活、$L_2$ 归一化、值中心化与门控读出引起的反复全局显存（HBM）读写。我们将上述访存密集型前/后处理重写为三个专用 Triton 融合内核，配合大块序列分片使高维中间激活全程驻留 L2 缓存而不落盘，大幅削减 HBM 流量；在 $N=400$ 帧下，单层 Bi-Delta 仅耗时 $126.3\;\mathrm{ms}$，较稠密 FlashAttention-2（$4{,}441\;\mathrm{ms}$）实测提速 $35.2\times$。
 
 \paragraph{成对查询合并加载的块稀疏 FlashAttention 核。}
-在 8 个高秩层中，将两个相邻的 64-token Hilbert 查询块合并为一个 128 行计算瓦片（共享其路由并集），在不改变单块空间分辨率的前提下将键值读取带宽减半、Tensor Core 算术强度翻倍；同时对选中块索引升序排列以提升 L2 缓存命中率，并消除内循环分支停顿，使单层稀疏计算维持高 SM 占用率。
+在 8 个高秩层的稀疏注意力计算中，单块 64 行查询瓦片在 Ampere Tensor Core 上的算术强度偏低，且重复加载键值块浪费显存带宽。我们将相邻两个 Hilbert 64-token 查询块在内核中成对合并为 128 行计算瓦片（共享两个相邻空间块的路由并集），在不损失 64-token 空间路由粒度的前提下直接将键值读取带宽砍半、Tensor Core 算术强度翻倍；同时对选中块索引升序排列以最大化 L2 缓存空间局部性，并消除破坏异步预取流水线的内循环分支停顿，使单层稀疏内核耗时大幅下降。
 
-\paragraph{分块低显存路由与零拷贝预填充布局。}
-当输入扩展至 $N=1{,}000$ 帧（约 $1.6\times 10^4$ 个空间块）时，一次性物化全部块间路由得分矩阵将消耗近 $38\;\mathrm{GB}$ 显存，叠加置换副本极易触发显存溢出。我们将块路由与 Top-$K$ 筛选改为沿查询维度分块流式执行（经验证与全矩阵路由逐比特一致），并在 Hilbert 重排阶段直接写入对齐后的预填充缓冲区，使千帧推理峰值显存与原版 VGGT-1B 保持同一量级。
+\paragraph{分块流式低显存路由与零拷贝预填充布局。}
+当输入规模迈向 $N=1{,}000$ 帧（104 万 Token、约 $1.6\times 10^4$ 个空间块）时，若按常规做法一次性物化全部 16 头的块间路由得分矩阵 $[H, N_{\mathrm{blk}}, N_{\mathrm{blk}}]$，仅路由打分张量即需消耗近 $38\;\mathrm{GB}$ 显存，叠加 Hilbert 重排时的临时填充副本极易在 80\,GB GPU 上触发显存溢出。为此，我们将包围盒路由打分与 Top-$K$ 筛选改为沿查询块维度的分块流式执行（经严格校验与全矩阵路由逐比特 $100\%$ 一致），并在 Hilbert 空间重排阶段直接写入对齐后的预填充缓冲区消除额外拷贝。两项系统改造合计节省逾 $45\;\mathrm{GB}$ 峰值显存，使千帧全全局推理的显存占用落回与原版 VGGT-1B 同一量级。
