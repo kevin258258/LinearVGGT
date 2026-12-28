@@ -1,0 +1,620 @@
+{
+  "vggt_1b": {
+    "7scenes_6": {
+      "scenes": {
+        "chess": {
+          "n_frames": 32,
+          "ate_cm": 4.11,
+          "rot_deg": 2.88,
+          "auc5": 30.05,
+          "auc15": 73.92,
+          "auc30": 86.7,
+          "sec": 1.71,
+          "acc_cm": 3.03,
+          "comp_cm": 7.3,
+          "cd_cm": 5.17
+        },
+        "fire": {
+          "n_frames": 32,
+          "ate_cm": 2.89,
+          "rot_deg": 2.76,
+          "auc5": 39.88,
+          "auc15": 77.57,
+          "auc30": 88.76,
+          "sec": 1.7,
+          "acc_cm": 2.84,
+          "comp_cm": 7.44,
+          "cd_cm": 5.14
+        },
+        "heads": {
+          "n_frames": 32,
+          "ate_cm": 1.45,
+          "rot_deg": 2.37,
+          "auc5": 38.68,
+          "auc15": 78.88,
+          "auc30": 89.42,
+          "sec": 1.71,
+          "acc_cm": 1.36,
+          "comp_cm": 3.75,
+          "cd_cm": 2.56
+        },
+        "office": {
+          "n_frames": 32,
+          "ate_cm": 9.86,
+          "rot_deg": 5.13,
+          "auc5": 14.96,
+          "auc15": 50.04,
+          "auc30": 72.47,
+          "sec": 1.71,
+          "acc_cm": 3.98,
+          "comp_cm": 10.22,
+          "cd_cm": 7.1
+        },
+        "pumpkin": {
+          "n_frames": 32,
+          "ate_cm": 16.13,
+          "rot_deg": 3.2,
+          "auc5": 13.7,
+          "auc15": 48.06,
+          "auc30": 65.16,
+          "sec": 1.71,
+          "acc_cm": 12.94,
+          "comp_cm": 16.61,
+          "cd_cm": 14.78
+        },
+        "redkitchen": {
+          "n_frames": 32,
+          "ate_cm": 5.36,
+          "rot_deg": 3.46,
+          "auc5": 14.61,
+          "auc15": 58.92,
+          "auc30": 78.91,
+          "sec": 1.71,
+          "acc_cm": 3.01,
+          "comp_cm": 9.76,
+          "cd_cm": 6.38
+        }
+      },
+      "mean": {
+        "count": 6,
+        "ate_cm": 6.63,
+        "rot_deg": 3.3,
+        "auc5": 25.31,
+        "auc15": 64.57,
+        "auc30": 80.24,
+        "acc_cm": 4.53,
+        "comp_cm": 9.18,
+        "cd_cm": 6.86,
+        "sec": 1.71
+      }
+    },
+    "kitti_n32": {
+      "scenes": {
+        "seq_00": {
+          "n_frames": 32,
+          "ate_cm": 582.9,
+          "rot_deg": 6.78,
+          "auc5": 10.32,
+          "auc15": 32.98,
+          "auc30": 61.12,
+          "sec": 0.55
+        },
+        "seq_02": {
+          "n_frames": 32,
+          "ate_cm": 1805.03,
+          "rot_deg": 10.6,
+          "auc5": 7.82,
+          "auc15": 29.77,
+          "auc30": 49.41,
+          "sec": 0.53
+        },
+        "seq_05": {
+          "n_frames": 32,
+          "ate_cm": 466.39,
+          "rot_deg": 5.11,
+          "auc5": 24.71,
+          "auc15": 55.25,
+          "auc30": 77.31,
+          "sec": 0.53
+        },
+        "seq_07": {
+          "n_frames": 32,
+          "ate_cm": 1295.96,
+          "rot_deg": 22.72,
+          "auc5": 6.64,
+          "auc15": 21.87,
+          "auc30": 37.96,
+          "sec": 0.53
+        },
+        "seq_09": {
+          "n_frames": 32,
+          "ate_cm": 572.95,
+          "rot_deg": 4.36,
+          "auc5": 24.0,
+          "auc15": 68.67,
+          "auc30": 84.17,
+          "sec": 0.53
+        }
+      },
+      "mean": {
+        "count": 5,
+        "ate_cm": 944.65,
+        "rot_deg": 9.91,
+        "auc5": 14.7,
+        "auc15": 41.71,
+        "auc30": 61.99,
+        "sec": 0.53
+      }
+    },
+    "kitti_n100": {
+      "scenes": {
+        "seq_00": {
+          "n_frames": 100,
+          "ate_cm": 847.74,
+          "rot_deg": 7.63,
+          "auc5": 8.49,
+          "auc15": 26.91,
+          "auc30": 53.3,
+          "sec": 2.3
+        },
+        "seq_02": {
+          "n_frames": 100,
+          "ate_cm": 1733.1,
+          "rot_deg": 12.18,
+          "auc5": 6.19,
+          "auc15": 28.28,
+          "auc30": 47.35,
+          "sec": 2.3
+        },
+        "seq_05": {
+          "n_frames": 100,
+          "ate_cm": 548.41,
+          "rot_deg": 5.56,
+          "auc5": 22.13,
+          "auc15": 49.94,
+          "auc30": 74.3,
+          "sec": 2.43
+        },
+        "seq_07": {
+          "n_frames": 100,
+          "ate_cm": 1089.56,
+          "rot_deg": 16.69,
+          "auc5": 6.56,
+          "auc15": 22.95,
+          "auc30": 42.88,
+          "sec": 2.35
+        },
+        "seq_09": {
+          "n_frames": 100,
+          "ate_cm": 676.56,
+          "rot_deg": 4.06,
+          "auc5": 22.38,
+          "auc15": 66.3,
+          "auc30": 82.04,
+          "sec": 2.3
+        }
+      },
+      "mean": {
+        "count": 5,
+        "ate_cm": 979.07,
+        "rot_deg": 9.22,
+        "auc5": 13.15,
+        "auc15": 38.88,
+        "auc30": 59.97,
+        "sec": 2.34
+      }
+    }
+  },
+  "ours_k528": {
+    "7scenes_6": {
+      "scenes": {
+        "chess": {
+          "n_frames": 32,
+          "ate_cm": 4.17,
+          "rot_deg": 3.03,
+          "auc5": 28.65,
+          "auc15": 73.24,
+          "auc30": 86.38,
+          "sec": 1.37,
+          "acc_cm": 3.38,
+          "comp_cm": 7.55,
+          "cd_cm": 5.46
+        },
+        "fire": {
+          "n_frames": 32,
+          "ate_cm": 2.88,
+          "rot_deg": 2.72,
+          "auc5": 40.13,
+          "auc15": 77.69,
+          "auc30": 88.82,
+          "sec": 1.35,
+          "acc_cm": 2.8,
+          "comp_cm": 7.36,
+          "cd_cm": 5.08
+        },
+        "heads": {
+          "n_frames": 32,
+          "ate_cm": 1.44,
+          "rot_deg": 2.23,
+          "auc5": 38.41,
+          "auc15": 78.68,
+          "auc30": 89.3,
+          "sec": 1.36,
+          "acc_cm": 1.7,
+          "comp_cm": 3.94,
+          "cd_cm": 2.82
+        },
+        "office": {
+          "n_frames": 32,
+          "ate_cm": 9.89,
+          "rot_deg": 5.17,
+          "auc5": 14.86,
+          "auc15": 50.07,
+          "auc30": 72.46,
+          "sec": 1.36,
+          "acc_cm": 4.04,
+          "comp_cm": 10.21,
+          "cd_cm": 7.13
+        },
+        "pumpkin": {
+          "n_frames": 32,
+          "ate_cm": 16.15,
+          "rot_deg": 3.17,
+          "auc5": 13.89,
+          "auc15": 48.14,
+          "auc30": 65.21,
+          "sec": 1.35,
+          "acc_cm": 13.11,
+          "comp_cm": 16.59,
+          "cd_cm": 14.85
+        },
+        "redkitchen": {
+          "n_frames": 32,
+          "ate_cm": 5.31,
+          "rot_deg": 3.36,
+          "auc5": 15.08,
+          "auc15": 59.42,
+          "auc30": 79.18,
+          "sec": 1.36,
+          "acc_cm": 2.84,
+          "comp_cm": 9.33,
+          "cd_cm": 6.08
+        }
+      },
+      "mean": {
+        "count": 6,
+        "ate_cm": 6.64,
+        "rot_deg": 3.28,
+        "auc5": 25.17,
+        "auc15": 64.54,
+        "auc30": 80.22,
+        "acc_cm": 4.65,
+        "comp_cm": 9.16,
+        "cd_cm": 6.9,
+        "sec": 1.36
+      }
+    },
+    "kitti_n32": {
+      "scenes": {
+        "seq_00": {
+          "n_frames": 32,
+          "ate_cm": 604.44,
+          "rot_deg": 6.24,
+          "auc5": 10.67,
+          "auc15": 35.16,
+          "auc30": 62.16,
+          "sec": 0.54
+        },
+        "seq_02": {
+          "n_frames": 32,
+          "ate_cm": 2080.78,
+          "rot_deg": 11.44,
+          "auc5": 6.38,
+          "auc15": 31.09,
+          "auc30": 50.57,
+          "sec": 0.52
+        },
+        "seq_05": {
+          "n_frames": 32,
+          "ate_cm": 429.47,
+          "rot_deg": 4.66,
+          "auc5": 24.37,
+          "auc15": 58.06,
+          "auc30": 78.59,
+          "sec": 0.52
+        },
+        "seq_07": {
+          "n_frames": 32,
+          "ate_cm": 1479.22,
+          "rot_deg": 24.07,
+          "auc5": 6.96,
+          "auc15": 21.64,
+          "auc30": 36.93,
+          "sec": 0.52
+        },
+        "seq_09": {
+          "n_frames": 32,
+          "ate_cm": 549.46,
+          "rot_deg": 5.24,
+          "auc5": 20.9,
+          "auc15": 67.36,
+          "auc30": 83.58,
+          "sec": 0.52
+        }
+      },
+      "mean": {
+        "count": 5,
+        "ate_cm": 1028.67,
+        "rot_deg": 10.33,
+        "auc5": 13.86,
+        "auc15": 42.66,
+        "auc30": 62.37,
+        "sec": 0.52
+      }
+    },
+    "kitti_n100": {
+      "scenes": {
+        "seq_00": {
+          "n_frames": 100,
+          "ate_cm": 919.7,
+          "rot_deg": 7.17,
+          "auc5": 8.34,
+          "auc15": 26.52,
+          "auc30": 52.27,
+          "sec": 1.84
+        },
+        "seq_02": {
+          "n_frames": 100,
+          "ate_cm": 2227.89,
+          "rot_deg": 14.12,
+          "auc5": 4.69,
+          "auc15": 25.96,
+          "auc30": 45.07,
+          "sec": 1.79
+        },
+        "seq_05": {
+          "n_frames": 100,
+          "ate_cm": 552.06,
+          "rot_deg": 4.98,
+          "auc5": 22.35,
+          "auc15": 54.43,
+          "auc30": 76.43,
+          "sec": 1.78
+        },
+        "seq_07": {
+          "n_frames": 100,
+          "ate_cm": 1202.14,
+          "rot_deg": 19.89,
+          "auc5": 6.54,
+          "auc15": 23.41,
+          "auc30": 43.08,
+          "sec": 1.79
+        },
+        "seq_09": {
+          "n_frames": 100,
+          "ate_cm": 648.27,
+          "rot_deg": 4.35,
+          "auc5": 20.55,
+          "auc15": 66.25,
+          "auc30": 82.31,
+          "sec": 1.79
+        }
+      },
+      "mean": {
+        "count": 5,
+        "ate_cm": 1110.01,
+        "rot_deg": 10.1,
+        "auc5": 12.49,
+        "auc15": 39.31,
+        "auc30": 59.83,
+        "sec": 1.8
+      }
+    }
+  },
+  "ours_k400": {
+    "7scenes_6": {
+      "scenes": {
+        "chess": {
+          "n_frames": 32,
+          "ate_cm": 4.15,
+          "rot_deg": 3.01,
+          "auc5": 28.9,
+          "auc15": 73.37,
+          "auc30": 86.44,
+          "sec": 1.41,
+          "acc_cm": 3.35,
+          "comp_cm": 7.61,
+          "cd_cm": 5.48
+        },
+        "fire": {
+          "n_frames": 32,
+          "ate_cm": 2.89,
+          "rot_deg": 2.73,
+          "auc5": 40.1,
+          "auc15": 77.6,
+          "auc30": 88.78,
+          "sec": 1.39,
+          "acc_cm": 2.84,
+          "comp_cm": 7.27,
+          "cd_cm": 5.05
+        },
+        "heads": {
+          "n_frames": 32,
+          "ate_cm": 1.46,
+          "rot_deg": 2.23,
+          "auc5": 38.26,
+          "auc15": 78.6,
+          "auc30": 89.27,
+          "sec": 1.38,
+          "acc_cm": 1.69,
+          "comp_cm": 3.96,
+          "cd_cm": 2.82
+        },
+        "office": {
+          "n_frames": 32,
+          "ate_cm": 9.92,
+          "rot_deg": 5.12,
+          "auc5": 14.91,
+          "auc15": 50.05,
+          "auc30": 72.44,
+          "sec": 1.38,
+          "acc_cm": 3.99,
+          "comp_cm": 10.13,
+          "cd_cm": 7.06
+        },
+        "pumpkin": {
+          "n_frames": 32,
+          "ate_cm": 16.1,
+          "rot_deg": 3.17,
+          "auc5": 13.95,
+          "auc15": 48.35,
+          "auc30": 65.38,
+          "sec": 1.39,
+          "acc_cm": 13.14,
+          "comp_cm": 16.42,
+          "cd_cm": 14.78
+        },
+        "redkitchen": {
+          "n_frames": 32,
+          "ate_cm": 5.28,
+          "rot_deg": 3.36,
+          "auc5": 15.06,
+          "auc15": 59.5,
+          "auc30": 79.23,
+          "sec": 1.39,
+          "acc_cm": 2.9,
+          "comp_cm": 9.4,
+          "cd_cm": 6.15
+        }
+      },
+      "mean": {
+        "count": 6,
+        "ate_cm": 6.63,
+        "rot_deg": 3.27,
+        "auc5": 25.2,
+        "auc15": 64.58,
+        "auc30": 80.26,
+        "acc_cm": 4.65,
+        "comp_cm": 9.13,
+        "cd_cm": 6.89,
+        "sec": 1.39
+      }
+    },
+    "kitti_n32": {
+      "scenes": {
+        "seq_00": {
+          "n_frames": 32,
+          "ate_cm": 604.44,
+          "rot_deg": 6.24,
+          "auc5": 10.67,
+          "auc15": 35.16,
+          "auc30": 62.16,
+          "sec": 0.54
+        },
+        "seq_02": {
+          "n_frames": 32,
+          "ate_cm": 2080.78,
+          "rot_deg": 11.44,
+          "auc5": 6.38,
+          "auc15": 31.09,
+          "auc30": 50.57,
+          "sec": 0.52
+        },
+        "seq_05": {
+          "n_frames": 32,
+          "ate_cm": 429.47,
+          "rot_deg": 4.66,
+          "auc5": 24.37,
+          "auc15": 58.06,
+          "auc30": 78.59,
+          "sec": 0.52
+        },
+        "seq_07": {
+          "n_frames": 32,
+          "ate_cm": 1479.22,
+          "rot_deg": 24.07,
+          "auc5": 6.96,
+          "auc15": 21.64,
+          "auc30": 36.93,
+          "sec": 0.52
+        },
+        "seq_09": {
+          "n_frames": 32,
+          "ate_cm": 549.46,
+          "rot_deg": 5.24,
+          "auc5": 20.9,
+          "auc15": 67.36,
+          "auc30": 83.58,
+          "sec": 0.52
+        }
+      },
+      "mean": {
+        "count": 5,
+        "ate_cm": 1028.67,
+        "rot_deg": 10.33,
+        "auc5": 13.86,
+        "auc15": 42.66,
+        "auc30": 62.37,
+        "sec": 0.52
+      }
+    },
+    "kitti_n100": {
+      "scenes": {
+        "seq_00": {
+          "n_frames": 100,
+          "ate_cm": 887.72,
+          "rot_deg": 7.33,
+          "auc5": 8.57,
+          "auc15": 27.0,
+          "auc30": 52.95,
+          "sec": 1.72
+        },
+        "seq_02": {
+          "n_frames": 100,
+          "ate_cm": 2472.66,
+          "rot_deg": 14.73,
+          "auc5": 5.22,
+          "auc15": 26.64,
+          "auc30": 45.34,
+          "sec": 1.73
+        },
+        "seq_05": {
+          "n_frames": 100,
+          "ate_cm": 555.13,
+          "rot_deg": 4.75,
+          "auc5": 22.67,
+          "auc15": 56.35,
+          "auc30": 77.38,
+          "sec": 1.7
+        },
+        "seq_07": {
+          "n_frames": 100,
+          "ate_cm": 1221.61,
+          "rot_deg": 20.46,
+          "auc5": 6.84,
+          "auc15": 24.05,
+          "auc30": 42.64,
+          "sec": 1.71
+        },
+        "seq_09": {
+          "n_frames": 100,
+          "ate_cm": 722.05,
+          "rot_deg": 4.36,
+          "auc5": 19.76,
+          "auc15": 65.01,
+          "auc30": 81.44,
+          "sec": 1.7
+        }
+      },
+      "mean": {
+        "count": 5,
+        "ate_cm": 1171.83,
+        "rot_deg": 10.33,
+        "auc5": 12.61,
+        "auc15": 39.81,
+        "auc30": 59.95,
+        "sec": 1.71
+      }
+    }
+  }
+}

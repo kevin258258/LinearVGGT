@@ -3,7 +3,7 @@
 **SUSTech AI206 (Fall 2026) — Track 2: Multi-View Pose and Structure Estimation (Solo Project)**
 
 [![Report ZH](https://img.shields.io/badge/Report-中文%20XeLaTeX%20PDF-2563EB)](report/LinearVGGT_Report_ZH.pdf)
-[![Defense Slides](https://img.shields.io/badge/Slides-13--Page%20Swiss%20Editorial%20PDF-0D9488)](report/LinearVGGT_Defense_Slides.pdf)
+[![Defense Slides](https://img.shields.io/badge/Slides-12--Page%20OPSD%20Editorial%20PDF-9E416C)](report/LinearVGGT_Defense_Slides.pdf)
 [![Report EN](https://img.shields.io/badge/Report-English%20v1%20PDF-1B365D)](report/LinearVGGT_Report_EN.pdf)
 
 ---
@@ -41,20 +41,19 @@ Measured on the exact unmodified `VGGT.forward()` (DINOv2 + 24L Frame + 24L Glob
 
 ---
 
-### 1.2 Zero-Cherry-Pick Quality Across ALL 7 Official Scenes × ALL 8 Metrics (A800-80GB)
+### 1.2 Zero-Cherry-Pick Quality Across 4 Official Benchmarks (31 Zero-Shot Sequences, A800-80GB)
 
-Same-GPU comparison of Original `VGGT-1B` ([`baseline_vggt_a800_7scenes.json`](outputs/eval_v3/baseline_vggt_a800_7scenes.json)) vs. **Flagship `v3+Triton v4 (K=528, BM=128)`** ([`eval_runB_k528_tritonv4_q128.json`](outputs/eval_v3/eval_runB_k528_tritonv4_q128.json)). Deltas (`Δ = Ours − VGGT`) in parentheses; **bold** = ties or beats original VGGT-1B:
+Evaluated on the exact same A800-80GB using the single 43 MB delta checkpoint (indoor-only unlabeled distillation, **zero outdoor training images**). Verified JSONs: [`baseline_vggt_a800_7scenes.json`](outputs/eval_v3/baseline_vggt_a800_7scenes.json), [`eval_runB_k528_tritonv4_q128.json`](outputs/eval_v3/eval_runB_k528_tritonv4_q128.json), [`eval_7scenes6_kitti5.json`](outputs/eval_v3/eval_7scenes6_kitti5.json), and [`eval_nrgbd_9scenes.json`](outputs/eval_v3/eval_nrgbd_9scenes.json):
 
-| Official Scene | ATE (cm ↓) | Rot (° ↓) | AUC@5 (↑) | AUC@15 (↑) | AUC@30 (↑) | Acc (cm ↓) | CD (cm ↓) | Latency & Speedup |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `heads_s6_n32` | **1.44** (`-0.01`) | **2.23** (`-0.14`) | 38.41 (`-0.27`) | 78.68 (`-0.20`) | 89.30 (`-0.12`) | 1.70 (`+0.34`) | 2.82 (`+0.26`) | 1.40 s (`1.24×`) |
-| `desk_s2_n32` | **2.39** (`0.00`) | **1.89** (`-0.05`) | 41.09 (`-0.10`) | **76.74** (`0.00`) | 88.05 (`-0.02`) | **2.55** (`-0.18`) | **6.14** (`-0.31`) | 1.40 s (`1.24×`) |
-| `office_s16_n32` | 2.90 (`+0.09`) | 0.88 (`+0.04`) | 71.21 (`-1.41`) | 90.19 (`-0.48`) | 95.10 (`-0.24`) | 1.74 (`+0.12`) | **13.83** (`-3.74`) | 1.40 s (`1.24×`) |
-| `office_s5_n100` | 2.95 (`+0.15`) | 0.82 (`+0.10`) | 71.64 (`-3.21`) | 90.13 (`-1.14`) | 95.04 (`-0.58`) | 2.00 (`+0.30`) | 13.03 (`+0.30`) | **4.61 s (`2.13×`)** |
-| **`office_s2_n200`** | 4.19 (`+0.51`) | 0.81 (`+0.03`) | 67.56 (`-2.56`) | 88.11 (`-1.00`) | 93.88 (`-0.55`) | 2.12 (`+0.31`) | **10.40** (`-0.58`) | **9.28 s (`3.55×`)** |
-| **`fail1_notex_n32`** | **10.06** (`-1.25`) | **10.28** (`-0.57`) | 17.66 (`-0.41`) | 55.78 (`-0.16`) | **74.95** (`+0.92`) | **9.41** (`-0.76`) | **9.40** (`-1.27`) | 1.39 s (`1.27×`) |
-| `fail2_walk_n32` | **1.37** (`0.00`) | **0.62** (`-0.01`) | 50.13 (`-0.59`) | **81.10** (`+0.06`) | **90.40** (`+0.03`) | 22.64 (`+5.42`) | 16.58 (`+2.82`) | 1.39 s (`1.27×`) |
-| **7-Scene Mean (Ours vs VGGT)** | **3.61** (`3.69`) | **2.50** (`2.59`) | 51.10 (`52.32`) | 80.10 (`80.52`) | 89.53 (`89.61`) | 6.02 (`5.23`) | **10.31** (`10.67`) | up to **`3.55×`** |
+| Official Benchmark (Zero-Shot) | Model | ATE ↓ | Rot (°↓) | AUC@5 ↑ | AUC@15 ↑ | AUC@30 ↑ | 3D CD (cm↓) |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| **TUM RGB-D** (`6 configs`, $N=32\text{--}200$) | VGGT-1B / **Ours (`K=528`)** / `K=400` | 4.06 / **3.98** / **4.00** cm | 2.63 / **2.55** / **2.52** | 54.59 / 53.22 / 52.72 | 80.80 / 80.34 / 80.20 | 89.64 / 89.57 / 89.49 | 12.03 / **11.56** / **11.84** |
+| **7-Scenes** (`6/6 unseen`, $N=32$) | VGGT-1B / **Ours (`K=528`)** / `K=400` | 6.63 / 6.64 / **6.63** cm | 3.30 / **3.28** / **3.27** | 25.31 / 25.17 / 25.20 | 64.57 / 64.54 / **64.58** | 80.24 / 80.22 / **80.26** | 6.86 / 6.90 / 6.89 |
+| **NRGBD Synthetic** (`9/9 scenes`, $N=32$) | VGGT-1B / **Ours (`K=528`)** / `K=400` | 2.76 / 3.27 / 3.28 cm | 0.70 / 0.73 / 0.74 | 77.18 / 76.36 / 76.24 | 91.84 / 91.45 / 91.39 | 95.89 / 95.64 / 95.61 | 8.59 / **8.00** / **7.84** |
+| **KITTI Outdoor** (`5 seqs`, $N=32$) | VGGT-1B / **Ours (`K=528/400`)** | 9.45 / 10.29 m | 9.91 / 10.33 | 14.70 / 13.86 | 41.71 / **42.66** | 61.99 / **62.37** | — |
+| **KITTI Outdoor** (`5 seqs`, $N=100$) | VGGT-1B / **Ours (`K=528`)** / `K=400` | 9.79 / 11.10 / 11.72 m | 9.22 / 10.10 / 10.33 | 13.15 / 12.49 / 12.61 | 38.88 / **39.31** / **39.81** | 59.97 / 59.83 / 59.95 | — |
+
+*(All 31 per-scene results are tabulated in full without omission in Appendix C of [`report/LinearVGGT_Report_ZH.pdf`](report/LinearVGGT_Report_ZH.pdf).)*
 
 > **Key Takeaways & Honest Reporting**:
 > - **Weak-texture `fail1_notex_n32` completely solved**: Whereas v1/v2 struggled on blank walls, v3/v4 beats VGGT-1B on **7/8 metrics at `K=528`** and **ALL 8/8 metrics at `K=400`** ([`eval_runB_k400.json`](outputs/eval_v3/eval_runB_k400.json): ATE `10.13 vs 11.31 cm`, Rot `9.97° vs 10.85°`, AUC@5 `18.37 vs 18.07%`, AUC@30 `75.14 vs 74.03%`, CD `9.55 vs 10.67 cm`).

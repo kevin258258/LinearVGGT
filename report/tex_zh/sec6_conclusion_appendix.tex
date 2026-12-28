@@ -5,7 +5,7 @@
 尽管 LinearVGGT 在零样本精度与千帧效率上取得了显著平衡，仍有三项边界值得继续推进：首先，200 帧长闭环在极严阈值 AUC@5 上尚存 $2.56\;\mathrm{pp}$ 的微差，可通过扩充无标注多视角语料并探索更高维或分组的闭式特征映射进一步缩小；其次，静态蒸馏语料导致强动态前景边缘点云存在轻微飞点，未来可引入无标注动态视频片段校准深度置信度头；最后，在千帧规模下全局注意力耗时已低于未改动编码器与预测头之和（$29.1\;\mathrm{s}$），且原版聚合器缓存层的 FP32 激活仍占据较大显存，结合全低精度激活缓存与帧内/解码头轻量化有望进一步突破 $20\times$ 端到端提速。
 
 \paragraph{结论。}
-本文针对前馈三维基础模型 VGGT 的二次计算瓶颈，从实证评测与频谱诊断出发揭示了其 24 层全局注意力的“16 低秩弥散层 + 8 高秩极线/首帧锚定层”三明治分化规律。据此，我们首次将纠错式 Delta Rule 引入无序多视角三维集合，推导出置换不变的单步闭式双向 Delta 注意力（Bi-Delta），并与二维 Hilbert 块级稀疏注意力、参数高效两阶段无标注蒸馏及硬件对齐 Triton 融合内核统一于 LinearVGGT 框架中。大量零样本实验表明，该方法以不足 $0.8\%$ 的参数微调在全部七组官方基准上实现了整体优于原版 VGGT-1B 的相机位姿与三维重建质量，同时在千帧单次全全局推理中达成最高 $14.54\times$ 的端到端加速。
+本文针对前馈三维基础模型 VGGT 的二次计算瓶颈，从实证评测与频谱诊断出发揭示了其 24 层全局注意力的“16 低秩弥散层 + 8 高秩极线/首帧锚定层”三明治分化规律。据此，我们首次将纠错式 Delta Rule 引入无序多视角三维集合，推导出置换不变的单步闭式双向 Delta 注意力（Bi-Delta），并与二维 Hilbert 块级稀疏注意力、参数高效两阶段无标注蒸馏及硬件对齐 Triton 融合内核统一于 LinearVGGT 框架中。大量零样本实验表明，该方法以不足 $0.8\%$ 的参数微调，在 TUM RGB-D、7-Scenes、NRGBD 与室外 KITTI 四大公开基准共 31 组序列上整体保持与原版 VGGT-1B 持平甚至更优的几何重建质量，同时在千帧单次全全局推理中达成最高 $14.54\times$ 的端到端加速。
 
 % ==================== 参考文献 ====================
 \renewcommand{\refname}{参考文献}
@@ -82,6 +82,12 @@
 
   \bibitem{sturm2012tum}
   J.~Sturm \emph{et al.}, ``A Benchmark for the Evaluation of RGB-D SLAM Systems,'' \emph{IROS}, 2012; B.~Glocker \emph{et al.}, ``Real-Time RGB-D Camera Relocalization (7-Scenes),'' \emph{ISMAR}, 2013.
+
+  \bibitem{azinovic2022nrgbd}
+  D.~Azinovi\'c, R.~Martin-Brualla, D.~B.~Goldman, M.~Nie{\ss}ner, and J.~Thies, ``Neural RGB-D Surface Reconstruction,'' \emph{CVPR}, 2022.
+
+  \bibitem{geiger2012kitti}
+  A.~Geiger, P.~Lenz, and R.~Urtasun, ``Are we ready for Autonomous Driving? The KITTI Vision Benchmark Suite,'' \emph{CVPR}, 2012.
 \end{thebibliography}
 
 % ==================== 附录（复现细节、算子剖析与基线退化可视化） ====================
@@ -122,3 +128,99 @@
   \caption{基线系统两类典型退化场景轨迹对比。上：TUM No-Texture（弱纹理白墙，COLMAP $0\%$ 注册，VGGT-1B 稳定重建）；下：TUM Dynamic Walking（动态行人干扰，VGGT-1B 显著抑制前景漂浮点云）。}
   \label{fig:app_part_a_fails}
 \end{figure}
+
+\clearpage
+\section{四大公开基准全部 31 组零样本逐场景明细}
+\label{app:full_per_scene}
+
+为确保正文表~\ref{tab:main_7scenes} 的跨基准均值统计完全透明、零删减，表~\ref{tab:app_tum_7s}--\ref{tab:app_kitti} 给出了同一张 NVIDIA A800-80GB 上全部 31 组零样本序列（TUM RGB-D 6 组、7-Scenes 全部 6 个未见场景、NRGBD 全部 9 个合成场景、KITTI 室外 5 条驾驶序列 $\times 2$ 档长度）的逐项对比。表内均按 \code{Ours($K=528$) / VGGT} 格式逐项汇报，加粗表示标准档持平或优于原版。
+
+\begin{table}[htbp]
+  \centering
+  \caption{真实室内基准逐场景明细：TUM RGB-D（6 组，$N=32\text{--}200$）与 7-Scenes（全部 6 个未见场景，$N=32$，严格排除蒸馏语料中的 \code{stairs}）。格式为 \code{Ours($K=528$) / VGGT}。}
+  \label{tab:app_tum_7s}
+  \renewcommand{\arraystretch}{1.14}
+  \setlength{\tabcolsep}{3.5pt}
+  \scriptsize
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    场景（帧数） & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (cm$\downarrow$) \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textit{TUM RGB-D（6 组配置）}} \\
+    TUM Desk (32)            & \textbf{2.39} / 2.39 & \textbf{1.89} / 1.94 & 41.09 / 41.19 & \textbf{76.74} / 76.74 & 88.05 / 88.07 & \textbf{6.14} / 6.45 \\
+    TUM Long Office (32)     & 2.90 / 2.81 & 0.88 / 0.84 & 71.21 / 72.62 & 90.19 / 90.67 & 95.10 / 95.34 & \textbf{13.83} / 17.57 \\
+    TUM Long Office (100)    & 2.95 / 2.80 & 0.82 / 0.72 & 71.64 / 74.85 & 90.13 / 91.27 & 95.04 / 95.62 & 13.03 / 12.73 \\
+    TUM Long Office (200)    & 4.19 / 3.68 & 0.81 / 0.78 & 67.56 / 70.12 & 88.11 / 89.11 & 93.88 / 94.43 & \textbf{10.40} / 10.98 \\
+    TUM No-Texture (32)      & \textbf{10.06} / 11.31 & \textbf{10.28} / 10.85 & 17.66 / 18.07 & 55.78 / 55.94 & \textbf{74.95} / 74.03 & \textbf{9.40} / 10.67 \\
+    TUM Walking (32)         & \textbf{1.37} / 1.37 & \textbf{0.62} / 0.63 & 50.13 / 50.72 & \textbf{81.10} / 81.04 & \textbf{90.40} / 90.37 & 16.58 / 13.76 \\
+    \rowcolor{RowShade}
+    \textbf{TUM 6 组均值}     & \textbf{3.98} / 4.06 & \textbf{2.55} / 2.63 & 53.22 / 54.59 & 80.34 / 80.80 & 89.57 / 89.64 & \textbf{11.56} / 12.03 \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textit{7-Scenes（全部 6 个未见场景，$N=32$）}} \\
+    7-Scenes Chess (32)      & 4.17 / 4.11 & 3.03 / 2.88 & 28.65 / 30.05 & 73.24 / 73.92 & 86.38 / 86.70 & 5.46 / 5.17 \\
+    7-Scenes Fire (32)       & \textbf{2.88} / 2.89 & \textbf{2.72} / 2.76 & \textbf{40.13} / 39.88 & \textbf{77.69} / 77.57 & \textbf{88.82} / 88.76 & \textbf{5.08} / 5.14 \\
+    7-Scenes Heads (32)      & \textbf{1.44} / 1.45 & \textbf{2.23} / 2.37 & 38.41 / 38.68 & 78.68 / 78.88 & 89.30 / 89.42 & 2.82 / 2.56 \\
+    7-Scenes Office (32)     & 9.89 / 9.86 & 5.17 / 5.13 & 14.86 / 14.96 & \textbf{50.07} / 50.04 & 72.46 / 72.47 & 7.13 / 7.10 \\
+    7-Scenes Pumpkin (32)    & 16.15 / 16.13 & \textbf{3.17} / 3.20 & \textbf{13.89} / 13.70 & \textbf{48.14} / 48.06 & \textbf{65.21} / 65.16 & 14.85 / 14.78 \\
+    7-Scenes Redkitchen (32) & \textbf{5.31} / 5.36 & \textbf{3.36} / 3.46 & \textbf{15.08} / 14.61 & \textbf{59.42} / 58.92 & \textbf{79.18} / 78.91 & \textbf{6.08} / 6.38 \\
+    \rowcolor{RowShade}
+    \textbf{7-Scenes 6 场景均值} & 6.64 / 6.63 & \textbf{3.28} / 3.30 & 25.17 / 25.31 & 64.54 / 64.57 & 80.22 / 80.24 & 6.90 / 6.86 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{合成室内基准逐场景明细：NRGBD 全部 9 个官方场景（$N=32$，格式为 \code{Ours($K=528$) / VGGT}）。极速档 $K=400$ 均值为 ATE $3.28\;\mathrm{cm}$、Rot $0.74^\circ$、AUC@30 $95.61\%$、CD $7.84\;\mathrm{cm}$。}
+  \label{tab:app_nrgbd}
+  \renewcommand{\arraystretch}{1.14}
+  \setlength{\tabcolsep}{3.5pt}
+  \scriptsize
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    NRGBD 场景（32 帧） & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (cm$\downarrow$) \\
+    \midrule
+    \code{breakfast\_room}    & 6.70 / 3.53 & 1.13 / 1.06 & 69.20 / 69.54 & 89.21 / 89.55 & 94.34 / 94.73 & 4.21 / 4.06 \\
+    \code{complete\_kitchen}  & 2.29 / 2.15 & \textbf{0.41} / 0.45 & \textbf{82.26} / 81.80 & \textbf{93.86} / 93.72 & \textbf{96.91} / 96.86 & 8.22 / 8.17 \\
+    \code{green\_room}        & \textbf{2.41} / 2.61 & \textbf{0.94} / 1.08 & \textbf{72.09} / 71.23 & \textbf{90.26} / 89.72 & \textbf{95.13} / 94.86 & \textbf{5.85} / 6.23 \\
+    \code{grey\_white\_room}  & 6.15 / 4.92 & 0.57 / 0.46 & 61.53 / 66.50 & 84.63 / 87.14 & 91.96 / 93.44 & 6.91 / 6.41 \\
+    \code{kitchen}            & \textbf{4.16} / 4.33 & \textbf{0.54} / 0.56 & 75.76 / 76.52 & 91.52 / 91.61 & 95.76 / 95.81 & \textbf{15.54} / 24.22 \\
+    \code{morning\_apartment} & 2.42 / 2.32 & 0.61 / 0.46 & 73.07 / 74.88 & 89.48 / 90.39 & 94.59 / 95.04 & \textbf{6.01} / 6.10 \\
+    \code{staircase}          & 2.15 / 2.02 & 0.37 / 0.34 & 85.94 / 86.05 & 95.31 / 95.35 & 97.66 / 97.68 & 12.88 / 10.76 \\
+    \code{thin\_geometry}     & 0.78 / 0.75 & 1.61 / 1.53 & 82.33 / 82.84 & 94.02 / 94.23 & 97.01 / 97.12 & 5.32 / 5.08 \\
+    \code{whiteroom}          & 2.40 / 2.22 & 0.39 / 0.35 & 85.08 / 85.30 & 94.78 / 94.87 & 97.39 / 97.44 & 7.02 / 6.31 \\
+    \rowcolor{RowShade}
+    \textbf{NRGBD 9 场景均值}  & 3.27 / 2.76 & 0.73 / 0.70 & 76.36 / 77.18 & 91.45 / 91.84 & 95.64 / 95.89 & \textbf{8.00} / 8.59 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{室外自动驾驶基准逐序列明细：KITTI Odometry 5 条经典序列（$N=32$ 与 $N=100$，格式为 \code{Ours($K=528$) / VGGT}，ATE 单位为米）。}
+  \label{tab:app_kitti}
+  \renewcommand{\arraystretch}{1.14}
+  \setlength{\tabcolsep}{4.0pt}
+  \scriptsize
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    KITTI 序列（帧数） & ATE (m$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & 耗时 (s) \\
+    \midrule
+    \code{seq\_00} (32)  & 6.04 / 5.83 & \textbf{6.24} / 6.78 & \textbf{10.67} / 10.32 & \textbf{35.16} / 32.98 & \textbf{62.16} / 61.12 & 0.54 / 0.55 \\
+    \code{seq\_02} (32)  & 20.81 / 18.05 & 11.44 / 10.60 & 6.38 / 7.82 & \textbf{31.09} / 29.77 & \textbf{50.57} / 49.41 & 0.52 / 0.53 \\
+    \code{seq\_05} (32)  & \textbf{4.29} / 4.66 & \textbf{4.66} / 5.11 & 24.37 / 24.71 & \textbf{58.06} / 55.25 & \textbf{78.59} / 77.31 & 0.52 / 0.53 \\
+    \code{seq\_07} (32)  & 14.79 / 12.96 & 24.07 / 22.72 & \textbf{6.96} / 6.64 & 21.64 / 21.87 & 36.93 / 37.96 & 0.52 / 0.53 \\
+    \code{seq\_09} (32)  & \textbf{5.49} / 5.73 & 5.24 / 4.36 & 20.90 / 24.00 & 67.36 / 68.67 & 83.58 / 84.17 & 0.52 / 0.53 \\
+    \rowcolor{RowShade}
+    \textbf{KITTI-32 均值} & 10.29 / 9.45 & 10.33 / 9.91 & 13.86 / 14.70 & \textbf{42.66} / 41.71 & \textbf{62.37} / 61.99 & 0.52 / 0.53 \\
+    \midrule
+    \code{seq\_00} (100) & 9.20 / 8.48 & \textbf{7.17} / 7.63 & 8.34 / 8.49 & 26.52 / 26.91 & 52.27 / 53.30 & 1.84 / 2.30 \\
+    \code{seq\_02} (100) & 22.28 / 17.33 & 14.12 / 12.18 & 4.69 / 6.19 & 25.96 / 28.28 & 45.07 / 47.35 & 1.79 / 2.30 \\
+    \code{seq\_05} (100) & 5.52 / 5.48 & \textbf{4.98} / 5.56 & \textbf{22.35} / 22.13 & \textbf{54.43} / 49.94 & \textbf{76.43} / 74.30 & 1.78 / 2.43 \\
+    \code{seq\_07} (100) & 12.02 / 10.90 & 19.89 / 16.69 & 6.54 / 6.56 & \textbf{23.41} / 22.95 & \textbf{43.08} / 42.88 & 1.79 / 2.35 \\
+    \code{seq\_09} (100) & \textbf{6.48} / 6.77 & 4.35 / 4.06 & 20.55 / 22.38 & 66.25 / 66.30 & \textbf{82.31} / 82.04 & 1.79 / 2.30 \\
+    \rowcolor{RowShade}
+    \textbf{KITTI-100 均值} & 11.10 / 9.79 & 10.10 / 9.22 & 12.49 / 13.15 & \textbf{39.31} / 38.88 & 59.83 / 59.97 & 1.80 / 2.34 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

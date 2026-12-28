@@ -86,69 +86,92 @@ def load_json(path: Path) -> dict:
 
 
 def plot_7scenes() -> Path:
-    base = load_json(EVAL_V3 / "baseline_vggt_a800_7scenes.json")
-    k528 = load_json(EVAL_V3 / "eval_runB_k528_tritonv4_q128.json")
-    k400 = load_json(EVAL_V3 / "eval_runB_k400.json")
+    base_tum = load_json(EVAL_V3 / "baseline_vggt_a800_7scenes.json")
+    k528_tum = load_json(EVAL_V3 / "eval_runB_k528_tritonv4_q128.json")
+    k400_tum = load_json(EVAL_V3 / "eval_runB_k400.json")
+    nrgbd = load_json(EVAL_V3 / "eval_nrgbd_9scenes.json")
+    s7k = load_json(EVAL_V3 / "eval_7scenes6_kitti5.json")
 
-    scenes = [
-        ("heads_s6_n32", "Heads\n(32)"),
-        ("desk_s2_n32", "Desk\n(32)"),
-        ("office_s16_n32", "Office\n(32)"),
-        ("office_s5_n100", "Office\n(100)"),
-        ("office_s2_n200", "Office\n(200)"),
-        ("fail1_notex_s4_n32", "No-Tex\n(32)"),
-        ("fail2_walk_s5_n32", "Dynamic\n(32)"),
+    tum_keys = [k for k in base_tum if k != "heads_s6_n32"]
+    def _mean(d, keys, m):
+        return round(float(np.mean([d[k][m] for k in keys])), 2)
+
+    # Panel (a): Cross-Benchmark Relative Pose AUC@30 across all 4 official benchmarks (31 zero-shot setups)
+    auc_groups = [
+        ("TUM\n(6)",        _mean(base_tum, tum_keys, "auc30"), _mean(k528_tum, tum_keys, "auc30"), _mean(k400_tum, tum_keys, "auc30")),
+        ("7-Scenes\n(6)",   s7k["vggt_1b"]["7scenes_6"]["mean"]["auc30"], s7k["ours_k528"]["7scenes_6"]["mean"]["auc30"], s7k["ours_k400"]["7scenes_6"]["mean"]["auc30"]),
+        ("NRGBD\n(9)",      nrgbd["vggt_1b"]["nrgbd_9"]["mean"]["auc30"], nrgbd["ours_k528"]["nrgbd_9"]["mean"]["auc30"], nrgbd["ours_k400"]["nrgbd_9"]["mean"]["auc30"]),
+        ("KITTI-32\n(5)",   s7k["vggt_1b"]["kitti_n32"]["mean"]["auc30"], s7k["ours_k528"]["kitti_n32"]["mean"]["auc30"], s7k["ours_k400"]["kitti_n32"]["mean"]["auc30"]),
+        ("KITTI-100\n(5)",  s7k["vggt_1b"]["kitti_n100"]["mean"]["auc30"], s7k["ours_k528"]["kitti_n100"]["mean"]["auc30"], s7k["ours_k400"]["kitti_n100"]["mean"]["auc30"]),
     ]
-    x = np.arange(len(scenes))
+
+    # Panel (b): Dense 3D Geometry Chamfer Distance across all 3 RGB-D benchmarks + key TUM challenges
+    cd_groups = [
+        ("TUM\n(6 mean)",    _mean(base_tum, tum_keys, "cd_cm"), _mean(k528_tum, tum_keys, "cd_cm"), _mean(k400_tum, tum_keys, "cd_cm")),
+        ("7-Scenes\n(6 mean)", s7k["vggt_1b"]["7scenes_6"]["mean"]["cd_cm"], s7k["ours_k528"]["7scenes_6"]["mean"]["cd_cm"], s7k["ours_k400"]["7scenes_6"]["mean"]["cd_cm"]),
+        ("NRGBD\n(9 mean)",  nrgbd["vggt_1b"]["nrgbd_9"]["mean"]["cd_cm"], nrgbd["ours_k528"]["nrgbd_9"]["mean"]["cd_cm"], nrgbd["ours_k400"]["nrgbd_9"]["mean"]["cd_cm"]),
+        ("Office\n(200f)",   base_tum["office_s2_n200"]["cd_cm"], k528_tum["office_s2_n200"]["cd_cm"], k400_tum["office_s2_n200"]["cd_cm"]),
+        ("No-Tex\n(32f)",    base_tum["fail1_notex_s4_n32"]["cd_cm"], k528_tum["fail1_notex_s4_n32"]["cd_cm"], k400_tum["fail1_notex_s4_n32"]["cd_cm"]),
+    ]
+
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 3.35), gridspec_kw={"wspace": 0.25})
     w = 0.25
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 3.35), gridspec_kw={"wspace": 0.24})
+    x1 = np.arange(len(auc_groups))
+    auc_b = [g[1] for g in auc_groups]
+    auc_5 = [g[2] for g in auc_groups]
+    auc_4 = [g[3] for g in auc_groups]
 
-    auc_b = [base[k]["auc30"] for k, _ in scenes]
-    auc_5 = [k528[k]["auc30"] for k, _ in scenes]
-    auc_4 = [k400[k]["auc30"] for k, _ in scenes]
+    ax1.bar(x1 - w, auc_b, width=w, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.95, label="VGGT-1B (Dense)", zorder=3)
+    ax1.bar(x1,     auc_5, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.6, label=r"LinearVGGT ($K=528$)", zorder=3)
+    ax1.bar(x1 + w, auc_4, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.6, label=r"LinearVGGT ($K=400$)", zorder=3)
 
-    # OPSD Filled-vs-Hollow Bar Grammar: baseline in crisp open stone-outline vs filled rose & aubergine
-    ax1.bar(x - w, auc_b, width=w, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.95, label="VGGT-1B (Dense)", zorder=3)
-    ax1.bar(x,     auc_5, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.6, label=r"LinearVGGT ($K=528$)", zorder=3)
-    ax1.bar(x + w, auc_4, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.6, label=r"LinearVGGT ($K=400$)", zorder=3)
+    # Subtle vertical separator between Indoor/Synthetic and Outdoor KITTI
+    ax1.axvline(2.5, color=STONE_DARK, linestyle="--", linewidth=0.85, zorder=2)
+    ax1.text(1.0, 102.2, "Indoor & Synthetic (21)", ha="center", va="bottom", fontsize=7.6, color=INK_SUB, style="italic")
+    ax1.text(3.5, 102.2, "Outdoor Driving (10)", ha="center", va="bottom", fontsize=7.6, color=SLATE_DARK, style="italic")
 
-    for i in range(len(scenes)):
+    for i in range(len(auc_groups)):
         diff = auc_5[i] - auc_b[i]
         col = PLUM_4 if diff >= 0 else INK_MUTE
         fw = "bold" if diff >= 0 else "normal"
         sign = "+" if diff >= 0 else ""
         top_y = max(auc_b[i], auc_5[i], auc_4[i])
-        ax1.text(x[i], top_y + 0.85, f"{sign}{diff:.2f}", ha="center", va="bottom",
-                 fontsize=7.3, color=col, fontweight=fw)
+        ax1.text(x1[i], top_y + 1.0, f"{sign}{diff:.2f}", ha="center", va="bottom",
+                 fontsize=7.6, color=col, fontweight=fw)
 
-    ax1.set_xticks(x)
-    ax1.set_xticklabels([lbl for _, lbl in scenes])
-    ax1.set_ylim(64, 102)
+    ax1.set_xticks(x1)
+    ax1.set_xticklabels([g[0] for g in auc_groups])
+    ax1.set_ylim(50, 106.5)
     ax1.set_ylabel(r"Pose AUC@30 (%) $\uparrow$")
-    ax1.set_title(r"(a) Relative Pose Accuracy ($\Delta$ for $K=528$)", loc="left", pad=8)
+    ax1.set_title(r"(a) Cross-Benchmark Pose Accuracy ($\Delta$ for $K=528$)", loc="left", pad=8)
     ax1.grid(axis="y", color=GRID, lw=0.65, zorder=0)
 
-    cd_b = [base[k]["cd_cm"] for k, _ in scenes]
-    cd_5 = [k528[k]["cd_cm"] for k, _ in scenes]
-    cd_4 = [k400[k]["cd_cm"] for k, _ in scenes]
+    x2 = np.arange(len(cd_groups))
+    cd_b = [g[1] for g in cd_groups]
+    cd_5 = [g[2] for g in cd_groups]
+    cd_4 = [g[3] for g in cd_groups]
 
-    ax2.bar(x - w, cd_b, width=w, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.95, zorder=3)
-    ax2.bar(x,     cd_5, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.6, zorder=3)
-    ax2.bar(x + w, cd_4, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.6, zorder=3)
+    ax2.bar(x2 - w, cd_b, width=w, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.95, zorder=3)
+    ax2.bar(x2,     cd_5, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.6, zorder=3)
+    ax2.bar(x2 + w, cd_4, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.6, zorder=3)
 
-    for i in range(len(scenes)):
+    ax2.axvline(2.5, color=STONE_DARK, linestyle="--", linewidth=0.85, zorder=2)
+    ax2.text(1.0, 13.75, "Benchmark Means (21)", ha="center", va="bottom", fontsize=7.6, color=INK_SUB, style="italic")
+    ax2.text(3.5, 13.75, "Hardest Challenges", ha="center", va="bottom", fontsize=7.6, color=PLUM_4, style="italic")
+
+    for i in range(len(cd_groups)):
         diff = cd_5[i] - cd_b[i]
         col = PLUM_4 if diff <= 0 else INK_MUTE
         fw = "bold" if diff <= 0 else "normal"
         sign = "+" if diff > 0 else ""
         top_y = max(cd_b[i], cd_5[i], cd_4[i])
-        ax2.text(x[i], top_y + 0.4, f"{sign}{diff:.2f}", ha="center", va="bottom",
-                 fontsize=7.3, color=col, fontweight=fw)
+        ax2.text(x2[i], top_y + 0.30, f"{sign}{diff:.2f}", ha="center", va="bottom",
+                 fontsize=7.6, color=col, fontweight=fw)
 
-    ax2.set_xticks(x)
-    ax2.set_xticklabels([lbl for _, lbl in scenes])
-    ax2.set_ylim(0, 20.8)
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels([g[0] for g in cd_groups])
+    ax2.set_ylim(0, 14.8)
     ax2.set_ylabel(r"3D Chamfer Distance (cm) $\downarrow$")
     ax2.set_title(r"(b) Dense 3D Geometry Error ($\Delta$ in cm)", loc="left", pad=8)
     ax2.grid(axis="y", color=GRID, lw=0.65, zorder=0)

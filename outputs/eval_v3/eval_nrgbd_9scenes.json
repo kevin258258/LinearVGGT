@@ -1,0 +1,380 @@
+{
+  "vggt_1b": {
+    "nrgbd_9": {
+      "scenes": {
+        "breakfast_room": {
+          "n_frames": 32,
+          "ate_cm": 3.53,
+          "rot_deg": 1.06,
+          "auc5": 69.54,
+          "auc15": 89.55,
+          "auc30": 94.73,
+          "sec": 1.7,
+          "acc_cm": 1.93,
+          "comp_cm": 6.19,
+          "cd_cm": 4.06
+        },
+        "complete_kitchen": {
+          "n_frames": 32,
+          "ate_cm": 2.15,
+          "rot_deg": 0.45,
+          "auc5": 81.8,
+          "auc15": 93.72,
+          "auc30": 96.86,
+          "sec": 1.7,
+          "acc_cm": 3.02,
+          "comp_cm": 13.31,
+          "cd_cm": 8.17
+        },
+        "green_room": {
+          "n_frames": 32,
+          "ate_cm": 2.61,
+          "rot_deg": 1.08,
+          "auc5": 71.23,
+          "auc15": 89.72,
+          "auc30": 94.86,
+          "sec": 1.7,
+          "acc_cm": 2.3,
+          "comp_cm": 10.15,
+          "cd_cm": 6.23
+        },
+        "grey_white_room": {
+          "n_frames": 32,
+          "ate_cm": 4.92,
+          "rot_deg": 0.46,
+          "auc5": 66.5,
+          "auc15": 87.14,
+          "auc30": 93.44,
+          "sec": 1.7,
+          "acc_cm": 4.57,
+          "comp_cm": 8.25,
+          "cd_cm": 6.41
+        },
+        "kitchen": {
+          "n_frames": 32,
+          "ate_cm": 4.33,
+          "rot_deg": 0.56,
+          "auc5": 76.52,
+          "auc15": 91.61,
+          "auc30": 95.81,
+          "sec": 1.7,
+          "acc_cm": 3.02,
+          "comp_cm": 45.43,
+          "cd_cm": 24.22
+        },
+        "morning_apartment": {
+          "n_frames": 32,
+          "ate_cm": 2.32,
+          "rot_deg": 0.46,
+          "auc5": 74.88,
+          "auc15": 90.39,
+          "auc30": 95.04,
+          "sec": 1.71,
+          "acc_cm": 2.6,
+          "comp_cm": 9.61,
+          "cd_cm": 6.1
+        },
+        "staircase": {
+          "n_frames": 32,
+          "ate_cm": 2.02,
+          "rot_deg": 0.34,
+          "auc5": 86.05,
+          "auc15": 95.35,
+          "auc30": 97.68,
+          "sec": 1.71,
+          "acc_cm": 1.8,
+          "comp_cm": 19.73,
+          "cd_cm": 10.76
+        },
+        "thin_geometry": {
+          "n_frames": 32,
+          "ate_cm": 0.75,
+          "rot_deg": 1.53,
+          "auc5": 82.84,
+          "auc15": 94.23,
+          "auc30": 97.12,
+          "sec": 1.71,
+          "acc_cm": 2.9,
+          "comp_cm": 7.25,
+          "cd_cm": 5.08
+        },
+        "whiteroom": {
+          "n_frames": 32,
+          "ate_cm": 2.22,
+          "rot_deg": 0.35,
+          "auc5": 85.3,
+          "auc15": 94.87,
+          "auc30": 97.44,
+          "sec": 1.71,
+          "acc_cm": 3.17,
+          "comp_cm": 9.46,
+          "cd_cm": 6.31
+        }
+      },
+      "mean": {
+        "count": 9,
+        "ate_cm": 2.76,
+        "rot_deg": 0.7,
+        "auc5": 77.18,
+        "auc15": 91.84,
+        "auc30": 95.89,
+        "acc_cm": 2.81,
+        "comp_cm": 14.38,
+        "cd_cm": 8.59,
+        "sec": 1.7
+      }
+    }
+  },
+  "ours_k528": {
+    "nrgbd_9": {
+      "scenes": {
+        "breakfast_room": {
+          "n_frames": 32,
+          "ate_cm": 6.7,
+          "rot_deg": 1.13,
+          "auc5": 69.2,
+          "auc15": 89.21,
+          "auc30": 94.34,
+          "sec": 1.38,
+          "acc_cm": 1.97,
+          "comp_cm": 6.46,
+          "cd_cm": 4.21
+        },
+        "complete_kitchen": {
+          "n_frames": 32,
+          "ate_cm": 2.29,
+          "rot_deg": 0.41,
+          "auc5": 82.26,
+          "auc15": 93.86,
+          "auc30": 96.91,
+          "sec": 1.35,
+          "acc_cm": 3.04,
+          "comp_cm": 13.39,
+          "cd_cm": 8.22
+        },
+        "green_room": {
+          "n_frames": 32,
+          "ate_cm": 2.41,
+          "rot_deg": 0.94,
+          "auc5": 72.09,
+          "auc15": 90.26,
+          "auc30": 95.13,
+          "sec": 1.36,
+          "acc_cm": 2.25,
+          "comp_cm": 9.45,
+          "cd_cm": 5.85
+        },
+        "grey_white_room": {
+          "n_frames": 32,
+          "ate_cm": 6.15,
+          "rot_deg": 0.57,
+          "auc5": 61.53,
+          "auc15": 84.63,
+          "auc30": 91.96,
+          "sec": 1.35,
+          "acc_cm": 5.13,
+          "comp_cm": 8.69,
+          "cd_cm": 6.91
+        },
+        "kitchen": {
+          "n_frames": 32,
+          "ate_cm": 4.16,
+          "rot_deg": 0.54,
+          "auc5": 75.76,
+          "auc15": 91.52,
+          "auc30": 95.76,
+          "sec": 1.35,
+          "acc_cm": 2.83,
+          "comp_cm": 28.26,
+          "cd_cm": 15.54
+        },
+        "morning_apartment": {
+          "n_frames": 32,
+          "ate_cm": 2.42,
+          "rot_deg": 0.61,
+          "auc5": 73.07,
+          "auc15": 89.48,
+          "auc30": 94.59,
+          "sec": 1.35,
+          "acc_cm": 2.57,
+          "comp_cm": 9.45,
+          "cd_cm": 6.01
+        },
+        "staircase": {
+          "n_frames": 32,
+          "ate_cm": 2.15,
+          "rot_deg": 0.37,
+          "auc5": 85.94,
+          "auc15": 95.31,
+          "auc30": 97.66,
+          "sec": 1.35,
+          "acc_cm": 2.38,
+          "comp_cm": 23.37,
+          "cd_cm": 12.88
+        },
+        "thin_geometry": {
+          "n_frames": 32,
+          "ate_cm": 0.78,
+          "rot_deg": 1.61,
+          "auc5": 82.33,
+          "auc15": 94.02,
+          "auc30": 97.01,
+          "sec": 1.36,
+          "acc_cm": 3.19,
+          "comp_cm": 7.45,
+          "cd_cm": 5.32
+        },
+        "whiteroom": {
+          "n_frames": 32,
+          "ate_cm": 2.4,
+          "rot_deg": 0.39,
+          "auc5": 85.08,
+          "auc15": 94.78,
+          "auc30": 97.39,
+          "sec": 1.35,
+          "acc_cm": 4.07,
+          "comp_cm": 9.96,
+          "cd_cm": 7.02
+        }
+      },
+      "mean": {
+        "count": 9,
+        "ate_cm": 3.27,
+        "rot_deg": 0.73,
+        "auc5": 76.36,
+        "auc15": 91.45,
+        "auc30": 95.64,
+        "acc_cm": 3.05,
+        "comp_cm": 12.94,
+        "cd_cm": 8.0,
+        "sec": 1.36
+      }
+    }
+  },
+  "ours_k400": {
+    "nrgbd_9": {
+      "scenes": {
+        "breakfast_room": {
+          "n_frames": 32,
+          "ate_cm": 6.63,
+          "rot_deg": 1.15,
+          "auc5": 68.85,
+          "auc15": 88.97,
+          "auc30": 94.23,
+          "sec": 2.47,
+          "acc_cm": 1.84,
+          "comp_cm": 6.48,
+          "cd_cm": 4.16
+        },
+        "complete_kitchen": {
+          "n_frames": 32,
+          "ate_cm": 2.27,
+          "rot_deg": 0.41,
+          "auc5": 82.58,
+          "auc15": 93.96,
+          "auc30": 96.97,
+          "sec": 1.38,
+          "acc_cm": 3.04,
+          "comp_cm": 13.27,
+          "cd_cm": 8.15
+        },
+        "green_room": {
+          "n_frames": 32,
+          "ate_cm": 2.45,
+          "rot_deg": 0.97,
+          "auc5": 71.82,
+          "auc15": 90.14,
+          "auc30": 95.07,
+          "sec": 1.39,
+          "acc_cm": 2.26,
+          "comp_cm": 9.57,
+          "cd_cm": 5.91
+        },
+        "grey_white_room": {
+          "n_frames": 32,
+          "ate_cm": 6.08,
+          "rot_deg": 0.58,
+          "auc5": 61.73,
+          "auc15": 84.81,
+          "auc30": 92.06,
+          "sec": 1.39,
+          "acc_cm": 5.32,
+          "comp_cm": 9.02,
+          "cd_cm": 7.17
+        },
+        "kitchen": {
+          "n_frames": 32,
+          "ate_cm": 4.11,
+          "rot_deg": 0.53,
+          "auc5": 75.79,
+          "auc15": 91.58,
+          "auc30": 95.79,
+          "sec": 1.39,
+          "acc_cm": 2.84,
+          "comp_cm": 27.98,
+          "cd_cm": 15.41
+        },
+        "morning_apartment": {
+          "n_frames": 32,
+          "ate_cm": 2.57,
+          "rot_deg": 0.64,
+          "auc5": 71.94,
+          "auc15": 88.9,
+          "auc30": 94.27,
+          "sec": 1.39,
+          "acc_cm": 2.67,
+          "comp_cm": 9.7,
+          "cd_cm": 6.19
+        },
+        "staircase": {
+          "n_frames": 32,
+          "ate_cm": 2.14,
+          "rot_deg": 0.37,
+          "auc5": 85.86,
+          "auc15": 95.29,
+          "auc30": 97.64,
+          "sec": 1.38,
+          "acc_cm": 2.38,
+          "comp_cm": 19.76,
+          "cd_cm": 11.07
+        },
+        "thin_geometry": {
+          "n_frames": 32,
+          "ate_cm": 0.78,
+          "rot_deg": 1.66,
+          "auc5": 82.72,
+          "auc15": 94.18,
+          "auc30": 97.09,
+          "sec": 1.38,
+          "acc_cm": 3.29,
+          "comp_cm": 7.69,
+          "cd_cm": 5.49
+        },
+        "whiteroom": {
+          "n_frames": 32,
+          "ate_cm": 2.48,
+          "rot_deg": 0.38,
+          "auc5": 84.89,
+          "auc15": 94.69,
+          "auc30": 97.34,
+          "sec": 1.39,
+          "acc_cm": 4.0,
+          "comp_cm": 9.95,
+          "cd_cm": 6.98
+        }
+      },
+      "mean": {
+        "count": 9,
+        "ate_cm": 3.28,
+        "rot_deg": 0.74,
+        "auc5": 76.24,
+        "auc15": 91.39,
+        "auc30": 95.61,
+        "acc_cm": 3.07,
+        "comp_cm": 12.6,
+        "cd_cm": 7.84,
+        "sec": 1.51
+      }
+    }
+  }
+}

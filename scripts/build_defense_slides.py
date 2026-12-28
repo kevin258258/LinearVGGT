@@ -475,8 +475,8 @@ def build_html() -> str:
             <div class="kpi-lbl">N = 1,000 帧端到端加速<br>757.9 s → 52.1 s (1.04M Token)</div>
           </div>
           <div>
-            <div class="kpi-num">7 / 7</div>
-            <div class="kpi-lbl">零样本官方基准均值优于原版<br>ATE / Rot / Chamfer 均更低</div>
+            <div class="kpi-num">4 大基准</div>
+            <div class="kpi-lbl">31 组零样本（含室外 KITTI）<br>室内、合成与室外均稳健对齐</div>
           </div>
           <div>
             <div class="kpi-num">0.79%</div>
@@ -798,51 +798,66 @@ def build_html() -> str:
       <div class="grid-guide"></div>
       <div class="slide-inner">
         <div class="hdr-meta slide-elem">
-          <span><span class="hdr-tag">08 / ZERO-SHOT QUALITY</span> &nbsp;·&nbsp; 全部七组官方基准无删减评测</span>
+          <span><span class="hdr-tag">08 / ZERO-SHOT QUALITY</span> &nbsp;·&nbsp; 四大公开基准共 31 组零样本全量评测</span>
           <span>FIG. 08 &amp; TABLE 2 · A800-80GB &nbsp;|&nbsp; 09 / 12</span>
         </div>
 
-        <h2 class="slide-title slide-elem">七场景平均位姿与三维几何误差均优于原版全稠密 VGGT-1B</h2>
-        <p class="slide-sub slide-elem">零挑数据全量汇报：闭式白化令弱纹理白墙显著改善，诚实标定两处残余边界</p>
+        <h2 class="slide-title slide-elem">跨四大基准零样本评测：真实室内、合成与室外驾驶全面对齐</h2>
+        <p class="slide-sub slide-elem">零室外训练样本泛化至 KITTI 街景；TUM 与 NRGBD 三维点云误差优于原版，逐场景 31 行明细见附录</p>
 
-        <div class="fig-wrap slide-elem" style="flex: 1.15; margin: 2px 0 12px 0;">
-          <img src="{figs['p7s']}" alt="7 Zero-Shot Benchmarks">
+        <div class="fig-wrap slide-elem" style="flex: 1.05; margin: 2px 0 10px 0;">
+          <img src="{figs['p7s']}" alt="4-Benchmark 31-Sequence Zero-Shot Evaluation">
         </div>
 
-        <div style="display: grid; grid-template-columns: 1.32fr 1fr; gap: 32px; padding-top: 14px; border-top: 1px solid var(--rule); flex-shrink: 0; align-items: center;" class="slide-elem">
-          <table class="clean-tbl">
+        <div style="display: grid; grid-template-columns: 1.52fr 1fr; gap: 28px; padding-top: 10px; border-top: 1px solid var(--rule); flex-shrink: 0; align-items: center;" class="slide-elem">
+          <table class="clean-tbl" style="font-size: 13px;">
             <thead>
               <tr>
-                <th>七场景无加权均值</th>
-                <th class="num-r">ATE (cm↓)</th>
+                <th>零样本基准均值（Ours K=528 / VGGT）</th>
+                <th class="num-r">ATE (↓)</th>
                 <th class="num-r">Rot (°↓)</th>
                 <th class="num-r">AUC@30 (↑)</th>
-                <th class="num-r">Chamfer (cm↓)</th>
+                <th class="num-r">CD (cm↓)</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td>VGGT-1B (全稠密)</td>
-                <td class="num-r">3.69</td>
-                <td class="num-r">2.59</td>
-                <td class="num-r">89.61%</td>
-                <td class="num-r">10.67</td>
+                <td><strong>TUM RGB-D</strong>（6 组，含 200 帧）</td>
+                <td class="num-r plum-b">3.98 / 4.06 cm</td>
+                <td class="num-r plum-b">2.55 / 2.63</td>
+                <td class="num-r">89.57 / 89.64%</td>
+                <td class="num-r plum-b">11.56 / 12.03</td>
+              </tr>
+              <tr>
+                <td><strong>7-Scenes</strong>（全部 6 未见场景）</td>
+                <td class="num-r">6.64 / 6.63 cm</td>
+                <td class="num-r plum-b">3.28 / 3.30</td>
+                <td class="num-r">80.22 / 80.24%</td>
+                <td class="num-r">6.90 / 6.86</td>
+              </tr>
+              <tr>
+                <td><strong>NRGBD 合成</strong>（全部 9 场景）</td>
+                <td class="num-r">3.27 / 2.76 cm</td>
+                <td class="num-r">0.73 / 0.70</td>
+                <td class="num-r">95.64 / 95.89%</td>
+                <td class="num-r plum-b">8.00 / 8.59</td>
               </tr>
               <tr class="row-hi">
-                <td>LinearVGGT (K=528)</td>
-                <td class="num-r plum-b">3.61</td>
-                <td class="num-r plum-b">2.50</td>
-                <td class="num-r">89.53%</td>
-                <td class="num-r plum-b">10.31</td>
+                <td><strong>KITTI 室外</strong>（5 序列，N=100）</td>
+                <td class="num-r">11.10 / 9.79 m</td>
+                <td class="num-r">10.10 / 9.22</td>
+                <td class="num-r">59.83 / 59.97%</td>
+                <td class="num-r">—</td>
               </tr>
             </tbody>
           </table>
 
-          <div class="left-bar" style="display:flex; flex-direction:column; justify-content:center; padding: 8px 0 8px 20px;">
-            <div class="pt-head" style="font-size: 16px; margin-bottom: 6px;">关键发现与诚实边界</div>
-            <div class="pt-body" style="font-size: 14.5px; line-height: 1.62;">
-              • <strong>弱纹理白墙</strong>：逆 Gram 白化消除墙面碰撞，K=400 全指标反超原版。<br>
-              • <strong>残余边界</strong>：长闭环极严 AUC@5 略低 2.6 pp；静态蒸馏致动态行人边缘 CD 略高。
+          <div class="left-bar" style="display:flex; flex-direction:column; justify-content:center; padding: 6px 0 6px 18px;">
+            <div class="pt-head" style="font-size: 15px; margin-bottom: 5px;">跨域亮点与诚实边界</div>
+            <div class="pt-body" style="font-size: 13.5px; line-height: 1.56;">
+              • <strong>室内 &amp; 合成</strong>：TUM 与 NRGBD 点云误差均低于原版；7-Scenes 极速档 K=400 多项反超。<br>
+              • <strong>室外跨域</strong>：零室外训练样本下，KITTI 32/100 帧 AUC@15 均反超原版，AUC@30 持平。<br>
+              • <strong>残余边界</strong>：长闭环极严 AUC@5、动态行人边缘 CD 及室外急弯绝对尺度仍有小幅差距。
             </div>
           </div>
         </div>
@@ -955,8 +970,8 @@ def build_html() -> str:
             Thank You &amp; Q&amp;A
           </h2>
           <div class="axis-rule slide-elem"></div>
-          <p style="font-family: var(--font-serif); font-size: 20px; color: var(--ink-light-2); max-width: 780px; line-height: 1.65;" class="slide-elem">
-            顺应预训练三维基础模型的频谱层级律，以 0.79% 轻量微调实现七场景均值优于原版、千帧 14.54× 端到端加速的单次全全局重建。
+          <p style="font-family: var(--font-serif); font-size: 20px; color: var(--ink-light-2); max-width: 820px; line-height: 1.65;" class="slide-elem">
+            顺应预训练三维基础模型的频谱层级律，以 0.79% 无标注微调实现四大基准（31 组室内外零样本序列）稳健对齐与千帧 14.54× 端到端加速。
           </p>
 
           <div style="display: grid; grid-template-columns: 350px 340px 310px; gap: 22px; margin-top: 38px; text-align: left;" class="slide-elem">

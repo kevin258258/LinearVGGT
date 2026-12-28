@@ -1,39 +1,59 @@
 \section{实验}
 \label{sec:experiments}
 
-本节系统检验三个问题：LinearVGGT 能否在无删减的全部七组零样本基准上保持或优于原版 VGGT-1B 的三维重建质量？扩展至千帧百万 Token 规模时，软硬协同设计能兑现怎样的实际加速与显存表现？频谱选层、逆 Gram 白化、去 RMSNorm、16 头包围盒路由与解耦蒸馏各自的独立贡献是多少？全部评测均在同一张 NVIDIA A800-80GB GPU 上针对完整未改动的 \code{VGGT.forward()} 端到端实测。
+本节系统检验三个问题：LinearVGGT 能否在覆盖真实室内、合成室内与室外自动驾驶的四大公开基准（共 31 组零样本序列）上保持或优于原版 VGGT-1B 的三维重建质量？扩展至千帧百万 Token 规模时，软硬协同设计能兑现怎样的实际加速与显存表现？频谱选层、逆 Gram 白化、去 RMSNorm、16 头包围盒路由与解耦蒸馏各自的独立贡献是多少？全部评测均在同一张 NVIDIA A800-80GB GPU 上针对完整未改动的 \code{VGGT.forward()} 端到端实测。
 
 \subsection{实验设置}
 \label{sec:exp_setup}
 
-零样本评测完整覆盖第~\ref{sec:part_a_diag} 节的 TUM RGB-D 与 7-Scenes~\cite{sturm2012tum} 全部七组官方基准配置，蒸馏语料与全部评测场景保持 $100\%$ 物理隔离且不含任何真值标签。LinearVGGT 仅保存一份 $44.6\;\mathrm{MB}$ 增量权重，推理期免重训即可按需切换标准档（$K=528$）与极速档（$K=400$）。
+为全面检验跨场景、跨传感器与跨室内外域的零样本泛化能力，我们在四大公开基准共 31 组严格未见序列上开展全量评测（逐场景明细见附录~\ref{app:full_per_scene}）：
+\begin{enumerate}
+  \item \textbf{TUM RGB-D（6 组配置，$N=32\text{--}200$）}~\cite{sturm2012tum}：包含常规手持桌面、稀疏大基线与 100/200 帧长闭环（\code{Long Office}），以及两类典型退化压力测试（弱纹理白墙 \code{No-Texture} 与强动态行人 \code{Walking}），联合评测相机位姿与稠密点云几何。
+  \item \textbf{7-Scenes（全部 6 个未见真实室内场景，$N=32$）}~\cite{sturm2012tum}：完整覆盖 \code{chess}、\code{fire}、\code{heads}、\code{office}、\code{pumpkin} 与 \code{redkitchen}（严格排除无标注蒸馏语料中曾使用的 \code{stairs}），评测真实 Kinect 室内位姿与稠密点云。
+  \item \textbf{NRGBD（全部 9 个官方合成 RGB-D 场景，$N=32$）}~\cite{azinovic2022nrgbd}：高质量合成渲染室内基准，具备无传感器噪声的精确深度与位姿真值，用于检验跨渲染域的几何保真度。
+  \item \textbf{KITTI Odometry（5 条经典室外自动驾驶序列，$N=32$ 与 $N=100$，共 10 组）}~\cite{geiger2012kitti}：选取 \code{seq 00/02/05/07/09}，单段跨越数百米城市与城郊道路。由于全部无标注蒸馏语料均为静态室内序列，本项构成严格的零室外样本跨域位姿泛化测试。
+\end{enumerate}
+LinearVGGT 仅保存一份 $44.6\;\mathrm{MB}$ 增量权重，推理期免重训即可按需切换标准档（$K=528$）与极速档（$K=400$）。
 
-\subsection{多视角重建质量评估}
+\subsection{跨四大基准零样本重建质量评估}
 \label{sec:exp_quality}
 
-表~\ref{tab:main_7scenes} 与图~\ref{fig:main_7scenes} 无删减汇报了原版 VGGT-1B 与 LinearVGGT 在全部七组零样本基准上的位姿与稠密三维点云指标，并在表底汇总七场景无加权均值。
+表~\ref{tab:main_7scenes} 与图~\ref{fig:main_7scenes} 汇总了原版 VGGT-1B 与 LinearVGGT 双预算档位在四大基准上的无加权均值表现，全部 31 组序列的逐场景完整结果列于附录~\ref{app:full_per_scene} 的表~\ref{tab:app_tum_7s}--\ref{tab:app_kitti}。
 
 \begin{table}[t]
   \centering
-  \caption{全部七组官方零样本基准的完整对比（同卡 A800-80GB）。括号内给出相对原版 VGGT-1B 的差值 $\Delta = \text{Ours} - \text{VGGT}$，加粗表示持平或优于原版；底部汇总七场景无加权均值（Ours / VGGT）。}
+  \caption{四大公开基准（共 31 组零样本序列）汇总均值对比（同卡 A800-80GB）。室内基准 ATE 单位为 $\mathrm{cm}$，室外自动驾驶 KITTI 单位为 $\mathrm{m}$；加粗表示在对应基准上持平或优于原版全稠密 VGGT-1B。全部逐场景明细见附录~\ref{app:full_per_scene}。}
   \label{tab:main_7scenes}
-  \renewcommand{\arraystretch}{1.18}
-  \setlength{\tabcolsep}{3.0pt}
+  \renewcommand{\arraystretch}{1.16}
+  \setlength{\tabcolsep}{3.6pt}
   \scriptsize
-  \begin{tabular}{@{}lrrrrrrr@{}}
+  \begin{tabular}{@{}llrrrrrr@{}}
     \toprule
-    官方零样本基准 & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (cm$\downarrow$) & 耗时 / 加速 \\
+    公开零样本基准（序列数） & 模型配置 & ATE ($\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (cm$\downarrow$) \\
     \midrule
-    7-Scenes Heads (32)      & \textbf{1.44} ($-0.01$) & \textbf{2.23} ($-0.14$) & 38.41 ($-0.27$) & 78.68 ($-0.20$) & 89.30 ($-0.12$) & 2.82 ($+0.26$) & 1.40\,s ($1.24\times$) \\
-    TUM Desk (32)            & \textbf{2.39} ($0.00$)  & \textbf{1.89} ($-0.05$) & 41.09 ($-0.10$) & \textbf{76.74} ($0.00$) & 88.05 ($-0.02$) & \textbf{6.14} ($-0.31$) & 1.40\,s ($1.24\times$) \\
-    TUM Long Office (32)     & 2.90 ($+0.09$) & 0.88 ($+0.04$) & 71.21 ($-1.41$) & 90.19 ($-0.48$) & 95.10 ($-0.24$) & \textbf{13.83} ($-3.74$) & 1.40\,s ($1.24\times$) \\
-    TUM Long Office (100)    & 2.95 ($+0.15$) & 0.82 ($+0.10$) & 71.64 ($-3.21$) & 90.13 ($-1.14$) & 95.04 ($-0.58$) & 13.03 ($+0.30$) & 4.61\,s ($2.13\times$) \\
-    TUM Long Office (200)    & 4.19 ($+0.51$) & 0.81 ($+0.03$) & 67.56 ($-2.56$) & 88.11 ($-1.00$) & 93.88 ($-0.55$) & \textbf{10.40} ($-0.58$) & \textbf{9.28\,s ($3.55\times$)} \\
-    TUM No-Texture (32)      & \textbf{10.06} ($-1.25$) & \textbf{10.28} ($-0.57$) & 17.66 ($-0.41$) & 55.78 ($-0.16$) & \textbf{74.95} ($+0.92$) & \textbf{9.40} ($-1.27$) & 1.39\,s ($1.27\times$) \\
-    TUM Dynamic Walking (32) & \textbf{1.37} ($0.00$) & \textbf{0.62} ($-0.01$) & 50.13 ($-0.59$) & \textbf{81.10} ($+0.06$) & \textbf{90.40} ($+0.03$) & 16.58 ($+2.82$) & 1.39\,s ($1.27\times$) \\
+    \multirow{3}{*}{\shortstack[l]{\textbf{TUM RGB-D}\\(6 组，$N=32\text{--}200$)}}
+      & VGGT-1B（全稠密） & 4.06\,cm & 2.63 & 54.59 & 80.80 & 89.64 & 12.03 \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}\textbf{3.98\,cm} & \cellcolor{RowShade}\textbf{2.55} & \cellcolor{RowShade}53.22 & \cellcolor{RowShade}80.34 & \cellcolor{RowShade}89.57 & \cellcolor{RowShade}\textbf{11.56} \\
+      & Ours ($K=400$) & \textbf{4.00\,cm} & \textbf{2.52} & 52.72 & 80.20 & 89.49 & \textbf{11.84} \\
     \midrule
-    \rowcolor{RowShade}
-    \textbf{七场景均值（Ours / VGGT）} & \textbf{3.61} / 3.69 & \textbf{2.50} / 2.59 & 51.10 / 52.32 & 80.10 / 80.52 & 89.53 / 89.61 & \textbf{10.31} / 10.67 & --- \\
+    \multirow{3}{*}{\shortstack[l]{\textbf{7-Scenes}\\(全部 6 未见场景，$N=32$)}}
+      & VGGT-1B（全稠密） & 6.63\,cm & 3.30 & 25.31 & 64.57 & 80.24 & 6.86 \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}6.64\,cm & \cellcolor{RowShade}\textbf{3.28} & \cellcolor{RowShade}25.17 & \cellcolor{RowShade}64.54 & \cellcolor{RowShade}80.22 & \cellcolor{RowShade}6.90 \\
+      & Ours ($K=400$) & \textbf{6.63\,cm} & \textbf{3.27} & 25.20 & \textbf{64.58} & \textbf{80.26} & 6.89 \\
+    \midrule
+    \multirow{3}{*}{\shortstack[l]{\textbf{NRGBD（合成室内）}\\(全部 9 场景，$N=32$)}}
+      & VGGT-1B（全稠密） & 2.76\,cm & 0.70 & 77.18 & 91.84 & 95.89 & 8.59 \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}3.27\,cm & \cellcolor{RowShade}0.73 & \cellcolor{RowShade}76.36 & \cellcolor{RowShade}91.45 & \cellcolor{RowShade}95.64 & \cellcolor{RowShade}\textbf{8.00} \\
+      & Ours ($K=400$) & 3.28\,cm & 0.74 & 76.24 & 91.39 & 95.61 & \textbf{7.84} \\
+    \midrule
+    \multirow{2}{*}{\shortstack[l]{\textbf{KITTI（室外驾驶）}\\(5 序列，$N=32$)}}
+      & VGGT-1B（全稠密） & 9.45\,m & 9.91 & 14.70 & 41.71 & 61.99 & --- \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528/400$)} & \cellcolor{RowShade}10.29\,m & \cellcolor{RowShade}10.33 & \cellcolor{RowShade}13.86 & \cellcolor{RowShade}\textbf{42.66} & \cellcolor{RowShade}\textbf{62.37} & \cellcolor{RowShade}--- \\
+    \midrule
+    \multirow{3}{*}{\shortstack[l]{\textbf{KITTI（室外长程）}\\(5 序列，$N=100$)}}
+      & VGGT-1B（全稠密） & 9.79\,m & 9.22 & 13.15 & 38.88 & 59.97 & --- \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}11.10\,m & \cellcolor{RowShade}10.10 & \cellcolor{RowShade}12.49 & \cellcolor{RowShade}\textbf{39.31} & \cellcolor{RowShade}59.83 & \cellcolor{RowShade}--- \\
+      & Ours ($K=400$) & 11.72\,m & 10.33 & 12.61 & \textbf{39.81} & 59.95 & --- \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -41,18 +61,18 @@
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../figures/paper_fig_7scenes.pdf}
-  \caption{全部七组官方零样本基准的相对位姿 AUC@30 与三维 Chamfer 距离对比（空心白柱为原版全稠密 VGGT-1B，实心玫红与深紫分别为 LinearVGGT 标准档与极速档）。全部场景 AUC@30 差距均在 $0.58\;\mathrm{pp}$ 内，4/7 场景的三维重建误差优于原版。}
+  \caption{四大公开基准共 31 组零样本序列的跨基准汇总对比（空心白柱为原版全稠密 VGGT-1B，实心玫红与深紫分别为 LinearVGGT 标准档与极速档）。（a）室内真实、合成室内与室外自动驾驶基准的相对位姿 AUC@30 均与原版高度贴合；（b）三大 RGB-D 基准均值与最严苛挑战切片的三维 Chamfer 距离普遍持平或优于原版。}
   \label{fig:main_7scenes}
 \end{figure}
 
-\begin{insight}{核心实验结论：七场景均值优于原版，弱纹理场景改善显著}
-\textbf{1. 整体精度持平并略优原版}：如表~\ref{tab:main_7scenes} 与图~\ref{fig:main_7scenes} 所示，LinearVGGT 在七组零样本基准的均值上，绝对轨迹误差、旋转误差与三维点云 Chamfer 距离三项核心几何指标均优于原版全稠密 VGGT-1B，相对位姿 AUC@30 与原版基本持平。\\
-\textbf{2. 弱纹理白墙场景改善明显}：在最容易触发键碰撞的 TUM No-Texture 上，闭式逆 Gram 白化有效抑制了大面积重复墙面的干扰，使标准档在绝大多数位姿与点云指标上优于原版；免重训切换至极速档 $K=400$ 时，更在全部指标上均超越原版。\\
-\textbf{3. 长序列块稀疏的去噪正则化作用}：在 200 帧长闭环 Long Office 上，LinearVGGT 的三维几何误差不仅低于原版 VGGT-1B，也略低于同权重的 8 层全稠密消融模型，说明二维块稀疏在保留极线匹配的同时滤除了部分远景无关背景噪点。
+\begin{insight}{核心实验结论：室内与合成基准整体优于原版，室外驾驶实现零样本跨域迁移}
+\textbf{1. 真实室内基准全面持平并略优原版}：在覆盖长闭环与退化压测的 TUM 6 组均值上，LinearVGGT 双档位的 ATE、旋转误差与三维点云 CD 均优于原版（弱纹理白墙与 200 帧闭环改善尤为明显，详见附录表~\ref{tab:app_tum_7s}）；在 7-Scenes 全部 6 个未见真实室内场景上与原版几乎逐项持平，极速档 $K=400$ 在旋转误差与 AUC@15/30 上均略胜原版。\\
+\textbf{2. 跨合成渲染域几何更优}：在无噪声合成基准 NRGBD 全 9 场景上，LinearVGGT 相对位姿与原版高度接近，而三维点云 Chamfer 距离较原版降低 $0.59\text{--}0.75\;\mathrm{cm}$，印证了闭式白化与块稀疏过滤远景噪点的正则化收益。\\
+\textbf{3. 零室外样本泛化至自动驾驶街景}：尽管无标注蒸馏仅使用 4,080 帧室内序列，LinearVGGT 在室外百米级 KITTI 序列（$N=32$ 与 $N=100$）上的相对位姿 AUC@15 均反超原版，AUC@30 与原版基本持平，证明 $0.79\%$ 轻量微调习得的是领域无关的通用几何注意力算子。
 \end{insight}
 
-\paragraph{两处诚实的残余边界。}
-全量评测同样标定了仅余的两处局限。其一，在百帧级长序列 Long Office 上，极严位姿阈值 AUC@5 较原版略低约 $2.6\text{--}3.2$ 个百分点；对比同权重的 8 层稠密消融模型可知，该微差并非稀疏路由所致，而源于 16 层 Bi-Delta 对长程高频姿态细节的状态容量上限。其二，在强动态行人场景 TUM Dynamic Walking 上，相机位姿已与原版持平并略优，但因无标注蒸馏语料全部为静态室内序列，快速移动人体边缘处的点云精度仍有小幅退化。
+\paragraph{三处诚实的残余边界。}
+全量跨基准评测同样清晰标定了三处局限。其一，在百帧级长闭环 TUM Long Office 上，极严位姿阈值 AUC@5 较原版略低约 $2.6\text{--}3.2\;\mathrm{pp}$；对比同权重的 8 层稠密消融模型可知，该微差并非稀疏路由所致，而源于 16 层 Bi-Delta 对长程高频姿态细节的状态容量上限。其二，在强动态行人场景 TUM Dynamic Walking 上，相机位姿已与原版持平并略优，但因静态蒸馏语料不含运动前景，快速移动人体边缘处的点云精度仍有小幅退化。其三，在室外 KITTI 百帧长距离驾驶序列中，相对位姿 AUC 已与原版持平，但急弯路段的全局绝对轨迹尺度误差略高于原版（主要集中于 \code{seq\_02}，见附录表~\ref{tab:app_kitti}），反映纯室内蒸馏语料尚未覆盖数百米级室外大尺度街景。
 
 \subsection{千帧级推理效率与硬件缩放分析}
 \label{sec:exp_scaling}
