@@ -91,90 +91,143 @@ def plot_7scenes() -> Path:
     k400_tum = load_json(EVAL_V3 / "eval_runB_k400.json")
     nrgbd = load_json(EVAL_V3 / "eval_nrgbd_9scenes.json")
     s7k = load_json(EVAL_V3 / "eval_7scenes6_kitti5.json")
+    rep_ox = load_json(EVAL_V3 / "eval_replica_oxford.json")
+    sintel = load_json(EVAL_V3 / "eval_sintel_14scenes.json")
+    dtu = load_json(EVAL_V3 / "eval_dtu_22scans.json")
 
     tum_keys = [k for k in base_tum if k != "heads_s6_n32"]
     def _mean(d, keys, m):
         return round(float(np.mean([d[k][m] for k in keys])), 2)
 
-    # Panel (a): Cross-Benchmark Relative Pose AUC@30 across all 4 official benchmarks (31 zero-shot setups)
+    # Panel (a): Pose AUC@30 across ALL 8 official benchmarks (81 zero-shot setups total)
     auc_groups = [
         ("TUM\n(6)",        _mean(base_tum, tum_keys, "auc30"), _mean(k528_tum, tum_keys, "auc30"), _mean(k400_tum, tum_keys, "auc30")),
-        ("7-Scenes\n(6)",   s7k["vggt_1b"]["7scenes_6"]["mean"]["auc30"], s7k["ours_k528"]["7scenes_6"]["mean"]["auc30"], s7k["ours_k400"]["7scenes_6"]["mean"]["auc30"]),
+        ("7-Sc.\n(6)",      s7k["vggt_1b"]["7scenes_6"]["mean"]["auc30"], s7k["ours_k528"]["7scenes_6"]["mean"]["auc30"], s7k["ours_k400"]["7scenes_6"]["mean"]["auc30"]),
         ("NRGBD\n(9)",      nrgbd["vggt_1b"]["nrgbd_9"]["mean"]["auc30"], nrgbd["ours_k528"]["nrgbd_9"]["mean"]["auc30"], nrgbd["ours_k400"]["nrgbd_9"]["mean"]["auc30"]),
-        ("KITTI-32\n(5)",   s7k["vggt_1b"]["kitti_n32"]["mean"]["auc30"], s7k["ours_k528"]["kitti_n32"]["mean"]["auc30"], s7k["ours_k400"]["kitti_n32"]["mean"]["auc30"]),
-        ("KITTI-100\n(5)",  s7k["vggt_1b"]["kitti_n100"]["mean"]["auc30"], s7k["ours_k528"]["kitti_n100"]["mean"]["auc30"], s7k["ours_k400"]["kitti_n100"]["mean"]["auc30"]),
+        ("Replica\n(8)",    rep_ox["vggt_1b"]["replica_8"]["mean"]["auc30"], rep_ox["ours_k528"]["replica_8"]["mean"]["auc30"], rep_ox["ours_k400"]["replica_8"]["mean"]["auc30"]),
+        ("DTU\n(22)",       dtu["vggt_1b"]["dtu_22"]["mean"]["auc30"], dtu["ours_k528"]["dtu_22"]["mean"]["auc30"], dtu["ours_k400"]["dtu_22"]["mean"]["auc30"]),
+        ("Sintel\n(14)",    sintel["vggt_1b"]["sintel_14"]["mean"]["auc30"], sintel["ours_k528"]["sintel_14"]["mean"]["auc30"], sintel["ours_k400"]["sintel_14"]["mean"]["auc30"]),
+        ("KITTI\n(100f)",   s7k["vggt_1b"]["kitti_n100"]["mean"]["auc30"], s7k["ours_k528"]["kitti_n100"]["mean"]["auc30"], s7k["ours_k400"]["kitti_n100"]["mean"]["auc30"]),
+        ("Oxford\n(64f)",   rep_ox["vggt_1b"]["oxford_n64"]["mean"]["auc30"], rep_ox["ours_k528"]["oxford_n64"]["mean"]["auc30"], rep_ox["ours_k400"]["oxford_n64"]["mean"]["auc30"]),
     ]
 
-    # Panel (b): Dense 3D Geometry Chamfer Distance across all 3 RGB-D benchmarks + key TUM challenges
-    cd_groups = [
-        ("TUM\n(6 mean)",    _mean(base_tum, tum_keys, "cd_cm"), _mean(k528_tum, tum_keys, "cd_cm"), _mean(k400_tum, tum_keys, "cd_cm")),
-        ("7-Scenes\n(6 mean)", s7k["vggt_1b"]["7scenes_6"]["mean"]["cd_cm"], s7k["ours_k528"]["7scenes_6"]["mean"]["cd_cm"], s7k["ours_k400"]["7scenes_6"]["mean"]["cd_cm"]),
-        ("NRGBD\n(9 mean)",  nrgbd["vggt_1b"]["nrgbd_9"]["mean"]["cd_cm"], nrgbd["ours_k528"]["nrgbd_9"]["mean"]["cd_cm"], nrgbd["ours_k400"]["nrgbd_9"]["mean"]["cd_cm"]),
-        ("Office\n(200f)",   base_tum["office_s2_n200"]["cd_cm"], k528_tum["office_s2_n200"]["cd_cm"], k400_tum["office_s2_n200"]["cd_cm"]),
-        ("No-Tex\n(32f)",    base_tum["fail1_notex_s4_n32"]["cd_cm"], k528_tum["fail1_notex_s4_n32"]["cd_cm"], k400_tum["fail1_notex_s4_n32"]["cd_cm"]),
+    # Panel (b): Dense 3D Geometry Chamfer Distance across ALL 6 geometry benchmarks
+    # Split cleanly by native physical unit: Indoor rooms (cm), Object MVS DTU (mm), Dynamic Sintel (m)
+    cd_indoor = [
+        ("TUM\n(6)",      _mean(base_tum, tum_keys, "cd_cm"), _mean(k528_tum, tum_keys, "cd_cm"), _mean(k400_tum, tum_keys, "cd_cm")),
+        ("7-Sc.\n(6)",    s7k["vggt_1b"]["7scenes_6"]["mean"]["cd_cm"], s7k["ours_k528"]["7scenes_6"]["mean"]["cd_cm"], s7k["ours_k400"]["7scenes_6"]["mean"]["cd_cm"]),
+        ("NRGBD\n(9)",    nrgbd["vggt_1b"]["nrgbd_9"]["mean"]["cd_cm"], nrgbd["ours_k528"]["nrgbd_9"]["mean"]["cd_cm"], nrgbd["ours_k400"]["nrgbd_9"]["mean"]["cd_cm"]),
+        ("Replica\n(8)",  rep_ox["vggt_1b"]["replica_8"]["mean"]["cd_cm"], rep_ox["ours_k528"]["replica_8"]["mean"]["cd_cm"], rep_ox["ours_k400"]["replica_8"]["mean"]["cd_cm"]),
     ]
+    cd_dtu_mm = (
+        dtu["vggt_1b"]["dtu_22"]["mean"]["cd_cm"] * 10.0,
+        dtu["ours_k528"]["dtu_22"]["mean"]["cd_cm"] * 10.0,
+        dtu["ours_k400"]["dtu_22"]["mean"]["cd_cm"] * 10.0,
+    )
+    cd_sintel_m = (
+        sintel["vggt_1b"]["sintel_14"]["mean"]["cd_cm"] / 100.0,
+        sintel["ours_k528"]["sintel_14"]["mean"]["cd_cm"] / 100.0,
+        sintel["ours_k400"]["sintel_14"]["mean"]["cd_cm"] / 100.0,
+    )
 
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10.8, 3.35), gridspec_kw={"wspace": 0.25})
+    fig = plt.figure(figsize=(11.4, 3.45))
+    outer = gridspec.GridSpec(1, 2, width_ratios=[1.16, 1.08], wspace=0.20)
+
+    # ── Panel (a): All 8 Official Benchmarks Pose AUC@30 ──
+    ax1 = fig.add_subplot(outer[0, 0])
     w = 0.25
-
     x1 = np.arange(len(auc_groups))
     auc_b = [g[1] for g in auc_groups]
     auc_5 = [g[2] for g in auc_groups]
     auc_4 = [g[3] for g in auc_groups]
 
-    ax1.bar(x1 - w, auc_b, width=w, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.95, label="VGGT-1B (Dense)", zorder=3)
-    ax1.bar(x1,     auc_5, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.6, label=r"LinearVGGT ($K=528$)", zorder=3)
-    ax1.bar(x1 + w, auc_4, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.6, label=r"LinearVGGT ($K=400$)", zorder=3)
+    ax1.bar(x1 - w, auc_b, width=w, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.9, label="VGGT-1B (Dense)", zorder=3)
+    ax1.bar(x1,     auc_5, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.55, label=r"LinearVGGT ($K=528$)", zorder=3)
+    ax1.bar(x1 + w, auc_4, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.55, label=r"LinearVGGT ($K=400$)", zorder=3)
 
-    # Subtle vertical separator between Indoor/Synthetic and Outdoor KITTI
-    ax1.axvline(2.5, color=STONE_DARK, linestyle="--", linewidth=0.85, zorder=2)
-    ax1.text(1.0, 102.2, "Indoor & Synthetic (21)", ha="center", va="bottom", fontsize=7.6, color=INK_SUB, style="italic")
-    ax1.text(3.5, 102.2, "Outdoor Driving (10)", ha="center", va="bottom", fontsize=7.6, color=SLATE_DARK, style="italic")
+    ax1.axvline(1.5, color=STONE_DARK, linestyle="--", linewidth=0.75, zorder=2)
+    ax1.axvline(4.5, color=STONE_DARK, linestyle="--", linewidth=0.75, zorder=2)
+    ax1.text(0.5, 104.5, "Indoor Real", ha="center", va="bottom", fontsize=7.2, color=INK_SUB, style="italic")
+    ax1.text(3.0, 104.5, "Synthetic & MVS", ha="center", va="bottom", fontsize=7.2, color=INK_SUB, style="italic")
+    ax1.text(6.0, 104.5, "Dynamic & Outdoor", ha="center", va="bottom", fontsize=7.2, color=SLATE_DARK, style="italic")
 
     for i in range(len(auc_groups)):
-        diff = auc_5[i] - auc_b[i]
+        diff = round(auc_5[i] - auc_b[i], 2)
         col = PLUM_4 if diff >= 0 else INK_MUTE
         fw = "bold" if diff >= 0 else "normal"
         sign = "+" if diff >= 0 else ""
         top_y = max(auc_b[i], auc_5[i], auc_4[i])
-        ax1.text(x1[i], top_y + 1.0, f"{sign}{diff:.2f}", ha="center", va="bottom",
-                 fontsize=7.6, color=col, fontweight=fw)
+        ax1.text(x1[i], top_y + 1.1, f"{sign}{diff:.2f}", ha="center", va="bottom",
+                 fontsize=6.9, color=col, fontweight=fw)
 
     ax1.set_xticks(x1)
-    ax1.set_xticklabels([g[0] for g in auc_groups])
-    ax1.set_ylim(50, 106.5)
+    ax1.set_xticklabels([g[0] for g in auc_groups], fontsize=7.5)
+    ax1.set_ylim(38, 110.5)
     ax1.set_ylabel(r"Pose AUC@30 (%) $\uparrow$")
-    ax1.set_title(r"(a) Cross-Benchmark Pose Accuracy ($\Delta$ for $K=528$)", loc="left", pad=8)
+    ax1.set_title(r"(a) All 8 Official Benchmarks: Pose Accuracy ($\Delta$ for $K=528$)", loc="left", pad=8)
     ax1.grid(axis="y", color=GRID, lw=0.65, zorder=0)
 
-    x2 = np.arange(len(cd_groups))
-    cd_b = [g[1] for g in cd_groups]
-    cd_5 = [g[2] for g in cd_groups]
-    cd_4 = [g[3] for g in cd_groups]
+    # ── Panel (b): All 6 Dense 3D Geometry Benchmarks in Native Physical Units ──
+    gs_b = gridspec.GridSpecFromSubplotSpec(1, 3, subplot_spec=outer[0, 1], width_ratios=[3.45, 1.05, 1.05], wspace=0.66)
 
-    ax2.bar(x2 - w, cd_b, width=w, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.95, zorder=3)
-    ax2.bar(x2,     cd_5, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.6, zorder=3)
-    ax2.bar(x2 + w, cd_4, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.6, zorder=3)
+    # (b1) 4 Indoor Room Benchmarks (cm)
+    ax2a = fig.add_subplot(gs_b[0, 0])
+    x2 = np.arange(len(cd_indoor))
+    cd_b = [g[1] for g in cd_indoor]
+    cd_5 = [g[2] for g in cd_indoor]
+    cd_4 = [g[3] for g in cd_indoor]
 
-    ax2.axvline(2.5, color=STONE_DARK, linestyle="--", linewidth=0.85, zorder=2)
-    ax2.text(1.0, 13.75, "Benchmark Means (21)", ha="center", va="bottom", fontsize=7.6, color=INK_SUB, style="italic")
-    ax2.text(3.5, 13.75, "Hardest Challenges", ha="center", va="bottom", fontsize=7.6, color=PLUM_4, style="italic")
-
-    for i in range(len(cd_groups)):
-        diff = cd_5[i] - cd_b[i]
+    ax2a.bar(x2 - w, cd_b, width=w, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.9, zorder=3)
+    ax2a.bar(x2,     cd_5, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.55, zorder=3)
+    ax2a.bar(x2 + w, cd_4, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.55, zorder=3)
+    for i in range(len(cd_indoor)):
+        diff = round(cd_5[i] - cd_b[i], 2)
         col = PLUM_4 if diff <= 0 else INK_MUTE
         fw = "bold" if diff <= 0 else "normal"
         sign = "+" if diff > 0 else ""
         top_y = max(cd_b[i], cd_5[i], cd_4[i])
-        ax2.text(x2[i], top_y + 0.30, f"{sign}{diff:.2f}", ha="center", va="bottom",
-                 fontsize=7.6, color=col, fontweight=fw)
+        ax2a.text(x2[i], top_y + 0.30, f"{sign}{diff:.2f}", ha="center", va="bottom",
+                  fontsize=6.9, color=col, fontweight=fw)
 
-    ax2.set_xticks(x2)
-    ax2.set_xticklabels([g[0] for g in cd_groups])
-    ax2.set_ylim(0, 14.8)
-    ax2.set_ylabel(r"3D Chamfer Distance (cm) $\downarrow$")
-    ax2.set_title(r"(b) Dense 3D Geometry Error ($\Delta$ in cm)", loc="left", pad=8)
-    ax2.grid(axis="y", color=GRID, lw=0.65, zorder=0)
+    ax2a.set_xticks(x2)
+    ax2a.set_xticklabels([g[0] for g in cd_indoor], fontsize=7.5)
+    ax2a.set_ylim(0, 14.3)
+    ax2a.set_ylabel(r"3D Chamfer (cm) $\downarrow$")
+    ax2a.set_title(r"(b) All 6 Geometry Benchmarks: 3D CD ($\Delta$ in cm / mm / m)", loc="left", pad=8)
+    ax2a.text(1.5, 13.55, "Indoor (cm)", ha="center", va="top", fontsize=7.1, color=INK_SUB, style="italic")
+    ax2a.grid(axis="y", color=GRID, lw=0.65, zorder=0)
+
+    # (b2) DTU Object MVS (mm)
+    ax2b = fig.add_subplot(gs_b[0, 1])
+    xb = np.array([0.0])
+    wb = 0.25
+    ax2b.bar(xb - wb, [cd_dtu_mm[0]], width=wb, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.9, zorder=3)
+    ax2b.bar(xb,      [cd_dtu_mm[1]], width=wb, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.55, zorder=3)
+    ax2b.bar(xb + wb, [cd_dtu_mm[2]], width=wb, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.55, zorder=3)
+    d_dtu = round(cd_dtu_mm[1] - cd_dtu_mm[0], 1)
+    ax2b.text(0.0, max(cd_dtu_mm) + 0.16, f"+{d_dtu:.1f}", ha="center", va="bottom", fontsize=6.9, color=INK_MUTE)
+    ax2b.set_xticks([0.0])
+    ax2b.set_xticklabels(["DTU\n(22)"], fontsize=7.5)
+    ax2b.set_xlim(-0.58, 0.58)
+    ax2b.set_ylim(0, 7.1)
+    ax2b.set_ylabel(r"mm $\downarrow$", labelpad=2.0)
+    ax2b.text(0.0, 6.82, "MVS (mm)", ha="center", va="top", fontsize=6.9, color=INK_SUB, style="italic")
+    ax2b.grid(axis="y", color=GRID, lw=0.65, zorder=0)
+
+    # (b3) MPI-Sintel Dynamic (m)
+    ax2c = fig.add_subplot(gs_b[0, 2])
+    ax2c.bar(xb - wb, [cd_sintel_m[0]], width=wb, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.9, zorder=3)
+    ax2c.bar(xb,      [cd_sintel_m[1]], width=wb, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.55, zorder=3)
+    ax2c.bar(xb + wb, [cd_sintel_m[2]], width=wb, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.55, zorder=3)
+    d_sin = round(cd_sintel_m[1] - cd_sintel_m[0], 2)
+    ax2c.text(0.0, max(cd_sintel_m) + 0.05, f"+{d_sin:.2f}", ha="center", va="bottom", fontsize=6.9, color=INK_MUTE)
+    ax2c.set_xticks([0.0])
+    ax2c.set_xticklabels(["Sintel\n(14)"], fontsize=7.5)
+    ax2c.set_xlim(-0.58, 0.58)
+    ax2c.set_ylim(0, 2.05)
+    ax2c.set_ylabel(r"m $\downarrow$", labelpad=2.0)
+    ax2c.text(0.0, 1.96, "Dyn. (m)", ha="center", va="top", fontsize=6.9, color=SLATE_DARK, style="italic")
+    ax2c.grid(axis="y", color=GRID, lw=0.65, zorder=0)
 
     handles, labels = ax1.get_legend_handles_labels()
     fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, 1.07), ncol=3,

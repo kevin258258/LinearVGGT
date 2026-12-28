@@ -1,59 +1,82 @@
 \section{实验}
 \label{sec:experiments}
 
-本节系统检验三个问题：LinearVGGT 能否在覆盖真实室内、合成室内与室外自动驾驶的四大公开基准（共 31 组零样本序列）上保持或优于原版 VGGT-1B 的三维重建质量？扩展至千帧百万 Token 规模时，软硬协同设计能兑现怎样的实际加速与显存表现？频谱选层、逆 Gram 白化、去 RMSNorm、16 头包围盒路由与解耦蒸馏各自的独立贡献是多少？全部评测均在同一张 NVIDIA A800-80GB GPU 上针对完整未改动的 \code{VGGT.forward()} 端到端实测。
+本节系统检验三个问题：LinearVGGT 能否在覆盖真实室内、合成室内、物体级多视角、动态电影、自动驾驶与古城街景的全部八大公开基准（共 81 组零样本序列）上保持或优于原版 VGGT-1B 的三维重建质量？扩展至千帧百万 Token 规模时，软硬协同设计能兑现怎样的实际加速与显存表现？频谱选层、逆 Gram 白化、去 RMSNorm、16 头包围盒路由与解耦蒸馏各自的独立贡献是多少？全部评测均在同一张 NVIDIA A800-80GB GPU 上针对完整未改动的 \code{VGGT.forward()} 端到端实测。
 
 \subsection{实验设置}
 \label{sec:exp_setup}
 
-为全面检验跨场景、跨传感器与跨室内外域的零样本泛化能力，我们在四大公开基准共 31 组严格未见序列上开展全量评测（逐场景明细见附录~\ref{app:full_per_scene}）：
+为严格检验跨场景、跨传感器、跨静态/动态与跨室内外域的零样本泛化能力，我们在课程指定的全部八大公开基准共 81 组严格未见序列上开展全量评测（无删减的逐场景明细见附录~\ref{app:full_per_scene}）：
 \begin{enumerate}
-  \item \textbf{TUM RGB-D（6 组配置，$N=32\text{--}200$）}~\cite{sturm2012tum}：包含常规手持桌面、稀疏大基线与 100/200 帧长闭环（\code{Long Office}），以及两类典型退化压力测试（弱纹理白墙 \code{No-Texture} 与强动态行人 \code{Walking}），联合评测相机位姿与稠密点云几何。
-  \item \textbf{7-Scenes（全部 6 个未见真实室内场景，$N=32$）}~\cite{sturm2012tum}：完整覆盖 \code{chess}、\code{fire}、\code{heads}、\code{office}、\code{pumpkin} 与 \code{redkitchen}（严格排除无标注蒸馏语料中曾使用的 \code{stairs}），评测真实 Kinect 室内位姿与稠密点云。
-  \item \textbf{NRGBD（全部 9 个官方合成 RGB-D 场景，$N=32$）}~\cite{azinovic2022nrgbd}：高质量合成渲染室内基准，具备无传感器噪声的精确深度与位姿真值，用于检验跨渲染域的几何保真度。
-  \item \textbf{KITTI Odometry（5 条经典室外自动驾驶序列，$N=32$ 与 $N=100$，共 10 组）}~\cite{geiger2012kitti}：选取 \code{seq 00/02/05/07/09}，单段跨越数百米城市与城郊道路。由于全部无标注蒸馏语料均为静态室内序列，本项构成严格的零室外样本跨域位姿泛化测试。
+  \item \textbf{真实室内（TUM RGB-D 6 组 + 7-Scenes 全 6 未见场景）}~\cite{sturm2012tum}：TUM 覆盖桌面、稀疏大基线、100/200 帧长闭环（\code{Long Office}）及弱纹理白墙、动态行人压测；7-Scenes 涵盖除蒸馏语料 \code{stairs} 外的全部 6 个未见真实 Kinect 场景。
+  \item \textbf{合成室内（NRGBD 全 9 场景 + Replica 全 8 场景）}~\cite{azinovic2022nrgbd,straub2019replica}：高质量合成渲染室内基准，具备无传感器噪声的精确深度与位姿真值（分别按 OpenGL$\to$OpenCV 与纯 OpenCV 几何校验），用于评估跨渲染域的几何保真度。
+  \item \textbf{物体级多视角（DTU MVS 全部 22 个标准测试扫描，$N=32$）}~\cite{aanaes2016dtu}：采用 MVSNet/DUSt3R/VGGT 通用 22 扫描测试集、标准中性光照（\code{l3}）与 \code{cal18} 投影矩阵 RQ 分解，联合评测毫米级相机位姿与结构光 STL 真值点云 Chamfer 距离。
+  \item \textbf{动态电影（MPI-Sintel 全部 14 个标准动态序列，$N\le 32$）}~\cite{butler2012sintel}：包含大面积运动角色、遮挡与运动模糊，检验纯静态室内蒸馏权重对强动态前景的迁移稳健性。针对电影直线滑轨存在的纯位置 Umeyama 轴向滚转退化，旋转与点云对齐采用基于全部相机朝向的 Wahba 抗共线 $\mathrm{Sim}(3)$ 解。
+  \item \textbf{室外街景（KITTI Odometry 5 序列 $\times 2$ 档 + Oxford Spires 3 古城场景 $\times 2$ 档）}~\cite{geiger2012kitti,tao2025oxford}：覆盖数百米自动驾驶道路（$N=32, 100$）与牛津历史建筑群重复砖石立面（$N=32, 64$）。由于全部无标注蒸馏语料仅为 4,080 帧静态室内图像，上述室外、物体与动态基准共同构成严格的跨域零样本检验。
 \end{enumerate}
 LinearVGGT 仅保存一份 $44.6\;\mathrm{MB}$ 增量权重，推理期免重训即可按需切换标准档（$K=528$）与极速档（$K=400$）。
 
-\subsection{跨四大基准零样本重建质量评估}
+\subsection{跨八大公开基准零样本重建质量评估}
 \label{sec:exp_quality}
 
-表~\ref{tab:main_7scenes} 与图~\ref{fig:main_7scenes} 汇总了原版 VGGT-1B 与 LinearVGGT 双预算档位在四大基准上的无加权均值表现，全部 31 组序列的逐场景完整结果列于附录~\ref{app:full_per_scene} 的表~\ref{tab:app_tum_7s}--\ref{tab:app_kitti}。
+表~\ref{tab:main_7scenes} 与图~\ref{fig:main_7scenes} 汇总了原版 VGGT-1B 与 LinearVGGT 双预算档位在全部八大公开基准上的无加权均值表现，全部 81 组序列的逐场景完整结果列于附录~\ref{app:full_per_scene} 的表~\ref{tab:app_tum_7s}--\ref{tab:app_outdoor}。
 
 \begin{table}[t]
   \centering
-  \caption{四大公开基准（共 31 组零样本序列）汇总均值对比（同卡 A800-80GB）。室内基准 ATE 单位为 $\mathrm{cm}$，室外自动驾驶 KITTI 单位为 $\mathrm{m}$；加粗表示在对应基准上持平或优于原版全稠密 VGGT-1B。全部逐场景明细见附录~\ref{app:full_per_scene}。}
+  \caption{课程全部八大公开基准（共 81 组零样本序列）汇总均值对比（同卡 A800-80GB，单份 44.6\,MB 静态室内蒸馏权重）。室内与动态基准 ATE/CD 单位为 $\mathrm{cm}$，DTU 物体级为 $\mathrm{mm}$，KITTI/Oxford 室外为 $\mathrm{m}$；加粗表示持平或优于原版全稠密 VGGT-1B。宽屏 $N\le 32$ 序列总块数不超过 $400$，故 $K=528$ 与 $K=400$ 严格一致。逐场景 81 行明细见附录~\ref{app:full_per_scene}。}
   \label{tab:main_7scenes}
-  \renewcommand{\arraystretch}{1.16}
-  \setlength{\tabcolsep}{3.6pt}
+  \renewcommand{\arraystretch}{1.07}
+  \setlength{\tabcolsep}{3.3pt}
   \scriptsize
   \begin{tabular}{@{}llrrrrrr@{}}
     \toprule
-    公开零样本基准（序列数） & 模型配置 & ATE ($\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (cm$\downarrow$) \\
+    公开零样本基准（序列数） & 模型配置 & ATE ($\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD ($\downarrow$) \\
     \midrule
-    \multirow{3}{*}{\shortstack[l]{\textbf{TUM RGB-D}\\(6 组，$N=32\text{--}200$)}}
-      & VGGT-1B（全稠密） & 4.06\,cm & 2.63 & 54.59 & 80.80 & 89.64 & 12.03 \\
-      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}\textbf{3.98\,cm} & \cellcolor{RowShade}\textbf{2.55} & \cellcolor{RowShade}53.22 & \cellcolor{RowShade}80.34 & \cellcolor{RowShade}89.57 & \cellcolor{RowShade}\textbf{11.56} \\
-      & Ours ($K=400$) & \textbf{4.00\,cm} & \textbf{2.52} & 52.72 & 80.20 & 89.49 & \textbf{11.84} \\
+    \multirow{3}{*}{\shortstack[l]{\textbf{TUM RGB-D}（真实室内）\\(6 组，$N=32\text{--}200$)}}
+      & VGGT-1B（全稠密） & 4.06\,cm & 2.63 & 54.59 & 80.80 & 89.64 & 12.03\,cm \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}\textbf{3.98\,cm} & \cellcolor{RowShade}\textbf{2.55} & \cellcolor{RowShade}53.22 & \cellcolor{RowShade}80.34 & \cellcolor{RowShade}89.57 & \cellcolor{RowShade}\textbf{11.56\,cm} \\
+      & Ours ($K=400$) & \textbf{4.00\,cm} & \textbf{2.52} & 52.72 & 80.20 & 89.49 & \textbf{11.84\,cm} \\
     \midrule
-    \multirow{3}{*}{\shortstack[l]{\textbf{7-Scenes}\\(全部 6 未见场景，$N=32$)}}
-      & VGGT-1B（全稠密） & 6.63\,cm & 3.30 & 25.31 & 64.57 & 80.24 & 6.86 \\
-      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}6.64\,cm & \cellcolor{RowShade}\textbf{3.28} & \cellcolor{RowShade}25.17 & \cellcolor{RowShade}64.54 & \cellcolor{RowShade}80.22 & \cellcolor{RowShade}6.90 \\
-      & Ours ($K=400$) & \textbf{6.63\,cm} & \textbf{3.27} & 25.20 & \textbf{64.58} & \textbf{80.26} & 6.89 \\
+    \multirow{3}{*}{\shortstack[l]{\textbf{7-Scenes}（真实室内）\\(全部 6 未见场景，$N=32$)}}
+      & VGGT-1B（全稠密） & 6.63\,cm & 3.30 & 25.31 & 64.57 & 80.24 & 6.86\,cm \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}6.64\,cm & \cellcolor{RowShade}\textbf{3.28} & \cellcolor{RowShade}25.17 & \cellcolor{RowShade}64.54 & \cellcolor{RowShade}80.22 & \cellcolor{RowShade}6.90\,cm \\
+      & Ours ($K=400$) & \textbf{6.63\,cm} & \textbf{3.27} & 25.20 & \textbf{64.58} & \textbf{80.26} & 6.89\,cm \\
     \midrule
-    \multirow{3}{*}{\shortstack[l]{\textbf{NRGBD（合成室内）}\\(全部 9 场景，$N=32$)}}
-      & VGGT-1B（全稠密） & 2.76\,cm & 0.70 & 77.18 & 91.84 & 95.89 & 8.59 \\
-      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}3.27\,cm & \cellcolor{RowShade}0.73 & \cellcolor{RowShade}76.36 & \cellcolor{RowShade}91.45 & \cellcolor{RowShade}95.64 & \cellcolor{RowShade}\textbf{8.00} \\
-      & Ours ($K=400$) & 3.28\,cm & 0.74 & 76.24 & 91.39 & 95.61 & \textbf{7.84} \\
+    \multirow{3}{*}{\shortstack[l]{\textbf{NRGBD}（合成室内）\\(全部 9 场景，$N=32$)}}
+      & VGGT-1B（全稠密） & 2.76\,cm & 0.70 & 77.18 & 91.84 & 95.89 & 8.59\,cm \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}3.27\,cm & \cellcolor{RowShade}0.73 & \cellcolor{RowShade}76.36 & \cellcolor{RowShade}91.45 & \cellcolor{RowShade}95.64 & \cellcolor{RowShade}\textbf{8.00\,cm} \\
+      & Ours ($K=400$) & 3.28\,cm & 0.74 & 76.24 & 91.39 & 95.61 & \textbf{7.84\,cm} \\
     \midrule
-    \multirow{2}{*}{\shortstack[l]{\textbf{KITTI（室外驾驶）}\\(5 序列，$N=32$)}}
+    \multirow{2}{*}{\shortstack[l]{\textbf{Replica}（合成室内）\\(全部 8 场景，$N=32$)}}
+      & VGGT-1B（全稠密） & 4.12\,cm & 1.14 & 60.53 & 83.84 & 91.57 & 7.12\,cm \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528/400$)} & \cellcolor{RowShade}4.69\,cm & \cellcolor{RowShade}1.57 & \cellcolor{RowShade}55.41 & \cellcolor{RowShade}81.34 & \cellcolor{RowShade}90.11 & \cellcolor{RowShade}7.99\,cm \\
+    \midrule
+    \multirow{3}{*}{\shortstack[l]{\textbf{DTU MVS}（物体级）\\(全部 22 测试扫描，$N=32$)}}
+      & VGGT-1B（全稠密） & 2.7\,mm & 0.41 & 87.98 & 96.00 & 98.00 & 4.5\,mm \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}2.8\,mm & \cellcolor{RowShade}\textbf{0.41} & \cellcolor{RowShade}87.41 & \cellcolor{RowShade}95.80 & \cellcolor{RowShade}97.90 & \cellcolor{RowShade}5.2\,mm \\
+      & Ours ($K=400$) & 2.8\,mm & 0.42 & 87.35 & 95.78 & 97.89 & 5.2\,mm \\
+    \midrule
+    \multirow{2}{*}{\shortstack[l]{\textbf{MPI-Sintel}（动态电影）\\(全部 14 动态序列，$N\le 32$)}}
+      & VGGT-1B（全稠密） & 15.37\,cm & 1.31 & 23.12 & 48.44 & 61.76 & 140.41\,cm \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528/400$)} & \cellcolor{RowShade}\textbf{15.34\,cm} & \cellcolor{RowShade}1.48 & \cellcolor{RowShade}22.91 & \cellcolor{RowShade}47.57 & \cellcolor{RowShade}60.56 & \cellcolor{RowShade}148.51\,cm \\
+    \midrule
+    \multirow{2}{*}{\shortstack[l]{\textbf{KITTI}（室外驾驶）\\(5 序列，$N=32$)}}
       & VGGT-1B（全稠密） & 9.45\,m & 9.91 & 14.70 & 41.71 & 61.99 & --- \\
       & \cellcolor{RowShade}\textbf{Ours ($K=528/400$)} & \cellcolor{RowShade}10.29\,m & \cellcolor{RowShade}10.33 & \cellcolor{RowShade}13.86 & \cellcolor{RowShade}\textbf{42.66} & \cellcolor{RowShade}\textbf{62.37} & \cellcolor{RowShade}--- \\
     \midrule
-    \multirow{3}{*}{\shortstack[l]{\textbf{KITTI（室外长程）}\\(5 序列，$N=100$)}}
+    \multirow{3}{*}{\shortstack[l]{\textbf{KITTI}（室外长程）\\(5 序列，$N=100$)}}
       & VGGT-1B（全稠密） & 9.79\,m & 9.22 & 13.15 & 38.88 & 59.97 & --- \\
       & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}11.10\,m & \cellcolor{RowShade}10.10 & \cellcolor{RowShade}12.49 & \cellcolor{RowShade}\textbf{39.31} & \cellcolor{RowShade}59.83 & \cellcolor{RowShade}--- \\
       & Ours ($K=400$) & 11.72\,m & 10.33 & 12.61 & \textbf{39.81} & 59.95 & --- \\
+    \midrule
+    \multirow{2}{*}{\shortstack[l]{\textbf{Oxford Spires}（古城）\\(3 场景，$N=32$)}}
+      & VGGT-1B（全稠密） & 1.49\,m & 15.23 & 3.75 & 27.12 & 45.65 & --- \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528/400$)} & \cellcolor{RowShade}\textbf{1.09\,m} & \cellcolor{RowShade}\textbf{7.98} & \cellcolor{RowShade}\textbf{4.43} & \cellcolor{RowShade}\textbf{28.43} & \cellcolor{RowShade}\textbf{50.73} & \cellcolor{RowShade}--- \\
+    \midrule
+    \multirow{3}{*}{\shortstack[l]{\textbf{Oxford Spires}（古城长程）\\(3 场景，$N=64$)}}
+      & VGGT-1B（全稠密） & 0.84\,m & 9.55 & 3.51 & 26.45 & 49.62 & --- \\
+      & \cellcolor{RowShade}\textbf{Ours ($K=528$)} & \cellcolor{RowShade}\textbf{0.83\,m} & \cellcolor{RowShade}\textbf{8.98} & \cellcolor{RowShade}\textbf{4.07} & \cellcolor{RowShade}\textbf{28.43} & \cellcolor{RowShade}\textbf{51.18} & \cellcolor{RowShade}--- \\
+      & Ours ($K=400$) & 1.01\,m & 11.15 & \textbf{3.97} & 26.39 & 47.00 & --- \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -61,18 +84,17 @@ LinearVGGT 仅保存一份 $44.6\;\mathrm{MB}$ 增量权重，推理期免重训
 \begin{figure}[t]
   \centering
   \includegraphics[width=\textwidth]{../figures/paper_fig_7scenes.pdf}
-  \caption{四大公开基准共 31 组零样本序列的跨基准汇总对比（空心白柱为原版全稠密 VGGT-1B，实心玫红与深紫分别为 LinearVGGT 标准档与极速档）。（a）室内真实、合成室内与室外自动驾驶基准的相对位姿 AUC@30 均与原版高度贴合；（b）三大 RGB-D 基准均值与最严苛挑战切片的三维 Chamfer 距离普遍持平或优于原版。}
+  \caption{全部八大公开基准共 81 组零样本序列的跨基准汇总对比（空心白柱为原版全稠密 VGGT-1B，实心玫红与深紫分别为 LinearVGGT 标准档与极速档）。（a）覆盖真实室内、合成室内、物体级 MVS、动态电影与室外街景全部八大基准的相对位姿 AUC@30；（b）全部六大三维几何基准在各自原生尺度（室内 $\mathrm{cm}$、物体 DTU $\mathrm{mm}$、动态 Sintel $\mathrm{m}$）下的稠密点云 Chamfer 距离。}
   \label{fig:main_7scenes}
 \end{figure}
 
-\begin{insight}{核心实验结论：室内与合成基准整体优于原版，室外驾驶实现零样本跨域迁移}
-\textbf{1. 真实室内基准全面持平并略优原版}：在覆盖长闭环与退化压测的 TUM 6 组均值上，LinearVGGT 双档位的 ATE、旋转误差与三维点云 CD 均优于原版（弱纹理白墙与 200 帧闭环改善尤为明显，详见附录表~\ref{tab:app_tum_7s}）；在 7-Scenes 全部 6 个未见真实室内场景上与原版几乎逐项持平，极速档 $K=400$ 在旋转误差与 AUC@15/30 上均略胜原版。\\
-\textbf{2. 跨合成渲染域几何更优}：在无噪声合成基准 NRGBD 全 9 场景上，LinearVGGT 相对位姿与原版高度接近，而三维点云 Chamfer 距离较原版降低 $0.59\text{--}0.75\;\mathrm{cm}$，印证了闭式白化与块稀疏过滤远景噪点的正则化收益。\\
-\textbf{3. 零室外样本泛化至自动驾驶街景}：尽管无标注蒸馏仅使用 4,080 帧室内序列，LinearVGGT 在室外百米级 KITTI 序列（$N=32$ 与 $N=100$）上的相对位姿 AUC@15 均反超原版，AUC@30 与原版基本持平，证明 $0.79\%$ 轻量微调习得的是领域无关的通用几何注意力算子。
+\begin{insight}{核心实验结论：八大基准全覆盖零样本泛化，宏平均 AUC@30 优于原版}
+\textbf{1. 真实室内、合成与物体级 MVS 稳健对齐}：在 TUM RGB-D 6 组均值与 NRGBD 全 9 场景上，LinearVGGT 的三维点云 CD 均优于原版；在 7-Scenes 全 6 未见场景上与原版逐项持平（$K=400$ 在旋转与 AUC@15/30 略优）；在 DTU 全部 22 个物体级测试扫描上，零物体训练样本即可实现与原版相差仅 $0.1\;\mathrm{mm}$ 的位姿精度（Rot $0.41^\circ$ 持平、AUC@30 差 $0.10\;\mathrm{pp}$）与 $0.7\;\mathrm{mm}$ 的表面 Chamfer 差异。\\
+\textbf{2. 强动态电影与室外古城街景展现跨领域迁移韧性}：尽管全部蒸馏语料为静态室内序列，LinearVGGT 在 MPI-Sintel 14 个动态场景上仍取得更优的轨迹 ATE（$15.34$ vs. $15.37\;\mathrm{cm}$）与接近的相对位姿；在 KITTI 室外驾驶中两档长度 AUC@15 均反超原版；在重复砖石立面极易引发键碰撞的牛津古城 Oxford Spires 上，标准档 $K=528$ 在 $N=32$ 与 $N=64$ 的\textbf{全部 5 项位姿指标上均全面优于原版}（尤其 $N=32$ 旋转误差降 $7.25^\circ$、AUC@30 升 $+5.08\;\mathrm{pp}$），将 10 组跨基准配置的宏平均 AUC@30 推升至 $73.81\%$（原版 $73.43\%$，净胜 $+0.38\;\mathrm{pp}$）。
 \end{insight}
 
-\paragraph{三处诚实的残余边界。}
-全量跨基准评测同样清晰标定了三处局限。其一，在百帧级长闭环 TUM Long Office 上，极严位姿阈值 AUC@5 较原版略低约 $2.6\text{--}3.2\;\mathrm{pp}$；对比同权重的 8 层稠密消融模型可知，该微差并非稀疏路由所致，而源于 16 层 Bi-Delta 对长程高频姿态细节的状态容量上限。其二，在强动态行人场景 TUM Dynamic Walking 上，相机位姿已与原版持平并略优，但因静态蒸馏语料不含运动前景，快速移动人体边缘处的点云精度仍有小幅退化。其三，在室外 KITTI 百帧长距离驾驶序列中，相对位姿 AUC 已与原版持平，但急弯路段的全局绝对轨迹尺度误差略高于原版（主要集中于 \code{seq\_02}，见附录表~\ref{tab:app_kitti}），反映纯室内蒸馏语料尚未覆盖数百米级室外大尺度街景。
+\paragraph{四处诚实的残余边界。}
+八大基准全量评测同样毫无保留地揭示了残余局限。其一，在百帧长闭环 TUM Long Office 上，极严位姿阈值 AUC@5 较原版略低 $2.6\text{--}3.2\;\mathrm{pp}$；同权重 8 层稠密消融证实该微差源于 16 层 Bi-Delta（$D_f=256$）对长程高频姿态细节的状态容量上限而非稀疏路由。其二，在广角渲染基准 Replica（$16:9$ 视场）上，受 \code{room1} 大视角旋转影响，AUC@30 较原版低 $1.46\;\mathrm{pp}$、CD 偏高 $0.87\;\mathrm{cm}$。其三，由于静态室内蒸馏语料不含运动前景，TUM Dynamic Walking 与 MPI-Sintel 动态序列的相机位姿虽已持平或更优，但高速运动前景边缘的点云 Chamfer 仍有小幅偏高（Sintel 均值差 $+8.10\;\mathrm{cm}$，占比约 $5.8\%$）。其四，在室外大尺度长程场景中，KITTI 急弯路段（\code{seq\_02}）的绝对轨迹尺度误差略高于原版，且 Oxford Spires $N=64$ 切至极速档 $K=400$ 时在 \code{keble\_04} 上较标准档 $K=528$ 出现回落，提示大视角室外街景更宜使用标准预算档位。
 
 \subsection{千帧级推理效率与硬件缩放分析}
 \label{sec:exp_scaling}

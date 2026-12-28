@@ -5,13 +5,13 @@
 尽管 LinearVGGT 在零样本精度与千帧效率上取得了显著平衡，仍有三项边界值得继续推进：首先，200 帧长闭环在极严阈值 AUC@5 上尚存 $2.56\;\mathrm{pp}$ 的微差，可通过扩充无标注多视角语料并探索更高维或分组的闭式特征映射进一步缩小；其次，静态蒸馏语料导致强动态前景边缘点云存在轻微飞点，未来可引入无标注动态视频片段校准深度置信度头；最后，在千帧规模下全局注意力耗时已低于未改动编码器与预测头之和（$29.1\;\mathrm{s}$），且原版聚合器缓存层的 FP32 激活仍占据较大显存，结合全低精度激活缓存与帧内/解码头轻量化有望进一步突破 $20\times$ 端到端提速。
 
 \paragraph{结论。}
-本文针对前馈三维基础模型 VGGT 的二次计算瓶颈，从实证评测与频谱诊断出发揭示了其 24 层全局注意力的“16 低秩弥散层 + 8 高秩极线/首帧锚定层”三明治分化规律。据此，我们首次将纠错式 Delta Rule 引入无序多视角三维集合，推导出置换不变的单步闭式双向 Delta 注意力（Bi-Delta），并与二维 Hilbert 块级稀疏注意力、参数高效两阶段无标注蒸馏及硬件对齐 Triton 融合内核统一于 LinearVGGT 框架中。大量零样本实验表明，该方法以不足 $0.8\%$ 的参数微调，在 TUM RGB-D、7-Scenes、NRGBD 与室外 KITTI 四大公开基准共 31 组序列上整体保持与原版 VGGT-1B 持平甚至更优的几何重建质量，同时在千帧单次全全局推理中达成最高 $14.54\times$ 的端到端加速。
+本文针对前馈三维基础模型 VGGT 的二次计算瓶颈，从实证评测与频谱诊断出发揭示了其 24 层全局注意力的“16 低秩弥散层 + 8 高秩极线/首帧锚定层”三明治分化规律。据此，我们首次将纠错式 Delta Rule 引入无序多视角三维集合，推导出置换不变的单步闭式双向 Delta 注意力（Bi-Delta），并与二维 Hilbert 块级稀疏注意力、参数高效两阶段无标注蒸馏及硬件对齐 Triton 融合内核统一于 LinearVGGT 框架中。全量零样本实验表明，该方法以不足 $0.8\%$ 的静态室内参数微调，在课程全部八大公开基准（TUM RGB-D、7-Scenes、NRGBD、Replica、DTU、MPI-Sintel、KITTI 与 Oxford Spires，共 81 组序列）的宏平均上保持与原版 VGGT-1B 持平并多项占优的几何重建质量，同时在千帧单次全全局推理中达成最高 $14.54\times$ 的端到端加速。
 
 % ==================== 参考文献 ====================
 \renewcommand{\refname}{参考文献}
-\begin{thebibliography}{23}
-  \footnotesize\linespread{1.05}\selectfont
-  \setlength{\itemsep}{0.1pt}
+\begin{thebibliography}{29}
+  \scriptsize\linespread{1.03}\selectfont
+  \setlength{\itemsep}{-0.8pt}
   \setlength{\parskip}{0pt}
 
   \bibitem{schoenberger2016sfm}
@@ -88,6 +88,18 @@
 
   \bibitem{geiger2012kitti}
   A.~Geiger, P.~Lenz, and R.~Urtasun, ``Are we ready for Autonomous Driving? The KITTI Vision Benchmark Suite,'' \emph{CVPR}, 2012.
+
+  \bibitem{straub2019replica}
+  J.~Straub \emph{et al.}, ``The Replica Dataset: A Digital Replica of Indoor Spaces,'' \emph{arXiv:1906.05797}, 2019.
+
+  \bibitem{aanaes2016dtu}
+  H.~Aan{\ae}s, R.~R.~Jensen, G.~Vogiatzis, E.~Tola, and A.~B.~Dahl, ``Large-Scale Data for Multiple-View Stereopsis (DTU),'' \emph{IJCV}, 2016.
+
+  \bibitem{butler2012sintel}
+  D.~J.~Butler, J.~Wulff, G.~B.~Stanley, and M.~J.~Black, ``A Naturalistic Open Source Movie for Optical Flow Evaluation (MPI-Sintel),'' \emph{ECCV}, 2012.
+
+  \bibitem{tao2025oxford}
+  Y.~Tao \emph{et al.}, ``The Oxford Spires Dataset: Benchmarking Large-Scale LiDAR-Visual Localization, Reconstruction and Radiance Field Methods,'' \emph{IJRR}, 2025.
 \end{thebibliography}
 
 % ==================== 附录（复现细节、算子剖析与基线退化可视化） ====================
@@ -130,10 +142,10 @@
 \end{figure}
 
 \clearpage
-\section{四大公开基准全部 31 组零样本逐场景明细}
+\section{八大公开基准全部 81 组零样本逐场景明细}
 \label{app:full_per_scene}
 
-为确保正文表~\ref{tab:main_7scenes} 的跨基准均值统计完全透明、零删减，表~\ref{tab:app_tum_7s}--\ref{tab:app_kitti} 给出了同一张 NVIDIA A800-80GB 上全部 31 组零样本序列（TUM RGB-D 6 组、7-Scenes 全部 6 个未见场景、NRGBD 全部 9 个合成场景、KITTI 室外 5 条驾驶序列 $\times 2$ 档长度）的逐项对比。表内均按 \code{Ours($K=528$) / VGGT} 格式逐项汇报，加粗表示标准档持平或优于原版。
+为确保正文表~\ref{tab:main_7scenes} 的全八大公开基准均值统计完全透明、零删减，表~\ref{tab:app_tum_7s}--\ref{tab:app_outdoor} 给出了同一张 NVIDIA A800-80GB 上全部 81 组零样本序列（TUM RGB-D 6 组、7-Scenes 全 6 未见场景、NRGBD 全 9 场景、Replica 全 8 场景、DTU 全 22 标准测试扫描、MPI-Sintel 全 14 动态序列、KITTI 室外 10 组、Oxford Spires 古城 6 组）的逐项对比。表内统一按 \code{Ours($K=528$) / VGGT} 格式汇报，加粗表示标准档持平或优于原版。
 
 \begin{table}[htbp]
   \centering
@@ -171,7 +183,7 @@
 
 \begin{table}[htbp]
   \centering
-  \caption{合成室内基准逐场景明细：NRGBD 全部 9 个官方场景（$N=32$，格式为 \code{Ours($K=528$) / VGGT}）。极速档 $K=400$ 均值为 ATE $3.28\;\mathrm{cm}$、Rot $0.74^\circ$、AUC@30 $95.61\%$、CD $7.84\;\mathrm{cm}$。}
+  \caption{合成室内基准逐场景明细：NRGBD（全部 9 场景）与 Replica（全部 8 场景，$N=32$，格式为 \code{Ours($K=528$) / VGGT}）。NRGBD 极速档 $K=400$ 均值为 ATE $3.28\;\mathrm{cm}$、CD $7.84\;\mathrm{cm}$。}
   \label{tab:app_nrgbd}
   \renewcommand{\arraystretch}{1.14}
   \setlength{\tabcolsep}{3.5pt}
@@ -191,21 +203,104 @@
     \code{whiteroom}          & 2.40 / 2.22 & 0.39 / 0.35 & 85.08 / 85.30 & 94.78 / 94.87 & 97.39 / 97.44 & 7.02 / 6.31 \\
     \rowcolor{RowShade}
     \textbf{NRGBD 9 场景均值}  & 3.27 / 2.76 & 0.73 / 0.70 & 76.36 / 77.18 & 91.45 / 91.84 & 95.64 / 95.89 & \textbf{8.00} / 8.59 \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textit{Replica（全部 8 个 NICE-SLAM 官方场景，$N=32$）}} \\
+    \code{room0} & 6.70 / 6.23 & 1.49 / 1.05 & 47.10 / 52.00 & 77.81 / 80.55 & 88.73 / 90.15 & 7.29 / 7.03 \\
+    \code{room1} & 13.36 / 10.56 & 4.61 / 3.12 & 25.35 / 33.86 & 56.90 / 64.52 & 74.39 / 79.78 & 7.94 / 6.08 \\
+    \code{room2} & 2.22 / 1.90 & 0.92 / 0.64 & 73.40 / 77.54 & 90.84 / 92.37 & 95.42 / 96.19 & 11.31 / 10.62 \\
+    \code{office0} & 3.72 / 3.33 & 0.98 / 0.72 & 55.02 / 60.59 & 83.55 / 85.95 & 91.78 / 92.98 & \textbf{6.72} / 6.75 \\
+    \code{office1} & \textbf{3.75} / 3.76 & 2.05 / 1.88 & 31.26 / 32.91 & 71.89 / 72.00 & 85.73 / 85.80 & 6.15 / 5.53 \\
+    \code{office2} & 3.43 / 3.08 & 0.96 / 0.74 & 61.53 / 67.06 & 86.68 / 88.67 & 93.34 / 94.34 & 9.39 / 8.37 \\
+    \code{office3} & 2.42 / 2.31 & 0.88 / 0.54 & 74.35 / 79.48 & 91.39 / 93.11 & 95.69 / 96.56 & 8.09 / 5.56 \\
+    \code{office4} & 1.92 / 1.82 & 0.66 / 0.43 & 75.28 / 80.82 & 91.67 / 93.55 & 95.83 / 96.78 & 7.03 / 7.02 \\
+    \rowcolor{RowShade}
+    \textbf{Replica 8 场景均值} & 4.69 / 4.12 & 1.57 / 1.14 & 55.41 / 60.53 & 81.34 / 83.84 & 90.11 / 91.57 & 7.99 / 7.12 \\
     \bottomrule
   \end{tabular}
 \end{table}
 
 \begin{table}[htbp]
   \centering
-  \caption{室外自动驾驶基准逐序列明细：KITTI Odometry 5 条经典序列（$N=32$ 与 $N=100$，格式为 \code{Ours($K=528$) / VGGT}，ATE 单位为米）。}
-  \label{tab:app_kitti}
-  \renewcommand{\arraystretch}{1.14}
-  \setlength{\tabcolsep}{4.0pt}
+  \caption{物体级多视角基准逐扫描明细：DTU MVS 全部 22 个标准测试扫描（$N=32$ 视角，中性光照 \code{l3}，结构光 STL 点云真值，ATE 与 CD 单位均为毫米；格式为 \code{Ours($K=528$) / VGGT}）。}
+  \label{tab:app_dtu}
+  \renewcommand{\arraystretch}{1.07}
+  \setlength{\tabcolsep}{3.5pt}
   \scriptsize
   \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
-    KITTI 序列（帧数） & ATE (m$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & 耗时 (s) \\
+    DTU 测试扫描（32 视角） & ATE (mm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (mm$\downarrow$) \\
     \midrule
+    \code{scan1} & 2.8 / 2.6 & \textbf{0.38} / 0.40 & 88.03 / 88.91 & 96.01 / 96.30 & 98.01 / 98.15 & 3.3 / 3.0 \\
+    \code{scan4} & 3.0 / 2.8 & 0.46 / 0.35 & 86.84 / 89.40 & 95.61 / 96.47 & 97.81 / 98.23 & 4.5 / 4.4 \\
+    \code{scan9} & \textbf{2.0} / 2.0 & 0.39 / 0.32 & 90.09 / 90.13 & 96.70 / 96.71 & 98.35 / 98.36 & 3.8 / 2.9 \\
+    \code{scan10} & \textbf{2.7} / 2.8 & 0.51 / 0.49 & 84.22 / 85.65 & 94.74 / 95.22 & 97.37 / 97.61 & \textbf{5.1} / 6.0 \\
+    \code{scan11} & \textbf{3.3} / 3.4 & 0.34 / 0.31 & 88.82 / 89.70 & 96.27 / 96.57 & 98.14 / 98.28 & 3.4 / 3.0 \\
+    \code{scan12} & 4.1 / 4.0 & 0.50 / 0.47 & 84.38 / 84.88 & 94.79 / 94.96 & 97.40 / 97.48 & 6.3 / 6.1 \\
+    \code{scan13} & 4.5 / 3.5 & 0.66 / 0.63 & 81.09 / 81.31 & 93.70 / 93.77 & 96.85 / 96.88 & \textbf{4.7} / 5.3 \\
+    \code{scan15} & \textbf{2.1} / 2.3 & \textbf{0.33} / 0.37 & \textbf{90.07} / 89.74 & \textbf{96.69} / 96.58 & \textbf{98.34} / 98.29 & 4.9 / 3.1 \\
+    \code{scan23} & 3.2 / 2.5 & 0.36 / 0.33 & 87.65 / 89.34 & 95.88 / 96.45 & 97.94 / 98.22 & 7.7 / 4.3 \\
+    \code{scan24} & 2.4 / 2.3 & 0.30 / 0.24 & 90.63 / 92.04 & 96.88 / 97.35 & 98.44 / 98.67 & 7.5 / 5.0 \\
+    \code{scan29} & 3.3 / 2.4 & 0.40 / 0.31 & 87.68 / 90.29 & 95.89 / 96.76 & 97.95 / 98.38 & 8.9 / 5.8 \\
+    \code{scan32} & 2.9 / 2.7 & \textbf{0.41} / 0.44 & 86.54 / 87.14 & 95.51 / 95.71 & 97.76 / 97.86 & 6.9 / 5.1 \\
+    \code{scan33} & 2.4 / 2.3 & \textbf{0.50} / 0.51 & 85.09 / 85.61 & 95.03 / 95.20 & 97.51 / 97.60 & \textbf{4.2} / 5.5 \\
+    \code{scan34} & \textbf{1.8} / 2.1 & \textbf{0.37} / 0.44 & \textbf{88.58} / 88.00 & \textbf{96.19} / 96.00 & \textbf{98.10} / 98.00 & \textbf{6.2} / 7.8 \\
+    \code{scan48} & \textbf{2.9} / 3.0 & \textbf{0.38} / 0.53 & \textbf{87.52} / 86.32 & \textbf{95.84} / 95.44 & \textbf{97.92} / 97.72 & \textbf{6.0} / 7.9 \\
+    \code{scan49} & 2.8 / 2.5 & \textbf{0.35} / 0.39 & 89.03 / 89.91 & 96.34 / 96.64 & 98.17 / 98.32 & 5.3 / 3.1 \\
+    \code{scan62} & \textbf{2.2} / 2.6 & 0.43 / 0.42 & 87.40 / 87.58 & 95.80 / 95.86 & 97.90 / 97.93 & \textbf{4.7} / 5.1 \\
+    \code{scan75} & \textbf{2.8} / 3.0 & \textbf{0.32} / 0.39 & \textbf{89.16} / 88.03 & \textbf{96.39} / 96.01 & \textbf{98.19} / 98.01 & 7.7 / 3.1 \\
+    \code{scan77} & 3.9 / 3.2 & 0.55 / 0.54 & 82.17 / 84.42 & 94.06 / 94.81 & 97.03 / 97.40 & 4.1 / 3.1 \\
+    \code{scan110} & 2.4 / 2.3 & 0.39 / 0.36 & 88.84 / 89.10 & 96.28 / 96.37 & 98.14 / 98.18 & \textbf{2.4} / 3.5 \\
+    \code{scan114} & 2.6 / 2.3 & 0.35 / 0.33 & 89.61 / 90.24 & 96.54 / 96.75 & 98.27 / 98.37 & 3.5 / 2.2 \\
+    \code{scan118} & \textbf{1.9} / 2.2 & \textbf{0.36} / 0.50 & \textbf{89.64} / 87.90 & \textbf{96.55} / 95.97 & \textbf{98.27} / 97.98 & 3.8 / 3.0 \\
+    \rowcolor{RowShade}
+    \textbf{DTU 22 扫描均值} & 2.8 / 2.7 & \textbf{0.41} / 0.41 & 87.41 / 87.98 & 95.80 / 96.00 & 97.90 / 98.00 & 5.2 / 4.5 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{动态电影基准逐场景明细：MPI-Sintel 全部 14 个标准动态序列（$N\le 32$，采用抗共线 Wahba 朝向 $\mathrm{Sim}(3)$ 对齐；格式为 \code{Ours($K=528$) / VGGT}）。RPE 均值：Ours $5.81\;\mathrm{cm} / 0.50^\circ$ vs. VGGT $5.74\;\mathrm{cm} / 0.47^\circ$。}
+  \label{tab:app_sintel}
+  \renewcommand{\arraystretch}{1.08}
+  \setlength{\tabcolsep}{3.5pt}
+  \scriptsize
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    MPI-Sintel 动态序列（帧数） & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (cm$\downarrow$) \\
+    \midrule
+    \code{alley\_2} (32) & 0.94 / 0.90 & 0.13 / 0.11 & 74.86 / 77.38 & 90.34 / 91.40 & 94.93 / 95.49 & 147.39 / 144.43 \\
+    \code{ambush\_4} (32) & \textbf{13.22} / 16.70 & 0.92 / 0.71 & \textbf{3.66} / 2.29 & \textbf{13.06} / 8.07 & \textbf{21.11} / 15.81 & 86.42 / 81.70 \\
+    \code{ambush\_5} (32) & \textbf{4.33} / 4.37 & 1.37 / 0.96 & 14.81 / 21.53 & 53.02 / 60.99 & 71.55 / 76.36 & 237.94 / 236.68 \\
+    \code{ambush\_6} (20) & 8.38 / 8.16 & 1.36 / 1.18 & 2.86 / 4.43 & 21.72 / 24.86 & 37.59 / 40.57 & \textbf{45.57} / 45.87 \\
+    \code{cave\_2} (32) & 121.12 / 120.99 & 8.14 / 7.00 & \textbf{3.29} / 1.38 & \textbf{9.45} / 8.55 & 15.93 / 16.83 & 249.35 / 227.25 \\
+    \code{cave\_4} (32) & \textbf{5.79} / 6.57 & 0.99 / 0.96 & 1.84 / 2.00 & 17.31 / 18.60 & 38.42 / 39.89 & 170.27 / 159.55 \\
+    \code{market\_2} (32) & 1.49 / 1.35 & \textbf{0.26} / 0.26 & 4.56 / 5.88 & 21.20 / 26.17 & 44.11 / 49.22 & \textbf{461.63} / 483.84 \\
+    \code{market\_5} (32) & 9.85 / 9.71 & \textbf{0.81} / 1.03 & \textbf{31.19} / 23.80 & \textbf{72.44} / 68.25 & \textbf{85.96} / 83.96 & 30.86 / 28.98 \\
+    \code{market\_6} (32) & 11.16 / 10.40 & 0.54 / 0.40 & \textbf{17.46} / 16.43 & \textbf{60.76} / 59.50 & \textbf{78.18} / 77.12 & \textbf{274.67} / 288.76 \\
+    \code{shaman\_3} (32) & 1.55 / 1.43 & \textbf{0.57} / 0.59 & \textbf{15.64} / 10.86 & \textbf{60.99} / 60.62 & 77.80 / 78.28 & 10.68 / 7.52 \\
+    \code{sleeping\_1} (32) & 1.33 / 0.98 & 0.57 / 0.53 & 34.51 / 46.96 & 72.14 / 77.60 & 84.47 / 87.51 & \textbf{6.92} / 9.03 \\
+    \code{sleeping\_2} (32) & \textbf{0.48} / 0.54 & 0.09 / 0.08 & 60.59 / 63.42 & 84.10 / 84.94 & 91.72 / 92.13 & 8.36 / 5.79 \\
+    \code{temple\_2} (32) & \textbf{7.46} / 7.93 & \textbf{0.38} / 0.44 & \textbf{53.89} / 44.85 & \textbf{83.17} / 79.54 & \textbf{91.51} / 89.59 & \textbf{55.15} / 56.68 \\
+    \code{temple\_3} (32) & 27.70 / 25.11 & 4.59 / 4.14 & 1.58 / 2.48 & 6.25 / 9.04 & 14.60 / 21.92 & 293.89 / 189.67 \\
+    \rowcolor{RowShade}
+    \textbf{Sintel 14 场景均值} & \textbf{15.34} / 15.37 & 1.48 / 1.31 & 22.91 / 23.12 & 47.57 / 48.44 & 60.56 / 61.76 & 148.51 / 140.41 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{室外街景基准逐序列明细：KITTI Odometry（5 序列 $\times N=32/100$）与 Oxford Spires 古城建筑群（3 场景 $\times N=32/64$，格式为 \code{Ours($K=528$) / VGGT}，ATE 单位为米）。}
+  \label{tab:app_outdoor}
+  \renewcommand{\arraystretch}{1.10}
+  \setlength{\tabcolsep}{3.8pt}
+  \scriptsize
+  \begin{tabular}{@{}lrrrrrr@{}}
+    \toprule
+    室外序列（帧数） & ATE (m$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & 耗时 (s) \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textit{KITTI Odometry（自动驾驶道路，$N=32$ 与 $N=100$）}} \\
     \code{seq\_00} (32)  & 6.04 / 5.83 & \textbf{6.24} / 6.78 & \textbf{10.67} / 10.32 & \textbf{35.16} / 32.98 & \textbf{62.16} / 61.12 & 0.54 / 0.55 \\
     \code{seq\_02} (32)  & 20.81 / 18.05 & 11.44 / 10.60 & 6.38 / 7.82 & \textbf{31.09} / 29.77 & \textbf{50.57} / 49.41 & 0.52 / 0.53 \\
     \code{seq\_05} (32)  & \textbf{4.29} / 4.66 & \textbf{4.66} / 5.11 & 24.37 / 24.71 & \textbf{58.06} / 55.25 & \textbf{78.59} / 77.31 & 0.52 / 0.53 \\
@@ -213,7 +308,6 @@
     \code{seq\_09} (32)  & \textbf{5.49} / 5.73 & 5.24 / 4.36 & 20.90 / 24.00 & 67.36 / 68.67 & 83.58 / 84.17 & 0.52 / 0.53 \\
     \rowcolor{RowShade}
     \textbf{KITTI-32 均值} & 10.29 / 9.45 & 10.33 / 9.91 & 13.86 / 14.70 & \textbf{42.66} / 41.71 & \textbf{62.37} / 61.99 & 0.52 / 0.53 \\
-    \midrule
     \code{seq\_00} (100) & 9.20 / 8.48 & \textbf{7.17} / 7.63 & 8.34 / 8.49 & 26.52 / 26.91 & 52.27 / 53.30 & 1.84 / 2.30 \\
     \code{seq\_02} (100) & 22.28 / 17.33 & 14.12 / 12.18 & 4.69 / 6.19 & 25.96 / 28.28 & 45.07 / 47.35 & 1.79 / 2.30 \\
     \code{seq\_05} (100) & 5.52 / 5.48 & \textbf{4.98} / 5.56 & \textbf{22.35} / 22.13 & \textbf{54.43} / 49.94 & \textbf{76.43} / 74.30 & 1.78 / 2.43 \\
@@ -221,6 +315,18 @@
     \code{seq\_09} (100) & \textbf{6.48} / 6.77 & 4.35 / 4.06 & 20.55 / 22.38 & 66.25 / 66.30 & \textbf{82.31} / 82.04 & 1.79 / 2.30 \\
     \rowcolor{RowShade}
     \textbf{KITTI-100 均值} & 11.10 / 9.79 & 10.10 / 9.22 & 12.49 / 13.15 & \textbf{39.31} / 38.88 & 59.83 / 59.97 & 1.80 / 2.34 \\
+    \midrule
+    \multicolumn{7}{@{}l}{\textit{Oxford Spires（牛津古城建筑群，$N=32$ 与 $N=64$）}} \\
+    \code{blenheim\_01\_05} (32) & \textbf{1.41} / 1.60 & \textbf{9.78} / 10.58 & \textbf{2.71} / 2.15 & 28.23 / 29.18 & 51.30 / 53.41 & 0.95 / 1.09 \\
+    \code{keble\_04} (32) & \textbf{1.47} / 2.49 & \textbf{10.75} / 31.16 & \textbf{4.65} / 3.51 & \textbf{16.84} / 13.76 & \textbf{36.96} / 21.14 & 0.93 / 1.08 \\
+    \code{roq\_01} (32) & \textbf{0.38} / 0.39 & \textbf{3.42} / 3.94 & \textbf{5.92} / 5.60 & \textbf{40.21} / 38.41 & \textbf{63.93} / 62.39 & 0.93 / 1.08 \\
+    \rowcolor{RowShade}
+    \textbf{Oxford-32 均值} & \textbf{1.09} / 1.49 & \textbf{7.98} / 15.23 & \textbf{4.43} / 3.75 & \textbf{28.43} / 27.12 & \textbf{50.73} / 45.65 & 0.94 / 1.08 \\
+    \code{blenheim\_01\_05} (64) & \textbf{0.88} / 1.06 & \textbf{12.69} / 12.85 & \textbf{1.58} / 1.53 & \textbf{22.80} / 20.50 & \textbf{47.52} / 45.13 & 2.07 / 2.82 \\
+    \code{keble\_04} (64) & 1.19 / 1.06 & \textbf{10.43} / 11.33 & \textbf{6.15} / 4.83 & \textbf{26.64} / 23.85 & \textbf{46.08} / 43.83 & 2.04 / 2.82 \\
+    \code{roq\_01} (64) & 0.41 / 0.39 & \textbf{3.81} / 4.46 & \textbf{4.49} / 4.16 & \textbf{35.85} / 34.99 & \textbf{59.93} / 59.90 & 2.03 / 2.82 \\
+    \rowcolor{RowShade}
+    \textbf{Oxford-64 均值} & \textbf{0.83} / 0.84 & \textbf{8.98} / 9.55 & \textbf{4.07} / 3.51 & \textbf{28.43} / 26.45 & \textbf{51.18} / 49.62 & 2.05 / 2.82 \\
     \bottomrule
   \end{tabular}
 \end{table}

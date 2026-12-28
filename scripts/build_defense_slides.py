@@ -475,8 +475,8 @@ def build_html() -> str:
             <div class="kpi-lbl">N = 1,000 帧端到端加速<br>757.9 s → 52.1 s (1.04M Token)</div>
           </div>
           <div>
-            <div class="kpi-num">4 大基准</div>
-            <div class="kpi-lbl">31 组零样本（含室外 KITTI）<br>室内、合成与室外均稳健对齐</div>
+            <div class="kpi-num">8 大基准</div>
+            <div class="kpi-lbl">81 组零样本全覆盖（室内·物体·动态·室外）<br>全基准宏平均 AUC@30 净胜 +0.38 pp</div>
           </div>
           <div>
             <div class="kpi-num">0.79%</div>
@@ -792,72 +792,100 @@ def build_html() -> str:
     </section>
 
     <!-- ════════════════════════════════════════════════════════════════════
-         SLIDE 09: ZERO-SHOT QUALITY — ALL 7 UNBIASED BENCHMARKS
+         SLIDE 09: ZERO-SHOT QUALITY — ALL 8 OFFICIAL COURSE BENCHMARKS (81 SEQS)
          ════════════════════════════════════════════════════════════════════ -->
     <section class="slide" data-slide="8">
       <div class="grid-guide"></div>
       <div class="slide-inner">
         <div class="hdr-meta slide-elem">
-          <span><span class="hdr-tag">08 / ZERO-SHOT QUALITY</span> &nbsp;·&nbsp; 四大公开基准共 31 组零样本全量评测</span>
+          <span><span class="hdr-tag">08 / ZERO-SHOT QUALITY</span> &nbsp;·&nbsp; 课程全部八大公开基准共 81 组零样本全量评测</span>
           <span>FIG. 08 &amp; TABLE 2 · A800-80GB &nbsp;|&nbsp; 09 / 12</span>
         </div>
 
-        <h2 class="slide-title slide-elem">跨四大基准零样本评测：真实室内、合成与室外驾驶全面对齐</h2>
-        <p class="slide-sub slide-elem">零室外训练样本泛化至 KITTI 街景；TUM 与 NRGBD 三维点云误差优于原版，逐场景 31 行明细见附录</p>
+        <h2 class="slide-title slide-elem">全部八大基准 81 组零样本实测：室内、物体、动态与室外全面验证</h2>
+        <p class="slide-sub slide-elem">单份 43 MB 静态室内蒸馏权重覆盖课程全部 8 个基准；10 组跨基准配置宏平均 AUC@30 反超原版 (+0.38 pp)</p>
 
-        <div class="fig-wrap slide-elem" style="flex: 1.05; margin: 2px 0 10px 0;">
-          <img src="{figs['p7s']}" alt="4-Benchmark 31-Sequence Zero-Shot Evaluation">
+        <div class="fig-wrap slide-elem" style="flex: 0.92; margin: 0 0 8px 0;">
+          <img src="{figs['p7s']}" alt="All 8 Official Benchmarks Zero-Shot Evaluation">
         </div>
 
-        <div style="display: grid; grid-template-columns: 1.52fr 1fr; gap: 28px; padding-top: 10px; border-top: 1px solid var(--rule); flex-shrink: 0; align-items: center;" class="slide-elem">
-          <table class="clean-tbl" style="font-size: 13px;">
+        <div style="display: grid; grid-template-columns: 1.62fr 1fr; gap: 24px; padding-top: 8px; border-top: 1px solid var(--rule); flex-shrink: 0; align-items: center;" class="slide-elem">
+          <table class="clean-tbl" style="font-size: 11.8px;">
             <thead>
               <tr>
-                <th>零样本基准均值（Ours K=528 / VGGT）</th>
-                <th class="num-r">ATE (↓)</th>
-                <th class="num-r">Rot (°↓)</th>
-                <th class="num-r">AUC@30 (↑)</th>
-                <th class="num-r">CD (cm↓)</th>
+                <th style="padding: 4px 6px;">八大零样本基准（Ours K=528 / VGGT）</th>
+                <th class="num-r" style="padding: 4px 6px;">ATE (↓)</th>
+                <th class="num-r" style="padding: 4px 6px;">Rot (°↓)</th>
+                <th class="num-r" style="padding: 4px 6px;">AUC@30 (↑)</th>
+                <th class="num-r" style="padding: 4px 6px;">CD (↓)</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><strong>TUM RGB-D</strong>（6 组，含 200 帧）</td>
-                <td class="num-r plum-b">3.98 / 4.06 cm</td>
-                <td class="num-r plum-b">2.55 / 2.63</td>
-                <td class="num-r">89.57 / 89.64%</td>
-                <td class="num-r plum-b">11.56 / 12.03</td>
+                <td style="padding: 3.5px 6px;"><strong>TUM RGB-D</strong>（真实室内，6 组）</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">3.98 / 4.06 cm</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">2.55 / 2.63</td>
+                <td class="num-r" style="padding: 3.5px 6px;">89.57 / 89.64%</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">11.56 / 12.03 cm</td>
               </tr>
               <tr>
-                <td><strong>7-Scenes</strong>（全部 6 未见场景）</td>
-                <td class="num-r">6.64 / 6.63 cm</td>
-                <td class="num-r plum-b">3.28 / 3.30</td>
-                <td class="num-r">80.22 / 80.24%</td>
-                <td class="num-r">6.90 / 6.86</td>
+                <td style="padding: 3.5px 6px;"><strong>7-Scenes</strong>（未见真实，6 场景）</td>
+                <td class="num-r" style="padding: 3.5px 6px;">6.64 / 6.63 cm</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">3.28 / 3.30</td>
+                <td class="num-r" style="padding: 3.5px 6px;">80.22 / 80.24%</td>
+                <td class="num-r" style="padding: 3.5px 6px;">6.90 / 6.86 cm</td>
               </tr>
               <tr>
-                <td><strong>NRGBD 合成</strong>（全部 9 场景）</td>
-                <td class="num-r">3.27 / 2.76 cm</td>
-                <td class="num-r">0.73 / 0.70</td>
-                <td class="num-r">95.64 / 95.89%</td>
-                <td class="num-r plum-b">8.00 / 8.59</td>
+                <td style="padding: 3.5px 6px;"><strong>NRGBD</strong>（合成室内，9 场景）</td>
+                <td class="num-r" style="padding: 3.5px 6px;">3.27 / 2.76 cm</td>
+                <td class="num-r" style="padding: 3.5px 6px;">0.73 / 0.70</td>
+                <td class="num-r" style="padding: 3.5px 6px;">95.64 / 95.89%</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">8.00 / 8.59 cm</td>
+              </tr>
+              <tr>
+                <td style="padding: 3.5px 6px;"><strong>Replica</strong>（合成室内，8 场景）</td>
+                <td class="num-r" style="padding: 3.5px 6px;">4.69 / 4.12 cm</td>
+                <td class="num-r" style="padding: 3.5px 6px;">1.57 / 1.14</td>
+                <td class="num-r" style="padding: 3.5px 6px;">90.11 / 91.57%</td>
+                <td class="num-r" style="padding: 3.5px 6px;">7.99 / 7.12 cm</td>
+              </tr>
+              <tr>
+                <td style="padding: 3.5px 6px;"><strong>DTU MVS</strong>（物体级，22 扫描）</td>
+                <td class="num-r" style="padding: 3.5px 6px;">2.8 / 2.7 mm</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">0.41 / 0.41</td>
+                <td class="num-r" style="padding: 3.5px 6px;">97.90 / 98.00%</td>
+                <td class="num-r" style="padding: 3.5px 6px;">5.2 / 4.5 mm</td>
+              </tr>
+              <tr>
+                <td style="padding: 3.5px 6px;"><strong>MPI-Sintel</strong>（动态电影，14 场景）</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">15.34 / 15.37 cm</td>
+                <td class="num-r" style="padding: 3.5px 6px;">1.48 / 1.31</td>
+                <td class="num-r" style="padding: 3.5px 6px;">60.56 / 61.76%</td>
+                <td class="num-r" style="padding: 3.5px 6px;">148.5 / 140.4 cm</td>
+              </tr>
+              <tr>
+                <td style="padding: 3.5px 6px;"><strong>KITTI</strong>（室外驾驶，5 序列 N=100）</td>
+                <td class="num-r" style="padding: 3.5px 6px;">11.10 / 9.79 m</td>
+                <td class="num-r" style="padding: 3.5px 6px;">10.10 / 9.22</td>
+                <td class="num-r" style="padding: 3.5px 6px;">59.83 / 59.97%</td>
+                <td class="num-r" style="padding: 3.5px 6px;">—</td>
               </tr>
               <tr class="row-hi">
-                <td><strong>KITTI 室外</strong>（5 序列，N=100）</td>
-                <td class="num-r">11.10 / 9.79 m</td>
-                <td class="num-r">10.10 / 9.22</td>
-                <td class="num-r">59.83 / 59.97%</td>
-                <td class="num-r">—</td>
+                <td style="padding: 3.5px 6px;"><strong>Oxford Spires</strong>（古城，3 场景 N=64）</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">0.83 / 0.84 m</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">8.98 / 9.55</td>
+                <td class="num-r plum-b" style="padding: 3.5px 6px;">51.18 / 49.62%</td>
+                <td class="num-r" style="padding: 3.5px 6px;">—</td>
               </tr>
             </tbody>
           </table>
 
-          <div class="left-bar" style="display:flex; flex-direction:column; justify-content:center; padding: 6px 0 6px 18px;">
-            <div class="pt-head" style="font-size: 15px; margin-bottom: 5px;">跨域亮点与诚实边界</div>
-            <div class="pt-body" style="font-size: 13.5px; line-height: 1.56;">
-              • <strong>室内 &amp; 合成</strong>：TUM 与 NRGBD 点云误差均低于原版；7-Scenes 极速档 K=400 多项反超。<br>
-              • <strong>室外跨域</strong>：零室外训练样本下，KITTI 32/100 帧 AUC@15 均反超原版，AUC@30 持平。<br>
-              • <strong>残余边界</strong>：长闭环极严 AUC@5、动态行人边缘 CD 及室外急弯绝对尺度仍有小幅差距。
+          <div class="left-bar" style="display:flex; flex-direction:column; justify-content:center; padding: 6px 0 6px 16px;">
+            <div class="pt-head" style="font-size: 14.5px; margin-bottom: 5px;">全八大基准跨域亮点与诚实边界</div>
+            <div class="pt-body" style="font-size: 13px; line-height: 1.54;">
+              • <strong>室内 &amp; 物体 MVS</strong>：TUM/NRGBD 点云优于原版；DTU 22 扫描位姿差仅 0.1 mm、旋转 0.41° 持平。<br>
+              • <strong>动态 &amp; 室外跨域</strong>：零动态/室外训练样本下，Sintel 轨迹 ATE 占优；Oxford 古城 N=32/64 全部 5 项位姿指标全面反超（+1.56 至 +5.08 pp）。<br>
+              • <strong>诚实残余边界</strong>：长闭环 AUC@5、广角 Replica (-1.46 pp) 及动态前景边缘 CD (+5.8%) 仍有小幅微差；全部 81 行逐场景明细列于论文附录 C。
             </div>
           </div>
         </div>
@@ -971,7 +999,7 @@ def build_html() -> str:
           </h2>
           <div class="axis-rule slide-elem"></div>
           <p style="font-family: var(--font-serif); font-size: 20px; color: var(--ink-light-2); max-width: 820px; line-height: 1.65;" class="slide-elem">
-            顺应预训练三维基础模型的频谱层级律，以 0.79% 无标注微调实现四大基准（31 组室内外零样本序列）稳健对齐与千帧 14.54× 端到端加速。
+            顺应预训练三维基础模型的频谱层级律，以 0.79% 无标注静态室内微调实现课程全部八大基准（81 组零样本序列）稳健对齐与千帧 14.54× 端到端加速。
           </p>
 
           <div style="display: grid; grid-template-columns: 350px 340px 310px; gap: 22px; margin-top: 38px; text-align: left;" class="slide-elem">
