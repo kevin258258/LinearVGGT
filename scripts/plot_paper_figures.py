@@ -457,10 +457,11 @@ def plot_ablation() -> Path:
 
 
 def plot_teaser() -> Path:
-    """Figure 1 (Intro Teaser): Million-token 14.54x speedup + 8-benchmark zero-shot parity."""
+    """Figure 1 (Intro Teaser): Million-token 14.54x speedup + NSA-style multi-metric retention vs VGGT-1B."""
     sc1000 = load_json(EVAL_V3 / "scaling_a800_n32_to_1000.json")
     base_tum = load_json(EVAL_V3 / "baseline_vggt_a800_7scenes.json")
     k528_tum = load_json(EVAL_V3 / "eval_runB_k528_tritonv4_q128.json")
+    k400_tum = load_json(EVAL_V3 / "eval_runB_k400.json")
     nrgbd = load_json(EVAL_V3 / "eval_nrgbd_9scenes.json")
     s7k = load_json(EVAL_V3 / "eval_7scenes6_kitti5.json")
     rep_ox = load_json(EVAL_V3 / "eval_replica_oxford.json")
@@ -468,8 +469,30 @@ def plot_teaser() -> Path:
     dtu = load_json(EVAL_V3 / "eval_dtu_22scans.json")
 
     tum_keys = [k for k in base_tum if k != "heads_s6_n32"]
-    tum_b = round(float(np.mean([base_tum[k]["auc30"] for k in tum_keys])), 2)
-    tum_o = round(float(np.mean([k528_tum[k]["auc30"] for k in tum_keys])), 2)
+    def _tmean(d):
+        return {m: round(float(np.mean([d[k][m] for k in tum_keys])), 2)
+                for m in ["ate_cm", "rot_deg", "auc30", "comp_cm", "cd_cm"]}
+
+    all10 = [
+        (_tmean(base_tum), _tmean(k528_tum), _tmean(k400_tum)),
+        (s7k["vggt_1b"]["7scenes_6"]["mean"],  s7k["ours_k528"]["7scenes_6"]["mean"],  s7k["ours_k400"]["7scenes_6"]["mean"]),
+        (nrgbd["vggt_1b"]["nrgbd_9"]["mean"],  nrgbd["ours_k528"]["nrgbd_9"]["mean"],  nrgbd["ours_k400"]["nrgbd_9"]["mean"]),
+        (rep_ox["vggt_1b"]["replica_8"]["mean"], rep_ox["ours_k528"]["replica_8"]["mean"], rep_ox["ours_k400"]["replica_8"]["mean"]),
+        (dtu["vggt_1b"]["dtu_22"]["mean"],     dtu["ours_k528"]["dtu_22"]["mean"],     dtu["ours_k400"]["dtu_22"]["mean"]),
+        (sintel["vggt_1b"]["sintel_14"]["mean"], sintel["ours_k528"]["sintel_14"]["mean"], sintel["ours_k400"]["sintel_14"]["mean"]),
+        (s7k["vggt_1b"]["kitti_n32"]["mean"],  s7k["ours_k528"]["kitti_n32"]["mean"],  s7k["ours_k400"]["kitti_n32"]["mean"]),
+        (s7k["vggt_1b"]["kitti_n100"]["mean"], s7k["ours_k528"]["kitti_n100"]["mean"], s7k["ours_k400"]["kitti_n100"]["mean"]),
+        (rep_ox["vggt_1b"]["oxford_n32"]["mean"], rep_ox["ours_k528"]["oxford_n32"]["mean"], rep_ox["ours_k400"]["oxford_n32"]["mean"]),
+        (rep_ox["vggt_1b"]["oxford_n64"]["mean"], rep_ox["ours_k528"]["oxford_n64"]["mean"], rep_ox["ours_k400"]["oxford_n64"]["mean"]),
+    ]
+    geom6 = all10[:6]
+    outdoor4 = all10[6:]
+
+    def gmean_ret_lo(items, m, idx):
+        return float(np.exp(np.mean(np.log([x[0][m] / x[idx][m] for x in items]))) * 100.0)
+
+    def amean_ret_hi(items, m, idx):
+        return float(np.mean([x[idx][m] for x in items]) / np.mean([x[0][m] for x in items]) * 100.0)
 
     ns = np.array([32, 100, 200, 300, 400, 600, 800, 1000])
     t_vggt = np.array([sc1000["vggt_1b_dense"][str(n)]["sec"] for n in ns])
@@ -477,7 +500,7 @@ def plot_teaser() -> Path:
     t_k400 = np.array([sc1000["mesa256_msa2_k400_tritonv4_chunkq"][str(n)]["sec"] for n in ns])
 
     fig, (ax1, ax2) = plt.subplots(
-        1, 2, figsize=(11.2, 3.65), gridspec_kw={"width_ratios": [1.02, 1.10], "wspace": 0.34}
+        1, 2, figsize=(11.2, 3.60), gridspec_kw={"width_ratios": [1.0, 1.16], "wspace": 0.28}
     )
 
     # (a) Headline End-to-End Scaling Curve (N = 32 -> 1,000)
@@ -489,14 +512,14 @@ def plot_teaser() -> Path:
     ax1.plot(ns, t_k400, "D-", color=PLUM_6, mfc=PLUM_6, mec=PLUM_6, lw=1.65, ms=4.2,
              label=r"LinearVGGT ($K=400$, $O(N)$)", zorder=5)
 
-    ax1.annotate("757.9 s\n(12.6 min)", xy=(1000, t_vggt[-1]), xytext=(760, 720),
+    ax1.annotate("757.9 s\n(12.6 min)", xy=(1000, t_vggt[-1]), xytext=(755, 720),
                  fontsize=7.7, color=INK, ha="center", va="center",
                  arrowprops=dict(arrowstyle="->", color=INK, lw=0.8))
     ax1.annotate(r"6.6$\times$", xy=(400, t_k400[4] + 8), xytext=(360, 195),
                  fontsize=7.7, color=PLUM_4, ha="center",
                  arrowprops=dict(arrowstyle="->", color=PLUM_4, lw=0.8))
     ax1.annotate(r"55.4 s (13.7$\times$)" + "\n" + r"52.1 s (14.5$\times$)",
-                 xy=(1000, t_k400[-1] + 8), xytext=(835, 310),
+                 xy=(1000, t_k400[-1] + 8), xytext=(830, 310),
                  fontsize=8.0, color=PLUM_6, fontweight="bold", ha="center",
                  arrowprops=dict(arrowstyle="->", color=PLUM_6, lw=0.95))
 
@@ -508,68 +531,54 @@ def plot_teaser() -> Path:
     ax1.set_ylabel(r"End-to-End Latency (s) $\downarrow$")
     ax1.set_title(r"(a) Up to 14.54$\times$ Speedup at 1,000 Views (1.04M Tokens)", loc="left", pad=8)
     ax1.grid(axis="y", color=GRID, lw=0.65, zorder=0)
-    ax1.legend(loc="upper left", fontsize=7.5)
+    ax1.legend(loc="upper left", fontsize=7.4)
 
-    # (b) Tufte Horizontal Paired-Dot Parity Across All 8 Official Benchmarks (81 Zero-Shot Sequences)
-    rows = [
-        ("DTU MVS (22)",      dtu["vggt_1b"]["dtu_22"]["mean"]["auc30"],      dtu["ours_k528"]["dtu_22"]["mean"]["auc30"]),
-        ("NRGBD (9)",         nrgbd["vggt_1b"]["nrgbd_9"]["mean"]["auc30"],   nrgbd["ours_k528"]["nrgbd_9"]["mean"]["auc30"]),
-        ("Replica (8)",       rep_ox["vggt_1b"]["replica_8"]["mean"]["auc30"], rep_ox["ours_k528"]["replica_8"]["mean"]["auc30"]),
-        ("TUM RGB-D (6)",     tum_b,                                          tum_o),
-        ("7-Scenes (6)",      s7k["vggt_1b"]["7scenes_6"]["mean"]["auc30"],   s7k["ours_k528"]["7scenes_6"]["mean"]["auc30"]),
-        ("MPI-Sintel (14)",   sintel["vggt_1b"]["sintel_14"]["mean"]["auc30"], sintel["ours_k528"]["sintel_14"]["mean"]["auc30"]),
-        ("KITTI (100f)",      s7k["vggt_1b"]["kitti_n100"]["mean"]["auc30"],  s7k["ours_k528"]["kitti_n100"]["mean"]["auc30"]),
-        ("Oxford (64f)",      rep_ox["vggt_1b"]["oxford_n64"]["mean"]["auc30"], rep_ox["ours_k528"]["oxford_n64"]["mean"]["auc30"]),
+    # (b) NSA-Style Multi-Metric Quality Retention Across All 8 Benchmarks (VGGT-1B = 100%)
+    dims = [
+        ("Pose\nAUC@30\n(All 8)",  amean_ret_hi(all10, "auc30", 1),    amean_ret_hi(all10, "auc30", 2)),
+        ("Pose\nRot\n(All 8)",     gmean_ret_lo(all10, "rot_deg", 1),  gmean_ret_lo(all10, "rot_deg", 2)),
+        ("Traj.\nATE\n(All 8)",    gmean_ret_lo(all10, "ate_cm", 1),   gmean_ret_lo(all10, "ate_cm", 2)),
+        ("3D\nComp\n(6 Geom)",     gmean_ret_lo(geom6, "comp_cm", 1),  gmean_ret_lo(geom6, "comp_cm", 2)),
+        ("3D\nCD\n(6 Geom)",       gmean_ret_lo(geom6, "cd_cm", 1),    gmean_ret_lo(geom6, "cd_cm", 2)),
+        ("Outdoor\nAUC@30\n(Zero-Shot)", amean_ret_hi(outdoor4, "auc30", 1), amean_ret_hi(outdoor4, "auc30", 2)),
     ]
-    # 10-config unweighted macro-average across all 8 benchmarks (incl. KITTI-32 & Oxford-32)
-    b_10 = [
-        tum_b, s7k["vggt_1b"]["7scenes_6"]["mean"]["auc30"], nrgbd["vggt_1b"]["nrgbd_9"]["mean"]["auc30"],
-        rep_ox["vggt_1b"]["replica_8"]["mean"]["auc30"], dtu["vggt_1b"]["dtu_22"]["mean"]["auc30"],
-        sintel["vggt_1b"]["sintel_14"]["mean"]["auc30"], s7k["vggt_1b"]["kitti_n32"]["mean"]["auc30"],
-        s7k["vggt_1b"]["kitti_n100"]["mean"]["auc30"], rep_ox["vggt_1b"]["oxford_n32"]["mean"]["auc30"],
-        rep_ox["vggt_1b"]["oxford_n64"]["mean"]["auc30"],
-    ]
-    o_10 = [
-        tum_o, s7k["ours_k528"]["7scenes_6"]["mean"]["auc30"], nrgbd["ours_k528"]["nrgbd_9"]["mean"]["auc30"],
-        rep_ox["ours_k528"]["replica_8"]["mean"]["auc30"], dtu["ours_k528"]["dtu_22"]["mean"]["auc30"],
-        sintel["ours_k528"]["sintel_14"]["mean"]["auc30"], s7k["ours_k528"]["kitti_n32"]["mean"]["auc30"],
-        s7k["ours_k528"]["kitti_n100"]["mean"]["auc30"], rep_ox["ours_k528"]["oxford_n32"]["mean"]["auc30"],
-        rep_ox["ours_k528"]["oxford_n64"]["mean"]["auc30"],
-    ]
-    rows.append(("Macro Avg (10)", round(float(np.mean(b_10)), 2), round(float(np.mean(o_10)), 2)))
 
-    y2 = np.arange(len(rows))[::-1]
-    ax2.axhspan(-0.48, 0.48, color=BLUSH, zorder=0)
-    ax2.axhline(0.55, color=STONE_DARK, linestyle="--", linewidth=0.75, zorder=1)
+    x2 = np.arange(len(dims))
+    w = 0.30
+    v528 = [d[1] for d in dims]
+    v400 = [d[2] for d in dims]
 
-    for idx_i, (yi, (lbl, bv, ov)) in enumerate(zip(y2, rows)):
-        is_macro = (idx_i == len(rows) - 1)
-        ax2.hlines(yi, 40, max(bv, ov), color=STONE, lw=0.85, zorder=1)
-        ax2.hlines(yi, min(bv, ov), max(bv, ov), color=PLUM_4 if ov >= bv else STONE_DARK,
-                   lw=2.4 if is_macro else 1.8, zorder=2)
-        ax2.scatter(bv, yi, s=46 if is_macro else 34, facecolor="#FFFFFF", edgecolor=INK,
-                    linewidths=1.3, zorder=4, label="VGGT-1B (Dense)" if idx_i == 0 else None)
-        ax2.scatter(ov, yi, s=48 if is_macro else 36, facecolor=PLUM_4, edgecolor=PLUM_4,
-                    linewidths=0.8, zorder=5, label=r"LinearVGGT ($K=528$)" if idx_i == 0 else None)
-        diff = round(ov - bv, 2)
-        sign = "+" if diff >= 0 else ""
-        col = PLUM_4 if diff >= 0 else INK_MUTE
-        fw = "bold" if (diff >= 0 or is_macro) else "normal"
-        ax2.text(max(bv, ov) + 1.8, yi, f"{ov:.1f}% ({sign}{diff:.2f})",
-                 va="center", ha="left", fontsize=7.2 if not is_macro else 7.6, color=col, fontweight=fw)
+    ax2.axhspan(100.0, 107.8, color=BLUSH, alpha=0.55, zorder=0)
+    ax2.axhline(100.0, color=INK, linestyle="--", linewidth=1.15, label="VGGT-1B Dense (100% Parity)", zorder=2)
 
-    ax2.set_yticks(y2)
-    yt = [r[0] for r in rows]
-    ax2.set_yticklabels(yt, fontsize=7.7)
-    ax2.get_yticklabels()[-1].set_fontweight("bold")
-    ax2.get_yticklabels()[-1].set_color(PLUM_6)
-    ax2.set_xlim(42, 118.5)
-    ax2.set_ylim(-0.62, len(rows) - 0.35)
-    ax2.set_xticks([50, 60, 70, 80, 90, 100])
-    ax2.set_xlabel(r"Zero-Shot Relative Pose AUC@30 (%) $\uparrow$")
-    ax2.set_title("(b) Zero-Shot Quality Parity Across All 8 Benchmarks (81 Seqs)", loc="left", pad=8)
-    ax2.grid(axis="x", color=GRID, lw=0.65, zorder=0)
-    ax2.legend(loc="lower right", bbox_to_anchor=(1.0, 0.14), fontsize=7.4)
+    ax2.bar(x2 - w / 2, v528, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.6,
+            label=r"LinearVGGT ($K=528$)", zorder=3)
+    ax2.bar(x2 + w / 2, v400, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.6,
+            label=r"LinearVGGT ($K=400$)", zorder=3)
+
+    ax2.axvline(2.5, color=STONE_DARK, linestyle=":", linewidth=0.85, zorder=2)
+    ax2.axvline(4.5, color=STONE_DARK, linestyle=":", linewidth=0.85, zorder=2)
+    ax2.text(1.0, 106.5, "Camera Pose (81 Seqs)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
+    ax2.text(3.5, 106.5, "3D Geometry (65)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
+    ax2.text(5.0, 106.5, "Cross-Dom.", ha="center", va="top", fontsize=7.0, color=SLATE_DARK, style="italic")
+
+    for i, (val5, val4) in enumerate(zip(v528, v400)):
+        col5 = PLUM_4 if val5 >= 100.0 else INK_SUB
+        col4 = PLUM_6 if val4 >= 100.0 else INK_MUTE
+        ax2.text(x2[i] - 0.035, val5 + 0.35, f"{val5:.1f}", ha="right", va="bottom",
+                 fontsize=6.5, color=col5, fontweight="bold" if val5 >= 100.0 else "normal")
+        ax2.text(x2[i] + 0.035, val4 + 0.35, f"{val4:.1f}", ha="left", va="bottom",
+                 fontsize=6.3, color=col4, fontweight="bold" if val4 >= 100.0 else "normal")
+
+    ax2.set_xticks(x2)
+    ax2.set_xticklabels([d[0] for d in dims], fontsize=7.2)
+    ax2.set_ylim(88.0, 107.8)
+    ax2.set_yticks([90, 95, 100, 105])
+    ax2.set_yticklabels(["90%", "95%", "100%", "105%"])
+    ax2.set_ylabel(r"Quality vs. VGGT-1B (% $\uparrow$, 100% = Parity)")
+    ax2.set_title("(b) Multi-Metric Quality Retention Across All 8 Benchmarks", loc="left", pad=8)
+    ax2.grid(axis="y", color=GRID, lw=0.65, zorder=0)
+    ax2.legend(loc="lower left", ncol=1, fontsize=7.1, frameon=True, facecolor="white", framealpha=0.88, edgecolor="none")
 
     out = FIG_DIR / "paper_fig_teaser.pdf"
     fig.savefig(out, format="pdf", bbox_inches="tight", pad_inches=0.05)
