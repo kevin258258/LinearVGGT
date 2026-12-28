@@ -1900,7 +1900,7 @@ def svg_04_part_a_repro() -> str:
         ("TUM Walking (32f) CD", "109.9 cm", "15.0 cm", False),
         ("No-Texture (32f) Reg.", "0 / 32 (fail)", "32 / 32 (100%)", False),
         ("Office (32f) Cost", "1.70 s (CPU)", "1.77 s · 9.3 GB", False),
-        ("Office (200f) Cost", "— (BA slow)", "33.3 s · 19.5 GB", False),
+        ("Office (100f) Cost", "11.1 s (CPU)", "10.0 s · 12.9 GB", False),
         ("N = 1,000 (1.04M tok)", "—", "757.9 s · 71.6 GB", True),
     ]
     rh = 48

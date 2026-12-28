@@ -8,7 +8,7 @@
 
 \begin{table}[t]
   \centering
-  \caption{经典增量式 SfM（COLMAP）与前馈基础模型（VGGT-1B）在 7 组真实场景上的对比（格式：COLMAP / VGGT-1B；H20 测速，显存列为 COLMAP 纯 CPU 内存 / VGGT-1B GPU 峰值显存；Long Office 200 帧因增量式 BA 开销过大仅测 VGGT-1B）。}
+  \caption{经典增量式 SfM（COLMAP）与前馈基础模型（VGGT-1B）在 7 组真实场景上的对比（格式：COLMAP / VGGT-1B；H20 测速，显存列为 COLMAP 纯 CPU / VGGT-1B GPU 峰值显存；$^\dagger$ 为本地 32 核 CPU 实测）。}
   \label{tab:baseline_sfm}
   \renewcommand{\arraystretch}{1.12}
   \setlength{\tabcolsep}{3.0pt}
@@ -21,7 +21,7 @@
     TUM Desk (32)             & 93.8 / \textbf{100.0} & 2.69 / \textbf{1.92} & 1.70 / \textbf{1.41} & 49.35 / \textbf{53.14} & 90.30 / \textbf{91.47} & 7.75 / \textbf{6.32}   & 1.92 / 2.62  & --- / 9.4 \\
     TUM Long Office (32)      & 31.3 / \textbf{100.0} & \textbf{2.25} / 3.04 & 1.33 / \textbf{0.81} & 67.43 / \textbf{71.93} & 94.57 / \textbf{95.17} & 25.37 / \textbf{11.07} & 1.70 / 2.61  & --- / 9.4 \\
     TUM Long Office (100)     & 100.0 / 100.0         & \textbf{3.15} / 3.34 & 1.11 / \textbf{0.79} & 67.14 / \textbf{71.11} & 94.48 / \textbf{94.79} & \textbf{8.29} / 11.04  & 11.14 / 16.11& --- / 12.9 \\
-    TUM Long Office (200)     & \textbf{100.0}        & \textbf{3.68}        & \textbf{0.78}        & \textbf{70.16}         & \textbf{94.43}         & \textbf{10.90}         & 56.10        & 19.5 \\
+    TUM Long Office (200)     & 100.0 / 100.0         & \textbf{3.04} / 3.68 & 1.10 / \textbf{0.78} & 67.59 / \textbf{70.16} & \textbf{94.51} / 94.43 & \textbf{6.80} / 10.90  & 55.00$^\dagger$ / 56.10 & --- / 19.5 \\
     TUM No-Texture (32)       & 0.0 / \textbf{100.0}  & 失败 / \textbf{1.72} & 失败 / 5.22          & --- / \textbf{31.00}   & --- / \textbf{84.86}   & --- / \textbf{5.77}    & 1.22 / 2.62  & --- / 9.4 \\
     TUM Dynamic Walking (32)  & 100.0 / 100.0         & 1.85 / \textbf{1.50} & 0.96 / \textbf{0.64} & 44.34 / \textbf{49.18} & 86.87 / \textbf{88.77} & 109.91 / \textbf{15.02}& 5.69 / 2.60  & --- / 9.4 \\
     \bottomrule

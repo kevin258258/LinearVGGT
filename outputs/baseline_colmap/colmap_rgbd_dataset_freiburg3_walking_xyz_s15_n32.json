@@ -1,0 +1,39 @@
+{
+  "method": "COLMAP-SfM",
+  "scene": "rgbd_dataset_freiburg3_walking_xyz",
+  "dataset": "tum_rgbd",
+  "num_views": 32,
+  "stride": 15,
+  "registered_views": 32,
+  "registration_rate": 1.0,
+  "pose": {
+    "sim3_scale": 0.0868,
+    "ate_rmse_m": 0.01849,
+    "ate_mean_m": 0.01651,
+    "ate_median_m": 0.01563,
+    "ate_max_m": 0.04246,
+    "rot_mean_deg": 0.96248,
+    "rpe_trans_rmse_m": 0.02232,
+    "rpe_rot_rmse_deg": 0.58256,
+    "pair_rot_median_deg": 0.6689857681945138,
+    "pair_trans_median_deg": 2.472247481356483,
+    "rra@15": 100.0,
+    "rta@15": 96.16935483870968,
+    "auc@5": 44.34,
+    "auc@15": 76.19,
+    "auc@30": 86.87
+  },
+  "geometry": {
+    "accuracy_mean_m": 1.85082,
+    "accuracy_median_m": 0.16472,
+    "completeness_mean_m": 0.34736,
+    "completeness_median_m": 0.1826,
+    "chamfer_mean_m": 1.09909,
+    "num_sparse_points": 2549
+  },
+  "cost": {
+    "inference_ms": 5688.14,
+    "ms_per_frame": 177.75,
+    "peak_vram_gb": 0.0
+  }
+}

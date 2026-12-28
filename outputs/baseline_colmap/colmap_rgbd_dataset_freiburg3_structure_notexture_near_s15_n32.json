@@ -1,0 +1,20 @@
+{
+  "method": "COLMAP-SfM",
+  "scene": "rgbd_dataset_freiburg3_structure_notexture_near",
+  "dataset": "tum_rgbd",
+  "num_views": 32,
+  "stride": 15,
+  "registered_views": 0,
+  "registration_rate": 0.0,
+  "pose": {
+    "status": "FAILED_INSUFFICIENT_REGISTRATIONS"
+  },
+  "geometry": {
+    "num_sparse_points": 0
+  },
+  "cost": {
+    "inference_ms": 1217.77,
+    "ms_per_frame": 38.06,
+    "peak_vram_gb": 0.0
+  }
+}

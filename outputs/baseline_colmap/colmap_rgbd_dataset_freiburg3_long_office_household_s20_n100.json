@@ -1,0 +1,39 @@
+{
+  "method": "COLMAP-SfM",
+  "scene": "rgbd_dataset_freiburg3_long_office_household",
+  "dataset": "tum_rgbd",
+  "num_views": 100,
+  "stride": 20,
+  "registered_views": 100,
+  "registration_rate": 1.0,
+  "pose": {
+    "sim3_scale": 0.61301,
+    "ate_rmse_m": 0.03149,
+    "ate_mean_m": 0.02462,
+    "ate_median_m": 0.01803,
+    "ate_max_m": 0.09529,
+    "rot_mean_deg": 1.1124,
+    "rpe_trans_rmse_m": 0.01301,
+    "rpe_rot_rmse_deg": 0.44593,
+    "pair_rot_median_deg": 1.4435915650337188,
+    "pair_trans_median_deg": 0.9927582863366895,
+    "rra@15": 100.0,
+    "rta@15": 100.0,
+    "auc@5": 67.14,
+    "auc@15": 88.97,
+    "auc@30": 94.48
+  },
+  "geometry": {
+    "accuracy_mean_m": 0.0238,
+    "accuracy_median_m": 0.01325,
+    "completeness_mean_m": 0.14196,
+    "completeness_median_m": 0.05844,
+    "chamfer_mean_m": 0.08288,
+    "num_sparse_points": 11094
+  },
+  "cost": {
+    "inference_ms": 11135.98,
+    "ms_per_frame": 111.36,
+    "peak_vram_gb": 0.0
+  }
+}

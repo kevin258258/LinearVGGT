@@ -1,0 +1,39 @@
+{
+  "method": "COLMAP-SfM",
+  "scene": "heads_seq-01",
+  "dataset": "7scenes",
+  "num_views": 32,
+  "stride": 25,
+  "registered_views": 17,
+  "registration_rate": 0.5312,
+  "pose": {
+    "sim3_scale": 0.10393,
+    "ate_rmse_m": 0.02146,
+    "ate_mean_m": 0.0174,
+    "ate_median_m": 0.0108,
+    "ate_max_m": 0.04634,
+    "rot_mean_deg": 2.66346,
+    "rpe_trans_rmse_m": 0.02755,
+    "rpe_rot_rmse_deg": 2.57808,
+    "pair_rot_median_deg": 2.6668050916720336,
+    "pair_trans_median_deg": 2.896796487674349,
+    "rra@15": 100.0,
+    "rta@15": 100.0,
+    "auc@5": 27.67,
+    "auc@15": 71.57,
+    "auc@30": 85.78
+  },
+  "geometry": {
+    "accuracy_mean_m": 0.01348,
+    "accuracy_median_m": 0.011,
+    "completeness_mean_m": 0.19651,
+    "completeness_median_m": 0.0831,
+    "chamfer_mean_m": 0.105,
+    "num_sparse_points": 950
+  },
+  "cost": {
+    "inference_ms": 1708.24,
+    "ms_per_frame": 53.38,
+    "peak_vram_gb": 0.0
+  }
+}
