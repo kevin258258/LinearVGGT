@@ -6,14 +6,14 @@
 
 ## 0. 先选路线：你想复现什么？
 
-本仓库（及提交压缩包）已内置训练好的 **43 MB 旗舰增量权重** [`weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt`](weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt)，无需从零训练即可直接跑通所有质量与速度评测。
+本仓库（及提交压缩包）已内置训练好的 **44.6 MB（42.5 MiB）旗舰增量权重** [`weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt`](weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt)，无需从零训练即可直接跑通所有质量与速度评测。
 
 | 复现目标 | 推荐路线 | 需下载数据集？ | 显存要求 | 预计耗时 |
 | :--- | :--- | :---: | :---: | :---: |
 | **验证算子正确性 + 复现端到端加速比（最高千帧）** | **第 1–3 步** | **不需要**（纯合成张量） | ≥ 12 GB（千帧需 80 GB） | **约 5–20 分钟** |
-| **复现全部 7 组官方零样本质量指标（Table 2）** | **第 1–2 步 + 第 4 步** | 需要（5 个公开场景，约 3.5 GB） | ≥ 24 GB（200 帧需 ~20 GB） | **约 10 分钟**（不含下载） |
+| **复现核心 7 组 + 其余 7 大公开基准零样本评测（表 5–6）** | **第 1–2 步 + 第 4 步** | 需要（核心 5 场景约 3.5 GB；全 8 基准按需下载） | ≥ 24 GB（200 帧需 ~20 GB） | **约 10 分钟**（不含下载） |
 | **从零复现频谱分析 + 两阶段无标注蒸馏训练** | **第 1–2 步 + 第 5 步** | 需要（8 个不重合场景，约 7.4 GB） | ≥ 48 GB（推荐 A800 80 GB） | **约 1.8 小时** |
-| **重新编译图表、报告与 12 页答辩 PPT** | **第 6 步** | 不需要（基于 `outputs/` 实测 JSON） | 无需 GPU（纯 CPU） | **约 1 分钟** |
+| **重新编译图表、报告与 25 页答辩 PPT** | **第 6 步** | 不需要（基于 `outputs/` 实测 JSON） | 无需 GPU（纯 CPU） | **约 1 分钟** |
 
 ---
 
@@ -58,7 +58,7 @@ git -C third_party/vggt checkout a288dd0f14786c93483e45524328726ab7b1b4ce
 
 ## 2. 下载原版冻结基座 `VGGT-1B` 权重（必做，4.7 GB）
 
-我们的旗舰权重文件（43 MB）只存了 **0.79% 的增量参数**（16 层 Bi-Delta + 8 层 16 头 Box-MSA2 路由 + 24 层 LoRA），推理时会自动叠加在冻结的官方 `VGGT-1B` 基座上。
+我们的旗舰权重文件（44.6 MB / 42.5 MiB）只存了 **0.79% 的增量参数**（16 层 Bi-Delta + 8 层 16 头 Box-MSA2 路由 + 24 层 LoRA），推理时会自动叠加在冻结的官方 `VGGT-1B` 基座上。
 
 ```bash
 mkdir -p checkpoints/VGGT-1B
@@ -87,7 +87,7 @@ ls -lh checkpoints/VGGT-1B/model.pt weights/v3_spectral_mesa_msa2/flagship_v3_me
 
 ---
 
-## 3. 快速验证：免数据集复现算子正确性与加速比（Table 3 / Fig. 9）
+## 3. 快速验证：免数据集复现算子正确性与加速比（表 7 / 图 1, 13）
 
 > 这一步**不需要下载任何数据集**，可以直接验证：
 > 1. Bi-Delta 与二维块稀疏 Triton 融合核的数值正确性（对比 PyTorch 参考实现与逐比特一致校验）；
@@ -145,7 +145,7 @@ python3 scripts/bench_scaling_n1000.py \
 
 ---
 
-## 4. 复现全部 7 组官方零样本质量评测（Table 2 / Fig. 8）
+## 4. 复现全部 7 组及全 8 大基准零样本质量评测（表 5–6 / 图 11）
 
 > 这一步使用同一套代码、完全相同的采样步长（exact strides）和统一的 Sim(3) 对齐协议，无删减地评估全部 7 组基准（含 200 帧长闭环、弱纹理白墙、动态行人）。
 
@@ -208,6 +208,19 @@ python3 scripts/eval_full_7scenes_unbiased.py \
   --baseline-json outputs/eval_v3/baseline_vggt_a800_7scenes.json \
   --label "LinearVGGT (K=400)" \
   --out-json outputs/eval_v3/repro_v4_k400.json
+```
+
+**④ 扩展评测其余 7 大公开课程基准（7-Scenes 全 6 场景、NRGBD 9 场景、Replica 8 场景、DTU 22 扫描、MPI-Sintel 14 序列、KITTI、Oxford Spires）**：
+```bash
+python3 scripts/eval_multi_benchmarks.py \
+  --vggt-ckpt checkpoints/VGGT-1B/model.pt \
+  --hybrid-ckpt weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt \
+  --data-root data/eval_compact \
+  --suites 7scenes,nrgbd,replica,dtu,sintel,kitti32,kitti100,oxford32,oxford64 \
+  --out-json outputs/eval_v3/repro_multi_benchmarks.json
+
+# 汇总全部八大基准 81 组序列宏平均（对应报告表 5–6 与附录表 8–12）
+python3 scripts/summarize_all_8_benchmarks.py
 ```
 
 ### 4.3 预期输出对照表（七场景实测参考）
@@ -304,13 +317,18 @@ python3 scripts/train_stage2_spectral_hybrid.py \
 ## 6. 重新生成论文矢量图与答辩 PPT（可选，纯 CPU）
 
 ```bash
-# 重新绘制报告全部 7 张架构/频谱/蒸馏矢量图 (Fig. 1–7)
+# 重新绘制报告全部 7 张架构/频谱/蒸馏矢量图 (图 3–6, 8–10)
 python3 scripts/generate_editorial_diagrams.py
 
-# 重新绘制报告全部 3 张定量实验图 (Fig. 8–10)
+# 重新绘制报告全部定量实验图 (图 1, 7, 11, 13, 14) 与 Part A / 失败案例可视化 (图 2, 12)
 python3 scripts/plot_paper_figures.py
+python3 scripts/plot_part_a_pcd.py
+python3 scripts/plot_failure_cases.py
 
-# 重新生成 12 页答辩 PPT (HTML + 1920x1080 矢量 PDF，需本机有 google-chrome/chromium 或 playwright)
+# 重新编译 19 页中文报告 (XeLaTeX)
+cd report/tex_zh && xelatex -interaction=nonstopmode main.tex && xelatex -interaction=nonstopmode main.tex && cp main.pdf ../LinearVGGT_Report_ZH.pdf && cd ../..
+
+# 重新生成 25 页答辩 PPT (HTML + 16:9 矢量 PDF，需本机有 chromium)
 python3 scripts/build_defense_slides.py
 ```
 

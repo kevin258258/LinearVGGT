@@ -2,15 +2,15 @@
 \label{sec:conclusion}
 
 \paragraph{局限性与未来工作。}
-尽管 LinearVGGT 在零样本精度与千帧效率上取得了显著平衡，仍有三项边界值得继续推进：首先，200 帧长闭环在极严阈值 AUC@5 上尚存 $2.56\;\mathrm{pp}$ 的微差，可通过扩充无标注多视角语料并探索更高维或分组的闭式特征映射进一步缩小；其次，静态蒸馏语料导致强动态前景边缘点云存在轻微飞点，未来可引入无标注动态视频片段校准深度置信度头；最后，在千帧规模下全局注意力耗时已低于未改动编码器与预测头之和（$29.1\;\mathrm{s}$），且原版聚合器缓存层的 FP32 激活仍占据较大显存，结合全低精度激活缓存与帧内/解码头轻量化有望进一步突破 $20\times$ 端到端提速。
+后续推进聚焦三点：（1）扩容 Bi-Delta 状态宽度（$D_f\to 512$）以消除 200 帧 $<5^\circ$ 极严位姿的 $-2.56\;\mathrm{pp}$ 微差；（2）在无标注阶段二蒸馏中混入动态视频切片以补齐运动前景边缘锐度；（3）千帧下全局注意力已低于未改动底噪（$29.1\;\mathrm{s}$），进一步轻量化 DINOv2/DPT 头与全低精度激活缓存有望突破 $20\times$ 端到端提速。
 
 \paragraph{结论。}
-本文针对前馈三维基础模型 VGGT 的二次计算瓶颈，从实证评测与频谱诊断出发揭示了其 24 层全局注意力的“16 低秩弥散层 + 8 高秩极线/首帧锚定层”三明治分化规律。据此，我们首次将纠错式 Delta Rule 引入无序多视角三维集合，推导出置换不变的单步闭式双向 Delta 注意力（Bi-Delta），并与二维 Hilbert 块级稀疏注意力、参数高效两阶段无标注蒸馏及硬件对齐 Triton 融合内核统一于 LinearVGGT 框架中。全量零样本实验表明，该方法以不足 $0.8\%$ 的静态室内参数微调，在课程全部八大公开基准（TUM RGB-D、7-Scenes、NRGBD、Replica、DTU、MPI-Sintel、KITTI 与 Oxford Spires，共 81 组序列）的宏平均上保持与原版 VGGT-1B 持平并多项占优的几何重建质量，同时在千帧单次全全局推理中达成最高 $14.54\times$ 的端到端加速。
+本文揭示了 VGGT-1B 全局注意力“16 低秩弥散 + 8 高秩极线/首帧锚定”的三明治频谱分化，并据此构建全链路 $O(N)$ 框架 LinearVGGT：低秩层提出无序三维单步闭式双向 Delta（Bi-Delta），高秩层配以二维 Hilbert 双路包围盒块稀疏与五核 Ampere Triton 算子。仅用 $0.79\%$ 静态室内无标注参数微调，模型在全八大公开基准（81 序列）宏平均上持平并多项优于原版 VGGT-1B，同时实现千帧最高 $14.54\times$ 端到端加速。
 
 % ==================== 参考文献 ====================
 \clearpage
 \renewcommand{\refname}{参考文献}
-\begin{thebibliography}{29}
+\begin{thebibliography}{30}
   \footnotesize\linespread{1.06}\selectfont
   \setlength{\itemsep}{0.6pt}
   \setlength{\parskip}{0pt}
@@ -63,8 +63,11 @@
   \bibitem{yuan2025nsa}
   J.~Yuan \emph{et al.}, ``Native Sparse Attention: Hardware-Aligned and Natively Trainable Sparse Attention,'' \emph{ACL}, 2025 (\emph{arXiv:2502.11089}).
 
+  \bibitem{tang2024quest}
+  J.~Tang, Y.~Zhao, K.~Zhu, G.~Xiao, B.~Kasikci, and S.~Han, ``Quest: Query-Aware Sparsity for Efficient Long-Context LLM Inference,'' \emph{ICML}, 2024.
+
   \bibitem{msa22026}
-  MiniMax Team, ``MSA2: Multi-Scale Sparse Attention with Decoupled Index Branch and Compressed Tail,'' \emph{arXiv:2612.07395}, 2026.
+  MiniMax Team, ``MiniMax Sparse Attention 2: Hardware-Efficient Long-Context Modeling at Frontier Scale,'' \emph{arXiv:2612.07395}, 2026.
 
   \bibitem{deepseekv32dsa}
   DeepSeek-AI, ``DeepSeek-V3.2: Pushing the Frontier of Open Large Language Models,'' \emph{arXiv:2512.02556}, 2025.
@@ -73,13 +76,13 @@
   Y.~Shen \emph{et al.}, ``FastVGGT: Training-Free Acceleration of Visual Geometry Transformer,'' \emph{ICLR}, 2026 (\emph{arXiv:2509.02560}).
 
   \bibitem{blocksparsevggt2025}
-  Faster VGGT Authors, ``Block-Sparse Global Attention for Efficient Multi-View Geometry Transformers,'' \emph{arXiv:2509.07120}, 2025.
+  C.-S.~B.~Wang, C.~Schmidt, J.~Piekenbrinck, and B.~Leibe, ``Block-Sparse Global Attention for Efficient Multi-View Geometry Transformers,'' \emph{arXiv:2509.07120}, 2025.
 
   \bibitem{avggt2025}
   X.~Sun, Z.~Zhu, Z.~Lou, B.~Yang, J.~Tang, L.~Zhang, H.~Wang, and J.~Zhang, ``AVGGT: Rethinking Global Attention for Accelerating VGGT,'' \emph{arXiv:2512.02541}, 2025.
 
   \bibitem{flashvggt2025}
-  FlashVGGT Authors, ``FlashVGGT: Efficient and Scalable Visual Geometry Transformers with Compressed Descriptor Attention,'' \emph{CVPR}, 2026.
+  Z.~Wang and D.~Xu, ``FlashVGGT: Efficient and Scalable Visual Geometry Transformers with Compressed Descriptor Attention,'' \emph{CVPR}, 2026 (\emph{arXiv:2512.01540}).
 
   \bibitem{sturm2012tum}
   J.~Sturm \emph{et al.}, ``A Benchmark for the Evaluation of RGB-D SLAM Systems,'' \emph{IROS}, 2012; B.~Glocker \emph{et al.}, ``Real-Time RGB-D Camera Relocalization (7-Scenes),'' \emph{ISMAR}, 2013.
@@ -109,40 +112,30 @@
 \section{训练超参数、零泄露隔离与复现说明}
 \label{app:impl}
 
-\paragraph{零泄露无标注数据划分。}
-为严格满足零样本评测纪律，预处理脚本 \code{scripts/prepare\_distill\_data.py} 以黑名单硬编码排除了全部 5 个评测源序列（TUM \code{fr1\_desk}、\code{fr3\_long\_office}、\code{fr3\_notexture\_near}、\code{fr3\_walking\_xyz} 与 7-Scenes \code{heads}），仅保留其余 14 个训练场景（4,080 帧）与 3 个验证场景（641 帧）的纯 RGB 图像，全程不读取任何相机位姿或深度真值。
+\paragraph{零泄露无标注训练/验证数据清单与隔离校验。}
+为严格满足训练/验证/评测三方零重叠纪律，预处理脚本 \code{scripts/prepare\_distill\_data.py} 将原始图像统一中心裁剪并缩放至 VGGT 标准 $518\times 392$ 分辨率，并通过黑名单 \code{FORBIDDEN\_EVAL\_TOKENS} 程序强制校验零泄露。蒸馏语料全部仅含纯 RGB 图像（零相机位姿、零深度真值），按物理场景严格划分为互不重叠的 \textbf{14 个训练序列（共 4,080 帧）}与 \textbf{3 个验证序列（共 641 帧）}，且与全部八大公开评测基准（81 组测试序列）保持 $100\%$ 场景级零帧重叠：
+\begin{itemize}[leftmargin=1.6em, itemsep=1pt, topsep=2pt]
+  \item \textbf{无标注训练集（14 序列，4,080 帧）}：TUM RGB-D 6 个隔离序列（\code{freiburg1\_360} [252]、\code{freiburg1\_plant} [381]、\code{freiburg1\_room} [454]、\code{freiburg1\_teddy} [473]、\code{freiburg2\_desk} [600]、\code{freiburg3\_teddy} [600]）、7-Scenes \code{stairs} 5 个序列（\code{seq-01}--\code{seq-05}，各 250 帧共 1,250 帧），以及 VGGT 官方示例 3 组（\code{ex\_kitchen} [25]、\code{ex\_llff\_fern} [20]、\code{ex\_llff\_flower} [25]）。
+  \item \textbf{无标注验证集（3 序列，641 帧，仅用于模型早停选优）}：TUM \code{freiburg3\_cabinet} [383]、7-Scenes \code{stairs\_seq-06} [250] 与 \code{ex\_room} [8]——与上述 14 个训练序列及全部 81 组评测序列均无任何重合帧。
+  \item \textbf{严格排除声明}：TUM 全部 4 个评测源序列（\code{fr1\_desk}、\code{fr3\_long\_office}、\code{fr3\_notexture\_near}、\code{fr3\_walking\_xyz}）、7-Scenes 全部 6 个未见评测场景（\code{chess}、\code{fire}、\code{heads}、\code{office}、\code{pumpkin}、\code{redkitchen}），以及 NRGBD、Replica、DTU、MPI-Sintel、KITTI、Oxford Spires 六大跨域基准在训练与验证语料中均为 0 帧。
+\end{itemize}
 
-\paragraph{两阶段训练配置与参数统计。}
-全部训练在单张 NVIDIA A800-80GB 上总计耗时约 $1.8\;\mathrm{h}$：
-（1）阶段一 Bi-Delta 注意力迁移（11.9\,min，$8.83\mathrm{M}$ 参数）：在 $N\in\{12,20,28,36\}$ 上优化 $\mathrm{RelMSE}+0.05\,\mathcal{L}_1$ 共 350 步，验证集相对误差收敛至 $0.0309$（余弦相似度 $0.9846$）；
-（2）阶段一逐头索引分支蒸馏（3.5\,min，$1.09\mathrm{M}$ 参数）：以自研片上块最大教师核构造精确块分布，KL 散度优化 200 步由 $0.8494$ 降至 $0.3108$；
-（3）阶段二端到端解耦精调（93.7\,min）：冻结路由索引分支并挂接 24 层轻量 LoRA（$r=8, \alpha=16$，$1.18\mathrm{M}$），总可训练参数 $10.02\mathrm{M}$（占 VGGT-1B 总量 $1.26\mathrm{B}$ 的 $0.79\%$），以学习率 $4\times 10^{-5}$ 在压缩尾块开启状态下联合对齐冻结教师输出的相机位姿（$10\,\mathcal{L}_{\mathrm{SL1}}^{\beta=0.005}$）、对数深度（$2\,\mathcal{L}_1$）、世界点云（$2\,\mathcal{L}_{\mathrm{SL1}}$）、深度置信度（$0.5\,\mathcal{L}_1$）与末层特征（$0.5\,\mathcal{L}_{\mathrm{SL1}}$），取验证最优检查点并离线折叠 LoRA 权重。
+\paragraph{两阶段训练配置与团队成员贡献声明。}
+单张 A800-80GB 总训练耗时 $1.8\;\mathrm{h}$，总可训练参数 $10.02\;\mathrm{M}$（占 VGGT-1B $1.26\;\mathrm{B}$ 的 $0.79\%$）：（1）阶段一 Bi-Delta（$11.9\;\mathrm{min}$，$8.83\;\mathrm{M}$，$N\in\{12,20,28,36\}$，350 步，$\mathrm{RelMSE}+0.05\,\mathcal{L}_1\to 0.0309$）；（2）阶段一索引分支（$3.5\;\mathrm{min}$，$1.09\;\mathrm{M}$，200 步 KL $\to 0.3108$）；（3）阶段二解耦精调（$93.7\;\mathrm{min}$，24 层 LoRA $r=8, \alpha=16$，lr $4\times 10^{-5}$，开启压缩尾块并阻断索引梯度，对齐教师位姿/深度/点云/置信度/特征，离线折叠为 $44.6\;\mathrm{MB}$ 增量权重）。\textbf{成员贡献声明（第 4 组）}：\textbf{陶飞翔（12512619）}负责全部核心算法创新（384 头频谱诊断、闭式 Bi-Delta、二维 Hilbert Box-MSA2/DSA 及五核 Ampere Triton 算子栈）、两阶段蒸馏训练、全部八大公开基准实验对比、受控消融分析、失败案例诊断、仓库实现与报告撰写；\textbf{陈展鹏（12511732）}负责前期多视角三维重建文献调研（传统 SfM/MVS、成对点图、全局前馈与流式 SLAM 脉络梳理）、前期基线复现调研与答辩开场背景汇报。本项目复用 \code{facebookresearch/vggt}、\code{pycolmap} 及公开基准，自研代码位于 \code{src/\{mesanet\_attn, msa2\_sparse, triton\_v3\_kernels\}.py} 与 \code{scripts/}。
 
-\paragraph{课程任务映射、代码资产与个人贡献声明。}
-本论文涵盖 AI206 Track 2 的 Part A（第~\ref{sec:part_a_diag} 节与附录~\ref{app:kernels} 基线评测）及 Part E（第~\ref{sec:analysis}--\ref{sec:method} 节与第~\ref{sec:exp_quality}--\ref{sec:exp_ablation} 节频谱诊断、次二次架构与全量评测），为个人独立项目。项目复用 Meta FAIR 开源 \code{facebookresearch/vggt}、\code{pycolmap} 及公开基准数据集，核心原创模块位于 \code{src/\{mesanet\_attn, msa2\_sparse, triton\_v3\_kernels\}.py}，并随仓库提供紧凑旗舰增量权重（\code{weights/v3\_spectral\_mesa\_msa2/flagship\_v3\_mesa256\_msa2g16.pt}，$44.6\;\mathrm{MB}$）及全套零重训评测与千帧测速脚本（\code{scripts/}）。
-
-\section{硬件算子调优细节与基线退化可视化}
+\section{硬件算子调优细节与 H20 缩放剖析}
 \label{app:kernels}
 
-\paragraph{Triton 融合算子与千帧显存剖析。}
-我们在 \code{src/triton\_v3\_kernels.py} 中实现了 5 个专用 Ampere Triton 融合核：三个 Bi-Delta 融合核（双极激活 + $L_2$ 归一化 + $\sqrt{\beta}$ 加权、值中心化、以及读出校准门控转置，配合 \code{chunk\_sz=16384} 驻留 L2 缓存，在 $N=400$ 下单层耗时 $126.3\;\mathrm{ms}$，较稠密 FlashAttention-2 的 $4{,}441\;\mathrm{ms}$ 提速 $35.2\times$），以及两个块稀疏融合核（单遍 SRAM 块统计/软池化核，与 \code{BLOCK\_M=128, num\_warps=4, num\_stages=3} 成对最大路由合并加载块稀疏 FA2 核）。经 A800 微基准调优，移除内循环分支恢复 \code{cp.async} 流水线在 $N=200$ 节省 $1.23\;\mathrm{s}$，算术强度翻倍配合排序块索引使单层高秩稀疏耗时由 $358.7\;\mathrm{ms}$ 降至 $267.7\;\mathrm{ms}$。面向 $N=1{,}000$ 帧，查询分块路由（\code{chunk\_q=512}，验证索引与掩码逐比特一致率 $1.000000$）与零拷贝预填充布局分别消除了 $38\;\mathrm{GB}$ 路由得分矩阵与 $8.5\;\mathrm{GB}$ 置换副本，将峰值显存压回与原版同量级（$75.6$ vs. $71.6\;\mathrm{GB}$）。
+\paragraph{五核 Ampere Triton 算子与显存剖析。}
+\code{src/triton\_v3\_kernels.py} 实现 5 个融合核：三个 Bi-Delta 前后处理核（\code{chunk\_sz=16384} 驻留 L2，$N=400$ 单层 $126.3\;\mathrm{ms}$ vs. FA2 $4{,}441\;\mathrm{ms}$，$35.2\times$）与两个块稀疏核（单遍 SRAM 块统计/软池化核；\code{BLOCK\_M=128, num\_warps=4, num\_stages=3} 成对合并块稀疏 FA2 核，排序块索引并移除阻断 \code{cp.async} 的分支，单层耗时由 $358.7$ 降至 $267.7\;\mathrm{ms}$）。千帧分块流式路由（\code{chunk\_q=512}，与全矩阵逐比特一致率 $1.000000$）与零拷贝预填充合计省去逾 $45\;\mathrm{GB}$ 显存。
 
-\begin{figure}[htbp]
+\begin{figure}[t]
   \centering
   \includegraphics[width=0.92\textwidth]{../../outputs/smoke_test/vggt_h20_profiling.png}
   \caption{原版 VGGT-1B 在 NVIDIA H20 上的分模块延迟与峰值显存缩放曲线：非全局模块随帧数线性增长，24 层全局注意力呈 $O(N^2)$ 膨胀并在 $N=256$ 占据 $90.5\%$ 总耗时。}
   \label{fig:app_h20}
 \end{figure}
 
-\begin{figure}[htbp]
-  \centering
-  \includegraphics[width=0.76\textwidth]{../../outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_structure_notexture_near_n32.png}\\[4pt]
-  \includegraphics[width=0.76\textwidth]{../../outputs/part_a_comparison/compare_rgbd_dataset_freiburg3_walking_xyz_n32.png}
-  \caption{基线系统两类典型退化场景轨迹对比。上：TUM No-Texture（弱纹理白墙，COLMAP $0\%$ 注册，VGGT-1B 稳定重建）；下：TUM Dynamic Walking（动态行人干扰，VGGT-1B 显著抑制前景漂浮点云）。}
-  \label{fig:app_part_a_fails}
-\end{figure}
-
-\clearpage
 \section{八大公开基准全部 81 组零样本逐场景明细}
 \label{app:full_per_scene}
 
@@ -150,14 +143,14 @@
 
 \begin{table}[htbp]
   \centering
-  \caption{真实室内基准逐场景明细：TUM RGB-D（6 组，$N=32\text{--}200$）与 7-Scenes（全部 6 个未见场景，$N=32$，严格排除蒸馏语料中的 \code{stairs}）。格式为 \code{Ours($K=528$) / VGGT}。}
+  \caption{真实室内基准逐场景明细：TUM RGB-D（6 组，$N=32\text{--}200$）与 7-Scenes（全部 6 个未见场景，$N=32$，严格排除蒸馏语料中的 \code{stairs}）。格式为 \code{Ours($K=528$) / VGGT}；本表与表~\ref{tab:main_7scenes} 均在 A800 上以统一固定步长对双模型严格同帧对比（与表~\ref{tab:baseline_sfm} 的 Part A H20 抽帧步长区分）。}
   \label{tab:app_tum_7s}
   \renewcommand{\arraystretch}{1.14}
   \setlength{\tabcolsep}{3.5pt}
   \scriptsize
   \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
-    场景（帧数） & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (cm$\downarrow$) \\
+    场景（帧数） & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 (\%$\uparrow$) & AUC@15 (\%$\uparrow$) & AUC@30 (\%$\uparrow$) & CD (cm$\downarrow$) \\
     \midrule
     \multicolumn{7}{@{}l}{\textit{TUM RGB-D（6 组配置）}} \\
     TUM Desk (32)            & \textbf{2.39} / 2.39 & \textbf{1.89} / 1.94 & 41.09 / 41.19 & \textbf{76.74} / 76.74 & 88.05 / 88.07 & \textbf{6.14} / 6.45 \\
@@ -191,7 +184,7 @@
   \scriptsize
   \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
-    NRGBD 场景（32 帧） & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (cm$\downarrow$) \\
+    NRGBD 场景（32 帧） & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 (\%$\uparrow$) & AUC@15 (\%$\uparrow$) & AUC@30 (\%$\uparrow$) & CD (cm$\downarrow$) \\
     \midrule
     \code{breakfast\_room}    & 6.70 / 3.53 & 1.13 / 1.06 & 69.20 / 69.54 & 89.21 / 89.55 & 94.34 / 94.73 & 4.21 / 4.06 \\
     \code{complete\_kitchen}  & 2.29 / 2.15 & \textbf{0.41} / 0.45 & \textbf{82.26} / 81.80 & \textbf{93.86} / 93.72 & \textbf{96.91} / 96.86 & 8.22 / 8.17 \\
@@ -229,7 +222,7 @@
   \scriptsize
   \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
-    DTU 测试扫描（32 视角） & ATE (mm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (mm$\downarrow$) \\
+    DTU 测试扫描（32 视角） & ATE (mm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 (\%$\uparrow$) & AUC@15 (\%$\uparrow$) & AUC@30 (\%$\uparrow$) & CD (mm$\downarrow$) \\
     \midrule
     \code{scan1} & 2.8 / 2.6 & \textbf{0.38} / 0.40 & 88.03 / 88.91 & 96.01 / 96.30 & 98.01 / 98.15 & 3.3 / 3.0 \\
     \code{scan4} & 3.0 / 2.8 & 0.46 / 0.35 & 86.84 / 89.40 & 95.61 / 96.47 & 97.81 / 98.23 & 4.5 / 4.4 \\
@@ -268,7 +261,7 @@
   \scriptsize
   \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
-    MPI-Sintel 动态序列（帧数） & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & CD (cm$\downarrow$) \\
+    MPI-Sintel 动态序列（帧数） & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 (\%$\uparrow$) & AUC@15 (\%$\uparrow$) & AUC@30 (\%$\uparrow$) & CD (cm$\downarrow$) \\
     \midrule
     \code{alley\_2} (32) & 0.94 / 0.90 & 0.13 / 0.11 & 74.86 / 77.38 & 90.34 / 91.40 & 94.93 / 95.49 & 147.39 / 144.43 \\
     \code{ambush\_4} (32) & \textbf{13.22} / 16.70 & 0.92 / 0.71 & \textbf{3.66} / 2.29 & \textbf{13.06} / 8.07 & \textbf{21.11} / 15.81 & 86.42 / 81.70 \\
@@ -299,7 +292,7 @@
   \scriptsize
   \begin{tabular}{@{}lrrrrrr@{}}
     \toprule
-    室外序列（帧数） & ATE (m$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 ($\uparrow$) & AUC@15 ($\uparrow$) & AUC@30 ($\uparrow$) & 耗时 (s) \\
+    室外序列（帧数） & ATE (m$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 (\%$\uparrow$) & AUC@15 (\%$\uparrow$) & AUC@30 (\%$\uparrow$) & 耗时 (s$\downarrow$) \\
     \midrule
     \multicolumn{7}{@{}l}{\textit{KITTI Odometry（自动驾驶道路，$N=32$ 与 $N=100$）}} \\
     \code{seq\_00} (32)  & 6.04 / 5.83 & \textbf{6.24} / 6.78 & \textbf{10.67} / 10.32 & \textbf{35.16} / 32.98 & \textbf{62.16} / 61.12 & 0.54 / 0.55 \\

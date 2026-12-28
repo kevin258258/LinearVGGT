@@ -1,9 +1,9 @@
 # LinearVGGT (v1 → v2/v2.1 → v3/v4): Spectral-Guided Closed-Form Bidirectional Delta Attention + Box-MSA2/DSA for Million-Token 3D Reconstruction
 
-**SUSTech AI206 (Fall 2026) — Track 2: Multi-View Pose and Structure Estimation (Solo Project)**
+**SUSTech AI206 (Fall 2026) — Track 2: Multi-View Pose and Structure Estimation (Group 4: 陶飞翔 12512619, 陈展鹏 12511732)**
 
-[![Report ZH](https://img.shields.io/badge/Report-中文%20XeLaTeX%20PDF-2563EB)](report/LinearVGGT_Report_ZH.pdf)
-[![Defense Slides](https://img.shields.io/badge/Slides-12--Page%20OPSD%20Editorial%20PDF-9E416C)](report/LinearVGGT_Defense_Slides.pdf)
+[![Report ZH](https://img.shields.io/badge/Report-中文%20XeLaTeX%20PDF%20(19p)-2563EB)](report/LinearVGGT_Report_ZH.pdf)
+[![Defense Slides](https://img.shields.io/badge/Slides-25--Page%20Trillium%20PDF-5E3A6E)](report/LinearVGGT_Defense_Slides.pdf)
 [![Report EN](https://img.shields.io/badge/Report-English%20v1%20PDF-1B365D)](report/LinearVGGT_Report_EN.pdf)
 
 ---
@@ -43,7 +43,7 @@ Measured on the exact unmodified `VGGT.forward()` (DINOv2 + 24L Frame + 24L Glob
 
 ### 1.2 Zero-Cherry-Pick Quality Across ALL 8 Official Course Benchmarks (81 Zero-Shot Sequences, A800-80GB)
 
-Evaluated on the exact same A800-80GB using the single 43 MB delta checkpoint (static indoor-only unlabeled distillation — **zero outdoor, object-MVS, or dynamic training images**). Verified JSONs: [`baseline_vggt_a800_7scenes.json`](outputs/eval_v3/baseline_vggt_a800_7scenes.json), [`eval_runB_k528_tritonv4_q128.json`](outputs/eval_v3/eval_runB_k528_tritonv4_q128.json), [`eval_7scenes6_kitti5.json`](outputs/eval_v3/eval_7scenes6_kitti5.json), [`eval_nrgbd_9scenes.json`](outputs/eval_v3/eval_nrgbd_9scenes.json), [`eval_replica_oxford.json`](outputs/eval_v3/eval_replica_oxford.json), [`eval_sintel_14scenes.json`](outputs/eval_v3/eval_sintel_14scenes.json), and [`eval_dtu_22scans.json`](outputs/eval_v3/eval_dtu_22scans.json):
+Evaluated on the exact same A800-80GB using the single 44.6 MB (`42.5 MiB`) delta checkpoint (static indoor-only unlabeled distillation — **zero outdoor, object-MVS, or dynamic training images**). Verified JSONs: [`baseline_vggt_a800_7scenes.json`](outputs/eval_v3/baseline_vggt_a800_7scenes.json), [`eval_runB_k528_tritonv4_q128.json`](outputs/eval_v3/eval_runB_k528_tritonv4_q128.json), [`eval_7scenes6_kitti5.json`](outputs/eval_v3/eval_7scenes6_kitti5.json), [`eval_nrgbd_9scenes.json`](outputs/eval_v3/eval_nrgbd_9scenes.json), [`eval_replica_oxford.json`](outputs/eval_v3/eval_replica_oxford.json), [`eval_sintel_14scenes.json`](outputs/eval_v3/eval_sintel_14scenes.json), and [`eval_dtu_22scans.json`](outputs/eval_v3/eval_dtu_22scans.json):
 
 | Official Benchmark (Zero-Shot) | Model | ATE ↓ | Rot (°↓) | AUC@5 ↑ | AUC@15 ↑ | AUC@30 ↑ | 3D CD ↓ |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -116,23 +116,48 @@ hf_hub_download(repo_id='facebook/VGGT-1B', filename='model.pt', local_dir='chec
 
 ---
 
-## 4. Datasets & Strict Non-Leakage Protocol (Rubric R2)
+## 4. Datasets, Input Resolution & Strict Non-Leakage Protocol (Rubric A1 / R2)
 
-- **Zero-Shot Evaluation Scenes** (`data/eval/`):
-  - **TUM RGB-D**: `rgbd_dataset_freiburg1_desk`, `rgbd_dataset_freiburg3_long_office_household`, `rgbd_dataset_freiburg3_structure_notexture_near`, `rgbd_dataset_freiburg3_walking_xyz`.
-  - **7-Scenes**: `heads/seq-01`.
+- **Input Preprocessing & Resolution**: Uses unmodified official `vggt.utils.load_fn.load_and_preprocess_images` (aspect-preserving rescale to width `518 px`, padded/aligned to `14 px` DINOv2 patches — e.g., `518×392` / `P = 1,041` tokens for 4:3 TUM, 7-Scenes, NRGBD, DTU, and Oxford images; `518×294` for Replica; `518×224` for MPI-Sintel; `518×154` for KITTI), BF16 single-pass forward.
+- **Zero-Shot Evaluation Suites (8 Official Benchmarks, 81 Sequences)**:
+  - **Indoor Real**: TUM RGB-D (`fr1_desk`, `fr3_long_office_household` @ 32/100/200, `fr3_structure_notexture_near`, `fr3_walking_xyz`) + 7-Scenes (all 6 unseen scenes: `chess`, `fire`, `heads`, `office`, `pumpkin`, `redkitchen`, excluding `stairs`).
+  - **Indoor Synthetic**: Neural RGB-D / NRGBD (all 9 scenes) + Replica (all 8 NICE-SLAM scenes).
+  - **Object MVS, Dynamic & Outdoor**: DTU MVS (all 22 standard test scans, `l3` + STL GT), MPI-Sintel (all 14 dynamic sequences), KITTI Odometry (`00, 02, 05, 07, 09` @ `N=32/100`), Oxford Spires (`roq_01, blenheim_01_05, keble_04` @ `N=32/64`).
 - **Unlabeled Distillation Scenes** (`data/distill_raw/` $\to$ `data/distill_compact/`):
-  - **100% scene-level disjoint** from all 5 evaluation scenes above (programmatically enforced via `FORBIDDEN_EVAL_TOKENS` in `scripts/prepare_distill_data.py`), using **0 ground-truth poses or depth maps**.
+  - **100% scene-level disjoint** from all evaluation scenes (4,080 train + 641 val static indoor RGB frames; programmatically enforced via `FORBIDDEN_EVAL_TOKENS` in `scripts/prepare_distill_data.py`), using **0 ground-truth poses or depth maps**.
+- **Quick Data Preparation** (full wget links for all datasets are provided in [`REPRODUCE.md`](REPRODUCE.md#41-下载并整理-5-个公开评测场景一次性约-35-gb)):
+```bash
+# Extract downloaded TUM/7-Scenes evaluation sequences into data/eval/{tum,7scenes}/
+# and build the strictly zero-leakage unlabeled distillation dataset (data/distill_compact/):
+python3 scripts/prepare_distill_data.py
+```
 
 ---
 
-## 5. Reproduction Commands (Rubric R1)
+## 5. Reproduction Commands & Complete Table/Figure Mapping (Rubric R1 / B1)
 
-> For an idiot-proof, step-by-step Chinese reproduction walkthrough (including dataset download URLs, GPU-VRAM tiers, expected outputs, and troubleshooting FAQ), see **[`REPRODUCE.md`](REPRODUCE.md)**.
+> For a step-by-step Chinese walkthrough (dataset download URLs, VRAM tiers, expected outputs, FAQ), see **[`REPRODUCE.md`](REPRODUCE.md)**.
 
-### 5.1 Zero-Training v3/v4 Flagship Evaluation & $N=32\to 1{,}000$ Scaling Benchmark
+### 5.0 Every Report Table & Figure → Exact Reproduction Command
+
+| Report Asset (`LinearVGGT_Report_ZH.pdf`) | Exact Command | Verified Output / Artifact |
+| :--- | :--- | :--- |
+| **Table 1 & Fig. 2** (Part A COLMAP vs. VGGT-1B 7-scene, GPU VRAM, 3D point clouds & trajectories) | `python3 scripts/eval_colmap.py --dataset tum --scene-dir data/eval/tum/rgbd_dataset_freiburg3_walking_xyz --stride 15 --max-frames 32 --out-dir outputs/baseline_colmap` + `bash scripts/run_part_a_eval_only.sh` + `python3 scripts/plot_part_a_pcd.py` | `report/figures/paper_fig_part_a_pcd.pdf`, `outputs/baseline_colmap/*.npz` |
+| **Table 2** (Spectral layer ablation, `Hedgehog` / `PolaFormer`) | `bash scripts/run_ablations_2gpu.sh` & `bash scripts/run_flagship_spectral8.sh` | `weights/{polaformer_spectral5_r16,flagship_polaformer_spectral8_r24}.pt` |
+| **Table 3 & Fig. 7** (Additive baseline selection `ELU+1/Hedgehog/PolaFormer` & 16L Bi-Delta ablation) | `bash scripts/run_ablations_2gpu.sh` + `python3 scripts/bench_stage1_mesanet.py` + `python3 scripts/plot_paper_figures.py` | `outputs/eval_hybrid/`, `outputs/eval_v3/{stage1_mesanet_shootout,eval_runB_dense8}.json` |
+| **Table 4** (8L single-variable sparse ablation: 4-Group vs 16-Head No-Box vs 16-Head+Box, No Tail vs +Tail, K=528/400) | `python3 scripts/train_stage1_msa2_kl.py --use-box-envelope {0,1}` + `python3 scripts/eval_zero_train_msa2_sanity.py` + `python3 scripts/eval_full_7scenes_unbiased.py` | `outputs/eval_v3/{phase1b,msa2_g16_nobox,msa2_g16}.log`, `outputs/eval_v3/eval_runB_*.json` |
+| **Tables 5–6, Fig. 11 & App. Tables 8–12** (All 8 benchmarks, 81 seqs) | `scripts/eval_full_7scenes_unbiased.py` (TUM) + `scripts/eval_multi_benchmarks.py` (7 other benchmarks) + `scripts/summarize_all_8_benchmarks.py` | `outputs/eval_v3/{baseline_vggt_a800_7scenes,eval_runB_k528_tritonv4_q128,eval_runB_k400,eval_7scenes6_kitti5,eval_nrgbd_9scenes,eval_replica_oxford,eval_sintel_14scenes,eval_dtu_22scans}.json` |
+| **Table 7, Fig. 1 & Fig. 13** ($N=32\to 1{,}000$ scaling & Amdahl) | `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python3 scripts/bench_scaling_n1000.py --vggt-ckpt checkpoints/VGGT-1B/model.pt --hybrid-ckpt weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt --out-json outputs/eval_v3/scaling_a800_n32_to_1000.json` | `outputs/eval_v3/scaling_a800_n32_to_1000.json` |
+| **Fig. 14** (200-view Pareto frontier) | `python3 scripts/plot_paper_figures.py` | `report/figures/paper_fig_pareto.pdf` |
+| **Fig. 3–6, 8–10** (Spectral matrix, architecture, Bi-Delta, sparse & distill diagrams) | `python3 scripts/analyze_global_attn_rank.py` + `python3 scripts/generate_editorial_diagrams.py` | `outputs/rank_analysis/rank_analysis.json`, `report/figures/fig_01..07*.pdf` |
+| **Fig. 1, 7, 11, 13, 14** (All quantitative paper plots) | `python3 scripts/plot_paper_figures.py` | `report/figures/paper_fig_*.pdf` |
+| **Fig. 12** (LinearVGGT failure-case visual analysis: dynamic depth diff & 200-view ablation) | `python3 scripts/plot_failure_cases.py` | `report/figures/paper_fig_failure_cases.pdf`, `outputs/eval_v3/bad_case_tum_walk_vis.npz` |
+| **Fig. 15** (Part A H20 profiling curve) | `python3 scripts/run_vggt_smoke.py --ckpt checkpoints/VGGT-1B/model.pt --profile-views 8 16 32 64 128 200 256` + `python3 scripts/plot_profiling.py` | `outputs/smoke_test/vggt_h20_profiling.png` |
+| **Defense Slides (25 pages)** | `python3 scripts/build_defense_slides.py` | `report/LinearVGGT_Defense_Slides.{html,pdf}` |
+
+### 5.1 Zero-Training Flagship Evaluation (All 8 Benchmarks) & $N=32\to 1{,}000$ Scaling
 ```bash
-# 1) Full 7-scene x 8-metric zero-cherry-pick evaluation (Flagship K=528, Triton v4 BM=128)
+# 1) TUM RGB-D + 7-Scenes Heads core 7-config evaluation (Flagship K=528 & Fast K=400, zero retraining)
 python3 scripts/eval_full_7scenes_unbiased.py \
   --vggt-ckpt checkpoints/VGGT-1B/model.pt \
   --hybrid-ckpt weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt \
@@ -140,13 +165,23 @@ python3 scripts/eval_full_7scenes_unbiased.py \
   --baseline-json outputs/eval_v3/baseline_vggt_a800_7scenes.json \
   --out-json outputs/eval_v3/repro_v4_k528.json
 
-# 2) Same single checkpoint in Fast K=400 mode (zero retraining!)
 python3 scripts/eval_full_7scenes_unbiased.py \
   --vggt-ckpt checkpoints/VGGT-1B/model.pt \
   --hybrid-ckpt weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt \
   --density 1.0 --k-max 400 \
   --baseline-json outputs/eval_v3/baseline_vggt_a800_7scenes.json \
   --out-json outputs/eval_v3/repro_v4_k400.json
+
+# 2) Remaining 7 official course benchmarks (7-Scenes 6/6, NRGBD 9/9, Replica 8/8, DTU 22/22, Sintel 14/14, KITTI, Oxford)
+python3 scripts/eval_multi_benchmarks.py \
+  --vggt-ckpt checkpoints/VGGT-1B/model.pt \
+  --hybrid-ckpt weights/v3_spectral_mesa_msa2/flagship_v3_mesa256_msa2g16.pt \
+  --data-root data/eval_compact \
+  --suites 7scenes,nrgbd,replica,dtu,sintel,kitti32,kitti100,oxford32,oxford64 \
+  --out-json outputs/eval_v3/repro_multi_benchmarks.json
+
+# Aggregate all 8 benchmarks (81 sequences) into macro summary
+python3 scripts/summarize_all_8_benchmarks.py
 
 # 3) A800-80GB End-to-End Scaling Benchmark up to N=1,000 (1.04M tokens, includes bit-exact verification)
 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python3 scripts/bench_scaling_n1000.py \
@@ -179,7 +214,7 @@ PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python3 scripts/train_stage2_sp
   --enable-sparse-in-train --lora-rank 8 --lora-alpha 16.0 --grad-checkpoint \
   --steps 225 --lr 4e-5 --mesa-lr-mult 1.5 --output-dir outputs/stage2_repro
 
-# Regenerate all publication figures, XeLaTeX report, and 12-slide defense deck
+# Regenerate all publication figures, XeLaTeX report, and 25-slide defense deck
 python3 scripts/generate_editorial_diagrams.py
 python3 scripts/plot_paper_figures.py
 cd report/tex_zh && xelatex -interaction=nonstopmode main.tex && xelatex -interaction=nonstopmode main.tex
@@ -189,7 +224,11 @@ python3 scripts/build_defense_slides.py
 
 ---
 
-## 6. Repository Structure & Attribution (Rubric B2 / R3)
+## 6. Team Contribution, Repository Structure & Attribution (Rubric B2 / C1 / R3)
+
+### Team Contribution Statement (Group 4)
+- **陶飞翔 (12512619)**: Core algorithmic innovations (384-head spectral diagnosis, closed-form Bidirectional Delta `Bi-Delta`, 2D-Hilbert `G=16` `Box-MSA2/DSA`, and 5-kernel Ampere Triton v4 stack), two-stage unlabeled distillation training, all 8-benchmark (81-sequence) zero-shot evaluations, controlled ablations, failure-case root-cause analysis, full repository implementation, and technical report/slide authoring.
+- **陈展鹏 (12511732)**: Initial multi-view 3D reconstruction literature survey (classical SfM/MVS, pairwise pointmaps, global feed-forward models, and streaming SLAM), early baseline reproduction investigation, and opening presentation on background & baseline setup.
 
 ### Author-Written Core Code & Artifacts
 - [`src/mesanet_attn.py`](src/mesanet_attn.py): Exact closed-form Bidirectional MesaNet (`BidirectionalMesaNetCore`, `MesaNetGlobalAttention`, Universal Kriging centered ridge regression with write gate $\beta_i$, L2-normalized bipolar SiLU, full 2D RoPE, L2-cache-resident fused inference).
@@ -198,10 +237,10 @@ python3 scripts/build_defense_slides.py
 - [`src/linear_attn.py`](src/linear_attn.py), [`src/sparse_attn.py`](src/sparse_attn.py), [`src/triton_kernels.py`](src/triton_kernels.py): v1/v2/v2.1 bidirectional linear cores, covisibility frame-sparse attention, custom v2 Triton kernels, and `merge_lora_weights` inference folding.
 - [`src/datasets.py`](src/datasets.py), [`src/metrics.py`](src/metrics.py), [`src/distill_dataset.py`](src/distill_dataset.py): Unified TUM/7-Scenes loaders, Umeyama Sim(3) ATE/AUC/Chamfer evaluator, and R2-disjoint unlabeled clip sampler.
 - [`scripts/`](scripts/): Full v3/v4 training, ablation, unbiased 7-scene evaluation, $N=1{,}000$ scaling benchmark, and Swiss Editorial visualization suite (`plot_v3_results.py`, `plot_v2_results.py`, `plot_part_e_results.py`).
-- [`report/`](report/): Final Chinese XeLaTeX report ([`LinearVGGT_Report_ZH.pdf`](report/LinearVGGT_Report_ZH.pdf), 18 pages), 12-slide Defense Deck ([`LinearVGGT_Defense_Slides.html`](report/LinearVGGT_Defense_Slides.html) / [`LinearVGGT_Defense_Slides.pdf`](report/LinearVGGT_Defense_Slides.pdf)), and vector figures ([`report/figures/`](report/figures/)).
+- [`report/`](report/): Final Chinese XeLaTeX report ([`LinearVGGT_Report_ZH.pdf`](report/LinearVGGT_Report_ZH.pdf), 19 pages), 25-slide Defense Deck ([`LinearVGGT_Defense_Slides.html`](report/LinearVGGT_Defense_Slides.html) / [`LinearVGGT_Defense_Slides.pdf`](report/LinearVGGT_Defense_Slides.pdf)), and vector figures ([`report/figures/`](report/figures/)).
 - [`REPRODUCE.md`](REPRODUCE.md): Step-by-step Chinese reproduction walkthrough (zero-training eval, VRAM-tiered scaling benchmarks, full 1.8h distillation from scratch, and troubleshooting FAQ).
 
 ### Reused Upstream Code, Theoretical References & Pretrained Weights
 - **`facebookresearch/vggt`** (`a288dd0f14786c93483e45524328726ab7b1b4ce`) & **`facebook/VGGT-1B`** (Wang et al., CVPR 2025) — frozen teacher & base architecture.
-- **ICLR 2026 MesaNet** (von Oswald et al., `arXiv:2506.05233`), **MiniMax MSA2** (`arXiv:2612.07395`), **DeepSeek-V3.2 DSA** — frontier LLM operator inspiration for v3/v4.
-- **`pycolmap` (v4.2.1)**, **TUM RGB-D** (Sturm et al., IROS 2012), **Microsoft 7-Scenes** (Shotton et al., CVPR 2013).
+- **ICLR 2026 MesaNet** (von Oswald et al., `arXiv:2506.05233`), **MiniMax Sparse Attention 2 / MSA2** (`arXiv:2612.07395`), **DeepSeek-V3.2 DSA** (`arXiv:2512.02556`), **Quest** (Tang et al., ICML 2024) — frontier LLM operator inspiration for v3/v4.
+- **`pycolmap` (v4.2.1)** and the 8 public evaluation datasets (TUM RGB-D, 7-Scenes, NRGBD, Replica, DTU MVS, MPI-Sintel, KITTI Odometry, Oxford Spires).

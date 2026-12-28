@@ -1,0 +1,45 @@
+\section{基线复现与动机：从 COLMAP 到 VGGT-1B}
+\label{sec:part_a_diag}
+
+在着手加速前馈三维基础模型之前，我们在经典多视角重建基准上系统复现并对照了两类代表性范式——经典增量式运动恢复结构 \textbf{COLMAP}（\code{pycolmap v4.2.1}）~\cite{schoenberger2016sfm} 与前馈三维基础模型 \textbf{VGGT-1B}（\code{facebook/VGGT-1B}）~\cite{wang2025vggt}，以明确前馈模型相对于经典几何管线的核心优势，并精确定位其长序列扩展瓶颈。
+
+\paragraph{场景选择、输入分辨率与评测协议。}
+我们在带有真实相机位姿与稠密三维真值的两大公开数据集——\textbf{7-Scenes}（\code{Heads}）与 \textbf{TUM RGB-D}（标准办公桌 \code{Desk}、长轨迹闭环 \code{Long Office} 32/100/200 帧、弱纹理白墙 \code{No-Texture}、动态行人 \code{Dynamic Walking}）——共 7 组配置上分别运行 COLMAP 与 VGGT-1B。全部前馈推理沿用 VGGT 官方预处理（\code{load\_and\_preprocess\_images}）：按纵横比缩放宽度至 $518\;\mathrm{px}$ 并对齐 $14\;\mathrm{px}$ 网格（$4:3$ 图像为 $518\times 392$ / $P=1{,}041$；后续扩展基准 Replica、MPI-Sintel、KITTI 分别为 $518\times 294$、$518\times 224$、$518\times 154$），BF16 单次前向。相机轨迹经 Umeyama $\mathrm{Sim}(3)$ 对齐后，统一汇报注册率、位姿误差（ATE、Rot、AUC@5/30）、三维点云倒角距离（CD）、端到端运行时间及 GPU 峰值显存。所复现的官方 \code{VGGT-1B} 在 DTU 22 扫描上达 Acc $3.5\;\mathrm{mm}$、CD $4.5\;\mathrm{mm}$（原论文~\cite{wang2025vggt} 表~2 公布值 $3.89 / 3.82\;\mathrm{mm}$），验证了评测管线与官方仓库的一致性。
+
+\begin{table}[t]
+  \centering
+  \caption{经典增量式 SfM（COLMAP）与前馈基础模型（VGGT-1B）在 7 组真实场景上的对比（格式：COLMAP / VGGT-1B；H20 测速，显存列为 COLMAP 纯 CPU 内存 / VGGT-1B GPU 峰值显存；Long Office 200 帧因增量式 BA 开销过大仅测 VGGT-1B）。}
+  \label{tab:baseline_sfm}
+  \renewcommand{\arraystretch}{1.12}
+  \setlength{\tabcolsep}{3.0pt}
+  \scriptsize
+  \begin{tabular}{@{}lrrrrrrrr@{}}
+    \toprule
+    基准场景（视图数） & 注册率 (\%$\uparrow$) & ATE (cm$\downarrow$) & Rot ($^\circ\downarrow$) & AUC@5 (\%$\uparrow$) & AUC@30 (\%$\uparrow$) & CD (cm$\downarrow$) & 耗时 (s$\downarrow$) & 显存 (GB$\downarrow$) \\
+    \midrule
+    7-Scenes Heads (32)       & 53.1 / \textbf{100.0} & 2.15 / \textbf{1.62} & 2.66 / \textbf{2.36} & 27.67 / \textbf{38.66} & 85.78 / \textbf{89.23} & 10.50 / \textbf{2.26}  & 1.71 / 2.61  & --- / 9.4 \\
+    TUM Desk (32)             & 93.8 / \textbf{100.0} & 2.69 / \textbf{1.92} & 1.70 / \textbf{1.41} & 49.35 / \textbf{53.14} & 90.30 / \textbf{91.47} & 7.75 / \textbf{6.32}   & 1.92 / 2.62  & --- / 9.4 \\
+    TUM Long Office (32)      & 31.3 / \textbf{100.0} & \textbf{2.25} / 3.04 & 1.33 / \textbf{0.81} & 67.43 / \textbf{71.93} & 94.57 / \textbf{95.17} & 25.37 / \textbf{11.07} & 1.70 / 2.61  & --- / 9.4 \\
+    TUM Long Office (100)     & 100.0 / 100.0         & \textbf{3.15} / 3.34 & 1.11 / \textbf{0.79} & 67.14 / \textbf{71.11} & 94.48 / \textbf{94.79} & \textbf{8.29} / 11.04  & 11.14 / 16.11& --- / 12.9 \\
+    TUM Long Office (200)     & \textbf{100.0}        & \textbf{3.68}        & \textbf{0.78}        & \textbf{70.16}         & \textbf{94.43}         & \textbf{10.90}         & 56.10        & 19.5 \\
+    TUM No-Texture (32)       & 0.0 / \textbf{100.0}  & 失败 / \textbf{1.72} & 失败 / 5.22          & --- / \textbf{31.00}   & --- / \textbf{84.86}   & --- / \textbf{5.77}    & 1.22 / 2.62  & --- / 9.4 \\
+    TUM Dynamic Walking (32)  & 100.0 / 100.0         & 1.85 / \textbf{1.50} & 0.96 / \textbf{0.64} & 44.34 / \textbf{49.18} & 86.87 / \textbf{88.77} & 109.91 / \textbf{15.02}& 5.69 / 2.60  & --- / 9.4 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/paper_fig_part_a_pcd.pdf}
+  \caption{COLMAP 与 VGGT-1B 的三维点云与相机轨迹可视化对比。（a--b）TUM Dynamic Walking 同坐标系重建：COLMAP 仅恢复 2,549 个稀疏点且受运动行人干扰产生 1,094 个 $>3\;\mathrm{m}$ 漂浮飞点（CD $109.9\;\mathrm{cm}$），VGGT-1B 直接输出完整稠密室内结构（CD $15.0\;\mathrm{cm}$）；（c--d）TUM No-Texture（COLMAP $0\%$ 注册失效）与 TUM Desk 相机轨迹对照。}
+  \label{fig:part_a_pcd}
+\end{figure}
+
+\paragraph{两种方法的本质差异与前馈模型的二次瓶颈。}
+结合表~\ref{tab:baseline_sfm} 的定量指标与图~\ref{fig:part_a_pcd} 的点云/轨迹可视化，两类范式呈现出鲜明的能力边界：
+\begin{itemize}
+  \item \textbf{局部特征几何 vs. 全局前馈稠密先验}：COLMAP 依赖 SIFT 局部描述子、穷举匹配、RANSAC 与全局光束平差（BA），在静态富纹理且帧间重叠充足时位姿精度高（如 TUM Desk ATE $2.69\;\mathrm{cm}$、Long Office 100 帧 ATE $3.15\;\mathrm{cm}$），但仅输出稀疏三角化点云，且在大基线视角下极易漏注册（Long Office 32 帧仅注册 $31.3\%$、7-Scenes Heads 仅 $53.1\%$）。
+  \item \textbf{弱纹理与动态前景下的决定性优势}：面对缺乏角点的白墙（TUM No-Texture，图~\ref{fig:part_a_pcd}c），COLMAP 因 SIFT 匹配枯竭彻底崩溃（$0/32$ 注册失败）；在多行人穿行场景（TUM Dynamic Walking，图~\ref{fig:part_a_pcd}a--b），COLMAP 将运动像素误三角化为 1,094 个远距飞点，导致点云 CD 恶化至 $109.9\;\mathrm{cm}$。相比之下，VGGT-1B 借助跨视角全局注意力隐式融合语义与多视角几何先验，在全部 7 组场景保持 $100\%$ 注册率，单次前向即重建完整稠密表面（Walking CD 骤降 $7.3\times$ 至 $15.0\;\mathrm{cm}$）。
+  \item \textbf{从优势直指瓶颈——$O(N^2)$ 全局注意力墙}：VGGT-1B 以 GPU 显存换取了鲁棒性与稠密结构（$N=32$ 占 $9.4\;\mathrm{GB}$、$N=200$ 占 $19.5\;\mathrm{GB}$），但 H20 分模块计时（附录图~\ref{fig:app_h20}）揭示其延迟严格服从二次律 $T(N)=40.70\,N+1.212\,N^2\;\mathrm{ms}$：超过 34 帧后 24 层全局注意力即主导耗时，在 256 帧占比 $90.5\%$，至千帧膨胀为 $757.9\;\mathrm{s}$（占比 $96.2\%$、峰值显存 $71.6\;\mathrm{GB}$）。打破这一二次瓶颈同时保住前馈全局推理的鲁棒优势，正是本文的核心动机。
+\end{itemize}
+\FloatBarrier

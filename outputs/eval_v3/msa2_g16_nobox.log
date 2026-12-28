@@ -1,0 +1,34 @@
+Using Python: /root/miniconda3/bin/python3
+=== [1/2] STAGE-1 G=16 NO-BOX MSA2 KL DISTILLATION ===
+[MSA2 KL Stage-1] 8 epipolar layers, G=16, idx_h/g=2, d_idx=32, params=1.081M
+  [Init Val] KL=0.5820 | Top-10% Mass Recall=43.09% | Top-15% Mass Recall=51.52%
+  step   1/200 | KL=0.6704 | R@10%=43.17% | R@15%=50.97% | lr=3.00e-03 | 1.2s
+  step  25/200 | KL=0.3364 | R@10%=48.55% | R@15%=57.15% | lr=2.89e-03 | 21.7s
+  step  50/200 | KL=0.2286 | R@10%=47.61% | R@15%=56.27% | lr=2.58e-03 | 41.9s
+  [Val @  50] KL=0.2770 | Top-10% Recall=50.02% | Top-15% Recall=58.97%
+  step  75/200 | KL=0.2115 | R@10%=46.65% | R@15%=55.68% | lr=2.10e-03 | 71.0s
+  step 100/200 | KL=0.2034 | R@10%=48.00% | R@15%=56.49% | lr=1.55e-03 | 94.5s
+  [Val @ 100] KL=0.2426 | Top-10% Recall=51.13% | Top-15% Recall=60.10%
+  step 125/200 | KL=0.2080 | R@10%=51.22% | R@15%=59.40% | lr=9.95e-04 | 125.4s
+  step 150/200 | KL=0.2375 | R@10%=55.53% | R@15%=63.64% | lr=5.25e-04 | 148.1s
+  [Val @ 150] KL=0.2289 | Top-10% Recall=51.46% | Top-15% Recall=60.42%
+  step 175/200 | KL=0.2202 | R@10%=51.15% | R@15%=59.55% | lr=2.10e-04 | 175.0s
+  step 200/200 | KL=0.1875 | R@10%=48.76% | R@15%=57.73% | lr=1.00e-04 | 201.9s
+  [Val @ 200] KL=0.2266 | Top-10% Recall=51.53% | Top-15% Recall=60.48%
+[MSA2 KL Stage-1] Done in 207.7s | best_val_kl=0.2266
+=== [2/2] ZERO-STAGE-2 G=16 NO-BOX SANITY CHECK (s2_n200) ===
+/root/autodl-tmp/vggt-project/third_party/vggt/vggt/models/vggt.py:65: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=False):
+=== Zero-Stage-2 Sanity Check: 16L Original Dense + 8L KL-MSA2 on office s2_n200 ===
+Mode                       |    ATE |  Rot° |  AUC@5 |  AUC15 |  AUC30 |   Acc |     CD |   Time
+d=0.10 tail=NO             |   6.33 |  1.79 |  41.25 |  78.25 |  88.83 |  2.14 |  16.70 | 25.59s
+/root/autodl-tmp/vggt-project/third_party/vggt/vggt/models/vggt.py:65: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=False):
+d=0.10 tail=YES            |   4.69 |  0.86 |  66.11 |  87.55 |  93.62 |  2.01 |  11.15 | 26.85s
+d=0.12 tail=NO             |   5.76 |  1.71 |  44.04 |  79.47 |  89.53 |  2.02 |  13.83 | 25.82s
+d=0.12 tail=YES            |   4.48 |  0.84 |  67.05 |  87.91 |  93.83 |  1.97 |  11.38 | 26.09s
+/root/autodl-tmp/vggt-project/third_party/vggt/vggt/models/vggt.py:65: FutureWarning: `torch.cuda.amp.autocast(args...)` is deprecated. Please use `torch.amp.autocast('cuda', args...)` instead.
+  with torch.cuda.amp.autocast(enabled=False):
+d=0.15 tail=NO             |   5.20 |  1.59 |  47.68 |  81.03 |  90.31 |  1.90 |  13.76 | 26.70s
+d=0.15 tail=YES            |   4.28 |  0.82 |  67.92 |  88.25 |  93.99 |  1.94 |  11.05 | 26.44s
+=== G16 NO-BOX ABLATION DONE ===
