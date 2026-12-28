@@ -544,41 +544,44 @@ def plot_teaser() -> Path:
     ]
 
     x2 = np.arange(len(dims))
-    w = 0.30
+    w = 0.24
     v528 = [d[1] for d in dims]
     v400 = [d[2] for d in dims]
 
-    ax2.axhspan(100.0, 107.8, color=BLUSH, alpha=0.55, zorder=0)
-    ax2.axhline(100.0, color=INK, linestyle="--", linewidth=1.15, label="VGGT-1B Dense (100% Parity)", zorder=2)
+    ax2.axhspan(100.0, 125.0, color=BLUSH, alpha=0.55, zorder=0)
+    ax2.axhline(100.0, color=STONE_DARK, linestyle="--", linewidth=0.95, zorder=2)
 
-    ax2.bar(x2 - w / 2, v528, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.6,
+    ax2.bar(x2 - w, [100.0] * len(dims), width=w, facecolor="#FFFFFF", edgecolor=INK, linewidth=0.95,
+            label="VGGT-1B (Dense, 100%)", zorder=3)
+    ax2.bar(x2,     v528, width=w, facecolor=PLUM_4, edgecolor=PLUM_4, linewidth=0.55,
             label=r"LinearVGGT ($K=528$)", zorder=3)
-    ax2.bar(x2 + w / 2, v400, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.6,
+    ax2.bar(x2 + w, v400, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.55,
             label=r"LinearVGGT ($K=400$)", zorder=3)
 
     ax2.axvline(2.5, color=STONE_DARK, linestyle=":", linewidth=0.85, zorder=2)
     ax2.axvline(4.5, color=STONE_DARK, linestyle=":", linewidth=0.85, zorder=2)
-    ax2.text(1.0, 106.5, "Camera Pose (81 Seqs)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
-    ax2.text(3.5, 106.5, "3D Geometry (65)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
-    ax2.text(5.0, 106.5, "Cross-Dom.", ha="center", va="top", fontsize=7.0, color=SLATE_DARK, style="italic")
+    ax2.text(1.0, 121.5, "Camera Pose (81 Seqs)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
+    ax2.text(3.5, 121.5, "3D Geometry (65)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
+    ax2.text(5.0, 121.5, "Cross-Dom.", ha="center", va="top", fontsize=7.0, color=SLATE_DARK, style="italic")
 
     for i, (val5, val4) in enumerate(zip(v528, v400)):
         col5 = PLUM_4 if val5 >= 100.0 else INK_SUB
         col4 = PLUM_6 if val4 >= 100.0 else INK_MUTE
-        ax2.text(x2[i] - 0.035, val5 + 0.35, f"{val5:.1f}", ha="right", va="bottom",
-                 fontsize=6.5, color=col5, fontweight="bold" if val5 >= 100.0 else "normal")
-        ax2.text(x2[i] + 0.035, val4 + 0.35, f"{val4:.1f}", ha="left", va="bottom",
-                 fontsize=6.3, color=col4, fontweight="bold" if val4 >= 100.0 else "normal")
+        ax2.text(x2[i] + 0.09, max(val5, 100.0) + 2.2, f"{val5:.1f}", ha="right", va="bottom",
+                 fontsize=6.3, color=col5, fontweight="bold" if val5 >= 100.0 else "normal", zorder=5)
+        ax2.text(x2[i] + 0.14, max(val4, 100.0) + 2.2, f"{val4:.1f}", ha="left", va="bottom",
+                 fontsize=6.1, color=col4, fontweight="bold" if val4 >= 100.0 else "normal", zorder=5)
 
     ax2.set_xticks(x2)
     ax2.set_xticklabels([d[0] for d in dims], fontsize=7.2)
-    ax2.set_ylim(88.0, 107.8)
-    ax2.set_yticks([90, 95, 100, 105])
-    ax2.set_yticklabels(["90%", "95%", "100%", "105%"])
+    ax2.set_ylim(0.0, 125.0)
+    ax2.set_yticks([0, 25, 50, 75, 100])
+    ax2.set_yticklabels(["0%", "25%", "50%", "75%", "100%"])
     ax2.set_ylabel(r"Quality vs. VGGT-1B (% $\uparrow$, 100% = Parity)")
     ax2.set_title("(b) Multi-Metric Quality Retention Across All 8 Benchmarks", loc="left", pad=8)
     ax2.grid(axis="y", color=GRID, lw=0.65, zorder=0)
-    ax2.legend(loc="lower left", ncol=1, fontsize=7.1, frameon=True, facecolor="white", framealpha=0.88, edgecolor="none")
+    ax2.legend(loc="lower center", bbox_to_anchor=(0.5, 0.02), ncol=3, fontsize=6.4,
+               columnspacing=0.8, handlelength=1.3, frameon=True, facecolor="white", framealpha=0.94, edgecolor=STONE)
 
     out = FIG_DIR / "paper_fig_teaser.pdf"
     fig.savefig(out, format="pdf", bbox_inches="tight", pad_inches=0.05)
