@@ -724,7 +724,7 @@ def build_html() -> str:
             <div class="pt-body">先剥离全局加权均值 v̄<sub>β</sub> 再对残差求解，配合 Λ<sub>h</sub>(L) ∝ (L/L<sub>0</sub>)<sup>α<sub>h</sub></sup>，外推 30× 至千帧无幅值衰减。</div>
           </div>
           <div class="left-bar">
-            <div class="pt-head" style="color: var(--plum-light);">3. 反直觉移除 Headwise RMSNorm</div>
+            <div class="pt-head" style="color: var(--plum-light);">3. 移除输出端逐头 RMSNorm</div>
             <div class="pt-body">RMSNorm 抹平闭式岭回归校准的逐查询幅值（误差恶化 14×）；改用零初始化门控残差读出。</div>
           </div>
         </div>

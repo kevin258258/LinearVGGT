@@ -70,15 +70,50 @@
   \end{equation}
   其中 $\bm{\lambda}_h > 0$ 与长度幂指数 $\alpha_h = 0.25\tanh(\eta_h)$ 在多长度蒸馏中联合学习。当序列长度大幅外推、正则项增强时，未中心化岭回归会将输出向零收缩，而式~\eqref{eq:kriging_ridge} 自然退化为无偏全局均值，消除长程幅值衰减。
 
-  \item \textbf{反直觉移除 Headwise RMSNorm 与零初始化门控读出}：因果 DeltaNet 与 MesaNet 普遍在输出端附加逐头 RMSNorm 以稳定从头预训练，但在预训练蒸馏中，强制归一化会抹平闭式岭回归精确校准出的逐查询幅值差异，导致拟合误差急剧恶化。我们彻底移除 RMSNorm，采用零初始化残差门控读出：
+  \item \textbf{移除输出端逐头归一化与零初始化门控读出}：因果 DeltaNet 与 MesaNet 普遍在输出端附加逐头 RMSNorm 以稳定从头预训练，但在预训练蒸馏中，强制归一化会抹平闭式岭回归精确校准出的逐查询幅值差异，导致拟合误差急剧恶化。我们在输出端完全移除逐头 RMSNorm，采用零初始化残差门控读出：
   \begin{equation}
     \label{eq:bidelta_readout}
     O = \Bigl(\gamma_h \bar{\bm{v}}_\beta + \Phi(Q) S^*\Bigr)
         \odot \Bigl(1 + \tanh\bigl(\mathrm{MLP}_{\mathrm{gate}}(X)\bigr)\Bigr),
     \qquad \gamma_h = 1 + \tanh(g_h),
   \end{equation}
-  使训练初始步严格保持恒等幅值传输，实现从原版 Softmax 到 Bi-Delta 的平滑无损迁移。
+  使训练初始步严格保持恒等幅值传输，实现从原版 Softmax 到 Bi-Delta 的平滑迁移。
 \end{itemize}
+
+\paragraph{受控消融验证：逆 Gram 白化与无归一化构造的实证优势。}
+为直接检验 Bi-Delta 相比传统加性线性注意力的提升来源，我们在 16 个低秩层上开展了严格受控的算子对照与下游端到端验证（图~\ref{fig:linear_ablation} 与表~\ref{tab:bidelta_ablation}）。首先，在阶段一冻结主干注意力迁移上（图~\ref{fig:linear_ablation}(a)），去除逆 Gram 岭白化会直接引发数值发散（Rel-MSE 飙升至 $290.3$）；沿用因果语言模型惯例在输出端保留逐头 RMSNorm 也会因抹平查询幅值比例使误差恶化至 $0.4395$，反逊于加性线性基线 PolaFormer（$0.2385$）。进一步对照位置编码与特征映射可见，保留完整 2D RoPE 优于去除或门控位置编码，最终的多长度闭式 Bi-Delta（$D_f=256$，无 RMSNorm）将验证 Rel-MSE 压低至 $0.0309$（余弦相似度 $0.985$），较加性线性基线降低 $7.72\times$。
+
+更重要的是，这种注意力层面的拟合优势直接兑现为下游三维重建质量的大幅跃升（图~\ref{fig:linear_ablation}(b)）：在严格固定其余 8 个高秩层为原版全稠密 Softmax 的受控对比中，即便加性 PolaFormer 使用了 $3\times$ 更大的 LoRA 微调容量（$r=24$），其在 200 帧长闭环 Long Office 上的三维点云误差仍退化至 $17.07\;\mathrm{cm}$（七组均值 $12.70\;\mathrm{cm}$）；替换为仅用轻量 LoRA（$r=8$）的闭式 Bi-Delta 后，200 帧点云误差骤降 $36.8\%$ 至 $10.79\;\mathrm{cm}$，七组均值降至 $10.25\;\mathrm{cm}$，反而低于原版全稠密 VGGT-1B（$10.67\;\mathrm{cm}$），充分证实了闭式逆 Gram 白化在多视角三维场景中的有效性。
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{../figures/paper_fig_linear_ablation.pdf}
+  \caption{闭式双向 Delta 注意力（Bi-Delta）的受控算子消融与下游三维实证。（a）16 个低秩层阶段一注意力迁移误差对比（空心为基线与消融变体，实心为最终多长度 Bi-Delta），证明逆 Gram 白化、移除逐头 RMSNorm 与完整 2D RoPE 的必要性，误差较加性基线 PolaFormer 降低 $7.72\times$；（b）固定其余 8 个高秩层同为原版全稠密 Softmax 时的端到端三维 Chamfer 距离对比，Bi-Delta 在全部长序列与 7 场景均值上大幅超越加性线性基线（降幅 $17\%\text{--}37\%$）并略优于原版 VGGT-1B。}
+  \label{fig:linear_ablation}
+\end{figure}
+
+\begin{table}[t]
+  \centering
+  \caption{16 个低秩层线性算子受控对比：阶段一注意力迁移（全部 16 层）与固定 8 层全稠密 Softmax 时的下游 200 帧 Long Office 及 7 场景均值实测。}
+  \label{tab:bidelta_ablation}
+  \renewcommand{\arraystretch}{1.14}
+  \setlength{\tabcolsep}{3.5pt}
+  \scriptsize
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    16 低秩层算子配置 & Rel-MSE ($\downarrow$) & Cos ($\uparrow$) & Office-200 ATE ($\downarrow$) & Office-200 CD ($\downarrow$) & 7 场景 CD ($\downarrow$) \\
+    \midrule
+    VGGT-1B（24 层全稠密参考） & --- & --- & 3.68\,cm & 10.98\,cm & 10.67\,cm \\
+    \midrule
+    Bi-Delta（去除逆 Gram 岭白化） & 290.32 & 0.686 & 发散 & 发散 & --- \\
+    Bi-Delta + 逐头 RMSNorm（$D_f=256$） & 0.4395 & 0.697 & --- & --- & --- \\
+    加性 PolaFormer（+ Dense-8, $r=24$） & 0.2385 & 0.881 & 4.96\,cm & 17.07\,cm & 12.70\,cm \\
+    Bi-Delta（$D_f=128$，完整 2D RoPE） & 0.0533 & 0.973 & --- & --- & --- \\
+    \rowcolor{RowShade}
+    \textbf{多长度 Bi-Delta（$D_f=256$，+ Dense-8, $r=8$）} & \textbf{0.0309} & \textbf{0.985} & \textbf{3.93\,cm} & \textbf{10.79\,cm} & \textbf{10.25\,cm} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \subsection{面向高秩极线层的二维局部块稀疏注意力（Box-MSA2 / DSA）}
 \label{sec:block_sparse}
@@ -113,7 +148,7 @@ VGGT 的 16 个注意力头各自分工于不同尺度与极线方向，让多�
   + s_2 \bigl[\mathrm{ReLU}(q_{\mathrm{rep}}),\,\mathrm{ReLU}(-q_{\mathrm{rep}})\bigr]
         \bigl[k_{\max},\,-k_{\min}\bigr]^\top + b_g.
 \end{equation}
-利用逐维恒等式 $\max(q_c k_{\max,c},\, q_c k_{\min,c}) = \mathrm{ReLU}(q_c) k_{\max,c} + \mathrm{ReLU}(-q_c)(-k_{\min,c})$，式~\eqref{eq:box_route} 第二项无需任何逐元素非线性开销，一次纯 BF16 Tensor Core 矩阵乘即可精确求得全部块对的坐标包围盒上界，有效根治 2D RoPE 相位抵消。
+利用逐维恒等式 $\max(q_c k_{\max,c},\, q_c k_{\min,c}) = \mathrm{ReLU}(q_c) k_{\max,c} + \mathrm{ReLU}(-q_c)(-k_{\min,c})$，式~\eqref{eq:box_route} 第二项无需任何逐元素非线性开销，一次纯 BF16 Tensor Core 矩阵乘即可精确求得全部块对的坐标包围盒上界，有效根治 2D RoPE 相位抵消。在零阶段二微调的 Long Office 评测中，从 4 组共享路由升级至 16 头独立包围盒路由即可直接将极严位姿指标 AUC@5 由 $23.7\%$ 跃升至 $53.3\%$（$+29.6\;\mathrm{pp}$）。
 
 \paragraph{成对查询恒定预算与统一压缩尾块 Softmax 归约。}
 固定稀疏比例在长序列下仍为 $O(N^2)$。遵循 DeepSeek DSA 并对齐硬件成对查询瓦片（第~\ref{sec:kernels} 节），我们将相邻两个 64-token 查询块合并为 128-token 瓦片 $\tilde{b}_p = b_{2p}\cup b_{2p+1}$，取二者块打分的逐项最大值并在强制保留自块与常驻锚点块 $\mathcal{B}_{\mathrm{anc}}$ 后筛选恒定预算 Top-$K$ 精确块集合：

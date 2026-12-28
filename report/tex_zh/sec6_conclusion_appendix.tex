@@ -8,10 +8,11 @@
 本文针对前馈三维基础模型 VGGT 的二次计算瓶颈，从实证评测与频谱诊断出发揭示了其 24 层全局注意力的“16 低秩弥散层 + 8 高秩极线/首帧锚定层”三明治分化规律。据此，我们首次将纠错式 Delta Rule 引入无序多视角三维集合，推导出置换不变的单步闭式双向 Delta 注意力（Bi-Delta），并与二维 Hilbert 块级稀疏注意力、参数高效两阶段无标注蒸馏及硬件对齐 Triton 融合内核统一于 LinearVGGT 框架中。全量零样本实验表明，该方法以不足 $0.8\%$ 的静态室内参数微调，在课程全部八大公开基准（TUM RGB-D、7-Scenes、NRGBD、Replica、DTU、MPI-Sintel、KITTI 与 Oxford Spires，共 81 组序列）的宏平均上保持与原版 VGGT-1B 持平并多项占优的几何重建质量，同时在千帧单次全全局推理中达成最高 $14.54\times$ 的端到端加速。
 
 % ==================== 参考文献 ====================
+\clearpage
 \renewcommand{\refname}{参考文献}
 \begin{thebibliography}{29}
-  \scriptsize\linespread{1.03}\selectfont
-  \setlength{\itemsep}{-0.8pt}
+  \footnotesize\linespread{1.06}\selectfont
+  \setlength{\itemsep}{0.6pt}
   \setlength{\parskip}{0pt}
 
   \bibitem{schoenberger2016sfm}
@@ -118,7 +119,7 @@
 （3）阶段二端到端解耦精调（93.7\,min）：冻结路由索引分支并挂接 24 层轻量 LoRA（$r=8, \alpha=16$，$1.18\mathrm{M}$），总可训练参数 $10.02\mathrm{M}$（占 VGGT-1B 总量 $1.26\mathrm{B}$ 的 $0.79\%$），以学习率 $4\times 10^{-5}$ 在压缩尾块开启状态下联合对齐冻结教师输出的相机位姿（$10\,\mathcal{L}_{\mathrm{SL1}}^{\beta=0.005}$）、对数深度（$2\,\mathcal{L}_1$）、世界点云（$2\,\mathcal{L}_{\mathrm{SL1}}$）、深度置信度（$0.5\,\mathcal{L}_1$）与末层特征（$0.5\,\mathcal{L}_{\mathrm{SL1}}$），取验证最优检查点并离线折叠 LoRA 权重。
 
 \paragraph{课程任务映射、代码资产与个人贡献声明。}
-本论文涵盖 AI206 Track 2 的 Part A（第~\ref{sec:part_a_diag} 节与附录~\ref{app:kernels} 基线评测）及 Part E（第~\ref{sec:spectral_discovery}--\ref{sec:experiments} 节频谱诊断与次二次加速），为个人独立项目。项目复用 Meta FAIR 开源 \code{facebookresearch/vggt}、\code{pycolmap} 及公开基准数据集，核心原创模块位于 \code{src/\{mesanet\_attn, msa2\_sparse, triton\_v3\_kernels\}.py}，并随仓库提供紧凑旗舰增量权重（\code{weights/v3\_spectral\_mesa\_msa2/flagship\_v3\_mesa256\_msa2g16.pt}，$44.6\;\mathrm{MB}$）及全套零重训评测与千帧测速脚本（\code{scripts/}）。
+本论文涵盖 AI206 Track 2 的 Part A（第~\ref{sec:part_a_diag} 节与附录~\ref{app:kernels} 基线评测）及 Part E（第~\ref{sec:analysis}--\ref{sec:method} 节与第~\ref{sec:exp_quality}--\ref{sec:exp_ablation} 节频谱诊断、次二次架构与全量评测），为个人独立项目。项目复用 Meta FAIR 开源 \code{facebookresearch/vggt}、\code{pycolmap} 及公开基准数据集，核心原创模块位于 \code{src/\{mesanet\_attn, msa2\_sparse, triton\_v3\_kernels\}.py}，并随仓库提供紧凑旗舰增量权重（\code{weights/v3\_spectral\_mesa\_msa2/flagship\_v3\_mesa256\_msa2g16.pt}，$44.6\;\mathrm{MB}$）及全套零重训评测与千帧测速脚本（\code{scripts/}）。
 
 \section{硬件算子调优细节与基线退化可视化}
 \label{app:kernels}
