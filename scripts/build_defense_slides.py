@@ -412,11 +412,11 @@ def svg_02_intro() -> str:
 
     items = [
         ("AUC@30", "8 bench", 100.5, False),
+        ("AUC@15", "8 bench", 100.0, False),
         ("Pose Rot", "8 bench", 101.3, False),
         ("Traj. ATE", "8 bench", 98.0, False),
         ("3D Comp", "6 geom", 100.7, False),
         ("3D CD", "6 geom", 96.5, False),
-        ("Outdoor", "0-shot", 103.2, True),
     ]
     step, bw = rpw / len(items), 34
     for i, (lbl, sub, val, hi) in enumerate(items):

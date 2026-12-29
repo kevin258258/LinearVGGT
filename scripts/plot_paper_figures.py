@@ -471,7 +471,7 @@ def plot_teaser() -> Path:
     tum_keys = [k for k in base_tum if k != "heads_s6_n32"]
     def _tmean(d):
         return {m: round(float(np.mean([d[k][m] for k in tum_keys])), 2)
-                for m in ["ate_cm", "rot_deg", "auc30", "comp_cm", "cd_cm"]}
+                for m in ["ate_cm", "rot_deg", "auc15", "auc30", "comp_cm", "cd_cm"]}
 
     all10 = [
         (_tmean(base_tum), _tmean(k528_tum), _tmean(k400_tum)),
@@ -536,11 +536,11 @@ def plot_teaser() -> Path:
     # (b) NSA-Style Multi-Metric Quality Retention Across All 8 Benchmarks (VGGT-1B = 100%)
     dims = [
         ("Pose\nAUC@30\n(All 8)",  amean_ret_hi(all10, "auc30", 1),    amean_ret_hi(all10, "auc30", 2)),
+        ("Pose\nAUC@15\n(All 8)",  amean_ret_hi(all10, "auc15", 1),    amean_ret_hi(all10, "auc15", 2)),
         ("Pose\nRot\n(All 8)",     gmean_ret_lo(all10, "rot_deg", 1),  gmean_ret_lo(all10, "rot_deg", 2)),
         ("Traj.\nATE\n(All 8)",    gmean_ret_lo(all10, "ate_cm", 1),   gmean_ret_lo(all10, "ate_cm", 2)),
         ("3D\nComp\n(6 Geom)",     gmean_ret_lo(geom6, "comp_cm", 1),  gmean_ret_lo(geom6, "comp_cm", 2)),
         ("3D\nCD\n(6 Geom)",       gmean_ret_lo(geom6, "cd_cm", 1),    gmean_ret_lo(geom6, "cd_cm", 2)),
-        ("Outdoor\nAUC@30\n(Zero-Shot)", amean_ret_hi(outdoor4, "auc30", 1), amean_ret_hi(outdoor4, "auc30", 2)),
     ]
 
     x2 = np.arange(len(dims))
@@ -558,11 +558,9 @@ def plot_teaser() -> Path:
     ax2.bar(x2 + w, v400, width=w, facecolor=PLUM_6, edgecolor=PLUM_6, linewidth=0.55,
             label=r"LinearVGGT ($K=400$)", zorder=3)
 
-    ax2.axvline(2.5, color=STONE_DARK, linestyle=":", linewidth=0.85, zorder=2)
-    ax2.axvline(4.5, color=STONE_DARK, linestyle=":", linewidth=0.85, zorder=2)
-    ax2.text(1.0, 121.5, "Camera Pose (81 Seqs)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
-    ax2.text(3.5, 121.5, "3D Geometry (65)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
-    ax2.text(5.0, 121.5, "Cross-Dom.", ha="center", va="top", fontsize=7.0, color=SLATE_DARK, style="italic")
+    ax2.axvline(3.5, color=STONE_DARK, linestyle=":", linewidth=0.85, zorder=2)
+    ax2.text(1.5, 121.5, "Camera Pose (All 8 Benchmarks · 81 Seqs)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
+    ax2.text(4.5, 121.5, "3D Geometry (65)", ha="center", va="top", fontsize=7.0, color=INK_SUB, style="italic")
 
     for i, (val5, val4) in enumerate(zip(v528, v400)):
         col5 = PLUM_4 if val5 >= 100.0 else INK_SUB
