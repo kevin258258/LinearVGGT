@@ -171,7 +171,7 @@ table.tril-table tr.sum-row td {
   
     
     <div class="corner-num">
-      <span>LinearVGGT 1/24</span>
+      <span>LinearVGGT 1/23</span>
     </div>
 </section>
 <section class="slide" data-slide="2">
@@ -304,7 +304,7 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">VGGT-1B (Wang et al., CVPR 2025) · Measured on NVIDIA A800-80GB</span><span class="cite-sep">·</span><span>LinearVGGT 2/24</span>
+      <span class="cite-inline">VGGT-1B (Wang et al., CVPR 2025) · Measured on NVIDIA A800-80GB</span><span class="cite-sep">·</span><span>LinearVGGT 2/23</span>
     </div>
 </section>
 <section class="slide" data-slide="3">
@@ -424,84 +424,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">NVIDIA A800-80GB · BF16</span><span class="cite-sep">·</span><span>LinearVGGT 3/24</span>
+      <span class="cite-inline">NVIDIA A800-80GB · BF16</span><span class="cite-sep">·</span><span>LinearVGGT 3/23</span>
     </div>
 </section>
-<section class="slide" data-slide="4">
-  <div class="pad">
-    <div class="eyebrow">RELATED WORK · VGGT LINEAR & HYBRID ACCELERATION (2026)</div>
-    <h2 class="s-title">Positioning among 2026 linear, TTT & hybrid VGGT models</h2>
-    <div class="lead">Recent VGGT adaptations explore iterative TTT (<span class="hl">VGG-T³</span>), dynamic head routing (<span class="hl">VGGT-Prime</span>), or shallow/deep linear–sparse hybrids (<span class="hl">Zebra3D</span>) — LinearVGGT combines <span class="hl">permutation-equivariant closed-form solving</span> with SVD spectral layer routing.</div>
-    <div class="stage">
-      <svg width="1464" height="610" viewBox="0 0 1464 610" xmlns="http://www.w3.org/2000/svg">
-<rect x="0" y="12" width="1464" height="52" fill="#F5F0F8"/>
-<line x1="0" y1="12" x2="1464" y2="12" stroke="#D5C6E0" stroke-width="1.6"/>
-<line x1="0" y1="64" x2="1464" y2="64" stroke="#D5C6E0" stroke-width="1.6"/>
-<text x="22" y="45" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Method (2026)</text>
-<text x="286" y="45" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Linear / Sparse Mechanism</text>
-<text x="680" y="45" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Selection Granularity</text>
-<text x="930" y="45" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Speedup</text>
-<text x="1088" y="45" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Design Positioning</text>
-<line x1="0" y1="152" x2="1464" y2="152" stroke="#DFDDE5" stroke-width="1.2"/>
-<text x="22" y="102" font-family="Inter,sans-serif" font-size="19.5" font-weight="700" fill="#202024">VGG-T³</text>
-<text x="22" y="128" font-family="Inter,sans-serif" font-size="14" font-weight="500" fill="#73737E">NVIDIA, CVPR 2026</text>
-<text letter-spacing="0.2" x="286" y="114" class="svg-serif" font-size="18" font-weight="400" fill="#2D2D34">迭代 TTT 更新固定 MLP 压缩全局 KV</text>
-<text x="680" y="114" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Uniform (All Global)</text>
-<text x="930" y="114" font-family="Inter,sans-serif" font-size="17" font-weight="600" fill="#202024">11.6× @ 1K</text>
-<text letter-spacing="0.2" x="1088" y="114" class="svg-serif" font-size="17" font-weight="400" fill="#52525C">迭代梯度更新，未利用置换等变全局闭式解</text>
-<line x1="0" y1="240" x2="1464" y2="240" stroke="#DFDDE5" stroke-width="1.2"/>
-<text x="22" y="190" font-family="Inter,sans-serif" font-size="19.5" font-weight="700" fill="#202024">VGGT-Prime</text>
-<text x="22" y="216" font-family="Inter,sans-serif" font-size="14" font-weight="500" fill="#73737E">arXiv 2026.09</text>
-<text letter-spacing="0.2" x="286" y="202" class="svg-serif" font-size="18" font-weight="400" fill="#2D2D34">逐头动态路由（Mean / 线性代理 / 精确）</text>
-<text x="680" y="202" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Head-wise Dynamic</text>
-<text x="930" y="202" font-family="Inter,sans-serif" font-size="17" font-weight="600" fill="#202024">8×</text>
-<text letter-spacing="0.2" x="1088" y="202" class="svg-serif" font-size="17" font-weight="400" fill="#52525C">头级动态异构路由，硬件访存规整度受限</text>
-<line x1="0" y1="328" x2="1464" y2="328" stroke="#DFDDE5" stroke-width="1.2"/>
-<text x="22" y="278" font-family="Inter,sans-serif" font-size="19.5" font-weight="700" fill="#202024">Zebra3D</text>
-<text x="22" y="304" font-family="Inter,sans-serif" font-size="14" font-weight="500" fill="#73737E">arXiv 2026.10</text>
-<text letter-spacing="0.2" x="286" y="290" class="svg-serif" font-size="18" font-weight="400" fill="#2D2D34">加性线性核 + Tile-Sparse 混合</text>
-<text x="680" y="290" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Layer-wise (Early / Late)</text>
-<text x="930" y="290" font-family="Inter,sans-serif" font-size="17" font-weight="600" fill="#202024">6.2×</text>
-<text letter-spacing="0.2" x="1088" y="290" class="svg-serif" font-size="17" font-weight="400" fill="#52525C">浅深两段静态切分，采用加性线性近似</text>
-<rect x="0" y="328" width="1464" height="92" fill="#F5F0F8"/>
-<rect x="0" y="328" width="5" height="92" fill="#5E3A6E"/>
-<line x1="0" y1="328" x2="1464" y2="328" stroke="#5E3A6E" stroke-width="1.6"/>
-<line x1="0" y1="420" x2="1464" y2="420" stroke="#5E3A6E" stroke-width="1.6"/>
-<text x="22" y="366" font-family="Inter,sans-serif" font-size="19.5" font-weight="800" fill="#452554">LinearVGGT (Ours)</text>
-<text x="22" y="392" font-family="Inter,sans-serif" font-size="14" font-weight="500" fill="#5E3A6E">Spectral 16L + 8L Hybrid</text>
-<text letter-spacing="0.2" x="286" y="378" class="svg-serif" font-size="18" font-weight="600" fill="#452554">16L 单步闭式 Bi-Delta + 8L 二维块稀疏</text>
-<text x="680" y="378" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="#452554">SVD Spectral (16L + 8L)</text>
-<text x="930" y="378" font-family="Inter,sans-serif" font-size="17" font-weight="800" fill="#5E3A6E">14.54× @ 1K</text>
-<text letter-spacing="0.2" x="1088" y="378" class="svg-serif" font-size="17" font-weight="600" fill="#452554">置换等变全局闭式解 + 频谱选层 · 0.79% 蒸馏</text>
-<rect x="0" y="462" width="716" height="122" rx="6" fill="#F6F5F9" stroke="#C8C5D4" stroke-width="1.4"/>
-<rect x="0" y="462" width="5" height="122" rx="2" fill="#202024"/>
-<text x="26" y="498" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="#5C5A68">PERMUTATION-EQUIVARIANT CLOSED-FORM SOLVE</text>
-<text letter-spacing="0.3" x="26" y="536" class="svg-serif" font-size="20.5" font-weight="600" fill="#202024">利用无序三维置换等变性，单步闭式解替代迭代 TTT</text>
-<text letter-spacing="0.3" x="26" y="566" class="svg-serif" font-size="17" fill="#52525C">无需二阶微分与大规模重训，仅 0.79% 无标注室内参数（1.8 h）完成迁移</text>
-<rect x="748" y="462" width="716" height="122" rx="6" fill="#F5F0F8" stroke="#D5C6E0" stroke-width="1.5"/>
-<rect x="748" y="462" width="5" height="122" rx="2" fill="#5E3A6E"/>
-<text x="774" y="498" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="#5E3A6E">SPECTRAL LAYER SELECTION + 2D BLOCK-SPARSE</text>
-<text letter-spacing="0.3" x="774" y="536" class="svg-serif" font-size="20.5" font-weight="600" fill="#452554">按 384 头频谱精准选层分流，兼顾硬件规整与精度</text>
-<text letter-spacing="0.3" x="774" y="566" class="svg-serif" font-size="17" fill="#2D2D34">16 层低秩线性化 + 8 层二维块稀疏，千帧端到端提速 14.54× 且 8 基准保真</text>
-</svg>
-    </div>
-  </div>
-  
-    <div class="corner-mark">
-    <svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M20 4 C25.5 10.5 25.5 17.5 20 22 C14.5 17.5 14.5 10.5 20 4 Z" fill="#6F4C82"/>
-      <path d="M20 22 C27.5 22.5 33 27 34.5 33.5 C28 35 22.5 30 20 22 Z" fill="#6F4C82"/>
-      <path d="M20 22 C17.5 30 12 35 5.5 33.5 C7 27 12.5 22.5 20 22 Z" fill="#6F4C82"/>
-      <line x1="20" y1="22" x2="20" y2="8.5" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
-      <line x1="20" y1="22" x2="30.5" y2="30.5" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
-      <line x1="20" y1="22" x2="9.5" y2="30.5" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
-      <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
-    </svg></div>
-    <div class="corner-num">
-      <span class="cite-inline">Concurrent 2026 VGGT Linear / TTT / Hybrid Distillation Literature</span><span class="cite-sep">·</span><span>LinearVGGT 4/24</span>
-    </div>
-</section>
-<section class="slide divider" data-slide="5">
+<section class="slide divider" data-slide="4">
   <div class="div-center">
     <h1 class="div-title">Part 1: Spectral Discovery & Pipeline</h1>
     <p class="div-sub">Why 16 diffuse layers linearize cleanly while 8 high-rank layers require sparse routing</p>
@@ -518,10 +444,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 5/24</span>
+      <span>LinearVGGT 4/23</span>
     </div>
 </section>
-<section class="slide" data-slide="6">
+<section class="slide" data-slide="5">
   <div class="pad">
     <div class="eyebrow">PART 1 · SPECTRAL METRICS</div>
     <h2 class="s-title">How do we diagnose each global attention head?</h2>
@@ -1243,10 +1169,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">VGGT-1B · 24 Global Layers × 16 Heads</span><span class="cite-sep">·</span><span>LinearVGGT 6/24</span>
+      <span class="cite-inline">VGGT-1B · 24 Global Layers × 16 Heads</span><span class="cite-sep">·</span><span>LinearVGGT 5/23</span>
     </div>
 </section>
-<section class="slide" data-slide="7">
+<section class="slide" data-slide="6">
   <div class="pad">
     <div class="eyebrow">PART 1 · SPECTRAL DISCOVERY</div>
     <h2 class="s-title">384 global attention heads split into 16 diffuse and 8 sparse layers</h2>
@@ -1768,10 +1694,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">VGGT-1B (Wang et al., CVPR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 7/24</span>
+      <span class="cite-inline">VGGT-1B (Wang et al., CVPR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 6/23</span>
     </div>
 </section>
-<section class="slide" data-slide="8">
+<section class="slide" data-slide="7">
   <div class="pad">
     <div class="eyebrow">PART 1 · SPECTRAL ABLATION</div>
     <h2 class="s-title">Respecting spectral boundaries is decisive (+66.2 pp)</h2>
@@ -1856,10 +1782,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 8/24</span>
+      <span>LinearVGGT 7/23</span>
     </div>
 </section>
-<section class="slide" data-slide="9">
+<section class="slide" data-slide="8">
   <div class="pad">
     <div class="eyebrow">PART 1 · OVERVIEW</div>
     <h2 class="s-title">Three-stage unlabeled distillation (0.79% trainable params)</h2>
@@ -1960,10 +1886,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 9/24</span>
+      <span>LinearVGGT 8/23</span>
     </div>
 </section>
-<section class="slide divider" data-slide="10">
+<section class="slide divider" data-slide="9">
   <div class="div-center">
     <h1 class="div-title">Part 2: Closed-Form Bidirectional Delta</h1>
     <p class="div-sub">From Softmax kernel and KDA / Gated DeltaNet to exact inverse Gram whitening</p>
@@ -1980,10 +1906,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 10/24</span>
+      <span>LinearVGGT 9/23</span>
     </div>
 </section>
-<section class="slide" data-slide="11">
+<section class="slide" data-slide="10">
   <div class="pad">
     <div class="eyebrow">PART 2 · LINEAR ATTENTION PRIMER</div>
     <h2 class="s-title">What is Linear Attention?</h2>
@@ -2440,10 +2366,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Katharopoulos et al., ICML 2020</span><span class="cite-sep">·</span><span>LinearVGGT 11/24</span>
+      <span class="cite-inline">Katharopoulos et al., ICML 2020</span><span class="cite-sep">·</span><span>LinearVGGT 10/23</span>
     </div>
 </section>
-<section class="slide" data-slide="12">
+<section class="slide" data-slide="11">
   <div class="pad">
     <div class="eyebrow">PART 2 · FRONTIER LINEAR ATTENTION</div>
     <h2 class="s-title">Delta Rule: KDA & Gated DeltaNet via Test-Time Training</h2>
@@ -2774,10 +2700,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Kimi Linear / KDA (Moonshot AI, 2025) · Gated DeltaNet (ICLR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 12/24</span>
+      <span class="cite-inline">Kimi Linear / KDA (Moonshot AI, 2025) · Gated DeltaNet (ICLR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 11/23</span>
     </div>
 </section>
-<section class="slide" data-slide="13">
+<section class="slide" data-slide="12">
   <div class="pad">
     <div class="eyebrow">PART 2 · BI-DELTA FORMULATION</div>
     <h2 class="s-title">Unordered 3D views: global least-squares objective</h2>
@@ -3043,10 +2969,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Global Bidirectional Extension of Delta Rule</span><span class="cite-sep">·</span><span>LinearVGGT 13/24</span>
+      <span class="cite-inline">Global Bidirectional Extension of Delta Rule</span><span class="cite-sep">·</span><span>LinearVGGT 12/23</span>
     </div>
 </section>
-<section class="slide" data-slide="14">
+<section class="slide" data-slide="13">
   <div class="pad">
     <div class="eyebrow">PART 2 · CORE THEORETICAL DIFFERENCE</div>
     <h2 class="s-title">Our global solve vs. LLM Delta Rule: the Gram matrix</h2>
@@ -3251,10 +3177,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Exact Bidirectional Closed Form vs. 1-Step Streaming TTT</span><span class="cite-sep">·</span><span>LinearVGGT 14/24</span>
+      <span class="cite-inline">Exact Bidirectional Closed Form vs. 1-Step Streaming TTT</span><span class="cite-sep">·</span><span>LinearVGGT 13/23</span>
     </div>
 </section>
-<section class="slide" data-slide="15">
+<section class="slide" data-slide="14">
   <div class="pad">
     <div class="eyebrow">PART 2 · CONCRETE NUMERICAL PROOF</div>
     <h2 class="s-title">100× white-wall calculation: why (KᵀK)⁻¹ changes everything</h2>
@@ -3789,10 +3715,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 15/24</span>
+      <span>LinearVGGT 14/23</span>
     </div>
 </section>
-<section class="slide" data-slide="16">
+<section class="slide" data-slide="15">
   <div class="pad">
     <div class="eyebrow">PART 2 · COMPLETE BI-DELTA OBJECTIVE</div>
     <h2 class="s-title">From ideal solve to 1,000-view 3D: three practical pieces</h2>
@@ -4472,10 +4398,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 16/24</span>
+      <span>LinearVGGT 15/23</span>
     </div>
 </section>
-<section class="slide" data-slide="17">
+<section class="slide" data-slide="16">
   <div class="pad">
     <div class="eyebrow">PART 2 · ADDITIVE LINEAR BASELINE SELECTION</div>
     <h2 class="s-title">Selecting the strongest additive baseline: why PolaFormer?</h2>
@@ -4562,10 +4488,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">ELU+1 (ICML 2020) · Hedgehog (ICLR 2024) · PolaFormer (ICLR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 17/24</span>
+      <span class="cite-inline">ELU+1 (ICML 2020) · Hedgehog (ICLR 2024) · PolaFormer (ICLR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 16/23</span>
     </div>
 </section>
-<section class="slide" data-slide="18">
+<section class="slide" data-slide="17">
   <div class="pad">
     <div class="eyebrow">PART 2 · BI-DELTA ABLATION VS. POLAFORMER</div>
     <h2 class="s-title">Inverse Gram whitening cuts attention fit error by 7.72×</h2>
@@ -4659,10 +4585,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 18/24</span>
+      <span>LinearVGGT 17/23</span>
     </div>
 </section>
-<section class="slide divider" data-slide="19">
+<section class="slide divider" data-slide="18">
   <div class="div-center">
     <h1 class="div-title">Part 3: Block-Sparse Routing & Results</h1>
     <p class="div-sub">2D-Hilbert dual-scored sparse routing, N = 1,000 Amdahl scaling, and 8 zero-shot benchmarks</p>
@@ -4679,10 +4605,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 19/24</span>
+      <span>LinearVGGT 18/23</span>
     </div>
 </section>
-<section class="slide" data-slide="20">
+<section class="slide" data-slide="19">
   <div class="pad">
     <div class="eyebrow">PART 3 · 8 HIGH-RANK LAYERS</div>
     <h2 class="s-title">2D-Hilbert block-sparse routing with dual scoring</h2>
@@ -5012,10 +4938,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">MiniMax MSA2 + DeepSeek-V3.2 DSA (2025–2026)</span><span class="cite-sep">·</span><span>LinearVGGT 20/24</span>
+      <span class="cite-inline">MiniMax MSA2 + DeepSeek-V3.2 DSA (2025–2026)</span><span class="cite-sep">·</span><span>LinearVGGT 19/23</span>
     </div>
 </section>
-<section class="slide" data-slide="21">
+<section class="slide" data-slide="20">
   <div class="pad">
     <div class="eyebrow">PART 3 · SPARSE SCORING GEOMETRY</div>
     <h2 class="s-title">Why Box-Envelope? Bounding block-max instead of averaging</h2>
@@ -5291,10 +5217,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Axis-Aligned Bounding-Box Upper Bound (cf. Quest, ICML 2024)</span><span class="cite-sep">·</span><span>LinearVGGT 21/24</span>
+      <span class="cite-inline">Axis-Aligned Bounding-Box Upper Bound (cf. Quest, ICML 2024)</span><span class="cite-sep">·</span><span>LinearVGGT 20/23</span>
     </div>
 </section>
-<section class="slide" data-slide="22">
+<section class="slide" data-slide="21">
   <div class="pad">
     <div class="eyebrow">PART 3 · SPARSE ROUTING ABLATION</div>
     <h2 class="s-title">Single-variable sparse ablation: 16-Head, Box-Envelope & tail</h2>
@@ -5409,10 +5335,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Controlled Single-Variable Sparse Ablation · NVIDIA A800-80GB</span><span class="cite-sep">·</span><span>LinearVGGT 22/24</span>
+      <span class="cite-inline">Controlled Single-Variable Sparse Ablation · NVIDIA A800-80GB</span><span class="cite-sep">·</span><span>LinearVGGT 21/23</span>
     </div>
 </section>
-<section class="slide" data-slide="23">
+<section class="slide" data-slide="22">
   <div class="pad">
     <div class="eyebrow">PART 3 · SCALING & FULL EVALUATION</div>
     <h2 class="s-title">Global attention drops below the fixed backbone floor</h2>
@@ -5478,10 +5404,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Zero-shot · 8 official benchmarks</span><span class="cite-sep">·</span><span>LinearVGGT 23/24</span>
+      <span class="cite-inline">Zero-shot · 8 official benchmarks</span><span class="cite-sep">·</span><span>LinearVGGT 22/23</span>
     </div>
 </section>
-<section class="slide" data-slide="24">
+<section class="slide" data-slide="23">
   <div class="pad">
     <div class="eyebrow">PART 3 · LIMITATIONS & CLOSING</div>
     <h2 class="s-title">Two residual boundaries — and clear next directions</h2>
@@ -5550,7 +5476,7 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 24/24</span>
+      <span>LinearVGGT 23/23</span>
     </div>
 </section>
 <script>

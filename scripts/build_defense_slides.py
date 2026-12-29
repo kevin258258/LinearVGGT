@@ -42,7 +42,7 @@ OUT_PDF = REPO / "report" / "LinearVGGT_Defense_Slides.pdf"
 
 BOX_3D_IMG = REPO / "report" / "figures" / "box_envelope_3d.png"
 PART_A_PCD_IMG = REPO / "report" / "figures" / "part_a_pcd_slide.png"
-TOTAL_SLIDES = 24
+TOTAL_SLIDES = 23
 
 # ─── Trillium Plum Research Palette + Semantic Lecture Accents ───
 INK = "#202024"
@@ -2226,39 +2226,27 @@ def build_html() -> str:
             ),
             cite="NVIDIA A800-80GB · BF16",
         ),
-        content_slide(
-            4,
-            "Positioning among 2026 linear, TTT & hybrid VGGT models",
-            svg_03_related_work(),
-            eyebrow="RELATED WORK · VGGT LINEAR & HYBRID ACCELERATION (2026)",
-            lead_html=(
-                'Recent VGGT adaptations explore iterative TTT (<span class="hl">VGG-T³</span>), '
-                'dynamic head routing (<span class="hl">VGGT-Prime</span>), or shallow/deep linear–sparse hybrids (<span class="hl">Zebra3D</span>) — '
-                'LinearVGGT combines <span class="hl">permutation-equivariant closed-form solving</span> with SVD spectral layer routing.'
-            ),
-            cite="Concurrent 2026 VGGT Linear / TTT / Hybrid Distillation Literature",
-        ),
         divider_slide(
-            5,
+            4,
             "Part 1: Spectral Discovery & Pipeline",
             "Why 16 diffuse layers linearize cleanly while 8 high-rank layers require sparse routing",
         ),
         content_slide(
-            6,
+            5,
             "How do we diagnose each global attention head?",
             svg_04_spectral_metrics(),
             eyebrow="PART 1 · SPECTRAL METRICS",
             cite="VGGT-1B · 24 Global Layers × 16 Heads",
         ),
         content_slide(
-            7,
+            6,
             "384 global attention heads split into 16 diffuse and 8 sparse layers",
             svg_05_spectral_matrix(),
             eyebrow="PART 1 · SPECTRAL DISCOVERY",
             cite="VGGT-1B (Wang et al., CVPR 2025)",
         ),
         content_slide(
-            8,
+            7,
             "Respecting spectral boundaries is decisive (+66.2 pp)",
             svg_06_layer_ablation(),
             eyebrow="PART 1 · SPECTRAL ABLATION",
@@ -2268,7 +2256,7 @@ def build_html() -> str:
             ),
         ),
         content_slide(
-            9,
+            8,
             "Three-stage unlabeled distillation (0.79% trainable params)",
             svg_07_pipeline(),
             eyebrow="PART 1 · OVERVIEW",
@@ -2279,19 +2267,19 @@ def build_html() -> str:
             ),
         ),
         divider_slide(
-            10,
+            9,
             "Part 2: Closed-Form Bidirectional Delta",
             "From Softmax kernel and KDA / Gated DeltaNet to exact inverse Gram whitening",
         ),
         content_slide(
-            11,
+            10,
             "What is Linear Attention?",
             svg_09_what_is_linear(),
             eyebrow="PART 2 · LINEAR ATTENTION PRIMER",
             cite="Katharopoulos et al., ICML 2020",
         ),
         content_slide(
-            12,
+            11,
             "Delta Rule: KDA & Gated DeltaNet via Test-Time Training",
             svg_10_delta_rule(),
             eyebrow="PART 2 · FRONTIER LINEAR ATTENTION",
@@ -2303,33 +2291,33 @@ def build_html() -> str:
             cite="Kimi Linear / KDA (Moonshot AI, 2025) · Gated DeltaNet (ICLR 2025)",
         ),
         content_slide(
-            13,
+            12,
             "Unordered 3D views: global least-squares objective",
             svg_11_global_objective(),
             eyebrow="PART 2 · BI-DELTA FORMULATION",
             cite="Global Bidirectional Extension of Delta Rule",
         ),
         content_slide(
-            14,
+            13,
             "Our global solve vs. LLM Delta Rule: the Gram matrix",
             svg_12_compare_gram(),
             eyebrow="PART 2 · CORE THEORETICAL DIFFERENCE",
             cite="Exact Bidirectional Closed Form vs. 1-Step Streaming TTT",
         ),
         content_slide(
-            15,
+            14,
             "100× white-wall calculation: why (KᵀK)⁻¹ changes everything",
             svg_13_whitewall_calc(),
             eyebrow="PART 2 · CONCRETE NUMERICAL PROOF",
         ),
         content_slide(
-            16,
+            15,
             "From ideal solve to 1,000-view 3D: three practical pieces",
             svg_14_full_objective(),
             eyebrow="PART 2 · COMPLETE BI-DELTA OBJECTIVE",
         ),
         content_slide(
-            17,
+            16,
             "Selecting the strongest additive baseline: why PolaFormer?",
             svg_16_additive_baseline(),
             eyebrow="PART 2 · ADDITIVE LINEAR BASELINE SELECTION",
@@ -2341,7 +2329,7 @@ def build_html() -> str:
             cite="ELU+1 (ICML 2020) · Hedgehog (ICLR 2024) · PolaFormer (ICLR 2025)",
         ),
         content_slide(
-            18,
+            17,
             "Inverse Gram whitening cuts attention fit error by 7.72×",
             svg_15_operator_ablation(),
             eyebrow="PART 2 · BI-DELTA ABLATION VS. POLAFORMER",
@@ -2351,26 +2339,26 @@ def build_html() -> str:
             ),
         ),
         divider_slide(
-            19,
+            18,
             "Part 3: Block-Sparse Routing & Results",
             "2D-Hilbert dual-scored sparse routing, N = 1,000 Amdahl scaling, and 8 zero-shot benchmarks",
         ),
         content_slide(
-            20,
+            19,
             "2D-Hilbert block-sparse routing with dual scoring",
             svg_17_block_sparse(),
             eyebrow="PART 3 · 8 HIGH-RANK LAYERS",
             cite="MiniMax MSA2 + DeepSeek-V3.2 DSA (2025–2026)",
         ),
         content_slide(
-            21,
+            20,
             "Why Box-Envelope? Bounding block-max instead of averaging",
             svg_18_box_envelope(),
             eyebrow="PART 3 · SPARSE SCORING GEOMETRY",
             cite="Axis-Aligned Bounding-Box Upper Bound (cf. Quest, ICML 2024)",
         ),
         content_slide(
-            22,
+            21,
             "Single-variable sparse ablation: 16-Head, Box-Envelope & tail",
             svg_20_sparse_ablation(),
             eyebrow="PART 3 · SPARSE ROUTING ABLATION",
@@ -2382,14 +2370,14 @@ def build_html() -> str:
             cite="Controlled Single-Variable Sparse Ablation · NVIDIA A800-80GB",
         ),
         content_slide(
-            23,
+            22,
             "Global attention drops below the fixed backbone floor",
             f'<div class="two-col-18"><div>{svg_18_amdahl()}</div><div>{html_18_trillium_table()}</div></div>',
             eyebrow="PART 3 · SCALING & FULL EVALUATION",
             cite="Zero-shot · 8 official benchmarks",
         ),
         content_slide(
-            24,
+            23,
             "Two residual boundaries — and clear next directions",
             svg_19_limits(),
             eyebrow="PART 3 · LIMITATIONS & CLOSING",
