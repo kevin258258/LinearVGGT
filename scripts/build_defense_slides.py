@@ -431,7 +431,7 @@ def svg_02_intro() -> str:
     p.append(f'<rect x="954" y="582" width="18" height="16" rx="2" fill="#FFFFFF" stroke="#A6A6B2" stroke-width="1.6"/>')
     p.append(f'<text x="980" y="596" font-family="Inter,sans-serif" font-size="17" fill="{MID}">VGGT-1B Dense (100%)</text>')
     p.append(f'<rect x="1216" y="582" width="18" height="16" rx="2" fill="{PLUM}"/>')
-    p.append(f'<text x="1242" y="596" font-family="Inter,sans-serif" font-size="17" font-weight="700" fill="{PLUM}">LinearVGGT (44.6 MB)</text>')
+    p.append(f'<text x="1242" y="596" font-family="Inter,sans-serif" font-size="17" font-weight="700" fill="{PLUM}">LinearVGGT (K = 528)</text>')
     p.append("</svg>")
     return "\n".join(p)
 
@@ -1927,41 +1927,40 @@ def svg_04_part_a_repro() -> str:
 
 
 def svg_03_related_work() -> str:
-    """Slide 5: Trillium positioning table (English frame + concise Chinese mechanism & gap columns)."""
+    """Slide 5: Clean Trillium positioning table purely comparing concurrent VGGT acceleration methods."""
     W, H = 1464, 610
     p = [f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg">']
 
     # Column x-coordinates (total width 1464)
     cols = [
-        (22, "Method", "start"),
-        (316, "Attention / Mechanism", "start"),
-        (664, "Order &amp; Cost", "start"),
-        (908, "Long-Seq Scaling", "start"),
-        (1124, "Key Gap vs. Ours", "start"),
+        (22, "VGGT Method", "start"),
+        (336, "Acceleration Mechanism", "start"),
+        (714, "Paradigm &amp; Cost", "start"),
+        (946, "Measured Speedup", "start"),
+        (1140, "Key Gap vs. Ours", "start"),
     ]
 
     # Table header band
-    ty = 6
-    hdr_h = 48
+    ty = 8
+    hdr_h = 50
     p.append(f'<rect x="0" y="{ty}" width="{W}" height="{hdr_h}" fill="{LAV_SOFT}"/>')
     p.append(f'<line x1="0" y1="{ty}" x2="{W}" y2="{ty}" stroke="{LAV_BORDER}" stroke-width="1.6"/>')
     p.append(f'<line x1="0" y1="{ty+hdr_h}" x2="{W}" y2="{ty+hdr_h}" stroke="{LAV_BORDER}" stroke-width="1.6"/>')
     for cx, lbl, anch in cols:
         p.append(
-            f'<text x="{cx}" y="{ty+31}" text-anchor="{anch}" font-family="Inter,sans-serif" '
+            f'<text x="{cx}" y="{ty+32}" text-anchor="{anch}" font-family="Inter,sans-serif" '
             f'font-size="16" font-weight="800" fill="{PLUM_DARK}">{lbl}</text>'
         )
 
     rows = [
-        ("FastVGGT", "Shen et al., ICLR 2026", "免训练 Token 合并", "Unordered · 0-train", "~4× @ N=1,000", "全层有损合并，千帧提速有限", False),
-        ("Faster VGGT", "Wang et al., 2025", "全 24 层同质块稀疏", "Unordered · 0-train", "~3–4× @ N=1,000", "硬剪弥散层，错失 O(N) 线性下界", False),
-        ("AVGGT", "Sun et al., 2025", "弃用浅层全局 + 均匀降采样", "Unordered · finetuned", "8–10× @ N=800", "舍弃浅层跨视角全局交互", False),
-        ("FlashVGGT", "Wang &amp; Xu, CVPR 2026", "压缩描述符分块递归", "Recurrent · retrained", "Linear (chunked)", "打破单次全全局双向范式", False),
-        ("KDA / GDN / Mesa / MSA2", "Frontier LLMs 2025–26", "一维因果 Delta / 块稀疏", "Causal 1D · pretrain", "O(N) causal", "强依赖顺序；RMSNorm 蒸馏失效", False),
-        ("LinearVGGT (Ours)", "Spectral 16L + 8L", "闭式 Bi-Delta + 二维 Box-MSA2", "Unordered · 0.79% distill", "14.54× @ N=1,000", "单次全全局 · 8 大基准零样本保真", True),
+        ("FastVGGT", "Shen et al., ICLR 2026", "免训练 Token 分区合并", "Full-Global · 0-train", "~4× @ N=1,000", "全层有损合并，千帧提速有限", False),
+        ("Faster VGGT", "Wang et al., 2025", "全 24 层同质块稀疏", "Full-Global · 0-train", "~3–4× @ N=1,000", "硬剪弥散层，错失线性速度下界", False),
+        ("AVGGT", "Sun et al., CVPR 2026", "浅层改帧内 + KV 网格降采样", "Full-Global · 0-train", "8–10× @ N=800", "舍弃浅层跨帧交互，均匀降采样失细", False),
+        ("FlashVGGT / StreamVGGT", "CVPR 2026 / 2025", "压缩描述符 / 流式状态递推", "Streaming · Retrained", "Linear (chunked)", "打破单次全全局双向交互范式", False),
+        ("LinearVGGT (Ours)", "Spectral 16L + 8L Hybrid", "16L 闭式 Bi-Delta + 8L 二维块稀疏", "Full-Global · 0.79%", "14.54× @ N=1,000", "保留单次全全局 · 12.3×@800 / 8 基准保真", True),
     ]
 
-    row_h = 64
+    row_h = 74
     y0 = ty + hdr_h
     for i, (name, venue, mech, order_c, scale, gap, is_ours) in enumerate(rows):
         ry = y0 + i * row_h
@@ -1979,30 +1978,30 @@ def svg_03_related_work() -> str:
         wt_zh = "600" if is_ours else "400"
         wt_en = "700" if is_ours else "500"
 
-        p.append(f'<text x="22" y="{ry+28}" font-family="Inter,sans-serif" font-size="18.5" font-weight="{wt_main}" fill="{name_col}">{name}</text>')
-        p.append(f'<text x="22" y="{ry+50}" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="{PLUM if is_ours else MUTE}">{venue}</text>')
+        p.append(f'<text x="22" y="{ry+32}" font-family="Inter,sans-serif" font-size="19" font-weight="{wt_main}" fill="{name_col}">{name}</text>')
+        p.append(f'<text x="22" y="{ry+56}" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="{PLUM if is_ours else MUTE}">{venue}</text>')
 
-        p.append(f'<text letter-spacing="0.2" x="316" y="{ry+38}" class="svg-serif" font-size="17.5" font-weight="{wt_zh}" fill="{body_col}">{mech}</text>')
-        p.append(f'<text x="664" y="{ry+38}" font-family="Inter,sans-serif" font-size="16" font-weight="{wt_en}" fill="{body_col}">{order_c}</text>')
-        p.append(f'<text x="908" y="{ry+38}" font-family="Inter,sans-serif" font-size="16.5" font-weight="{"800" if is_ours else "600"}" fill="{PLUM if is_ours else INK}">{scale}</text>')
-        p.append(f'<text letter-spacing="0.2" x="1124" y="{ry+38}" class="svg-serif" font-size="17" font-weight="{wt_zh}" fill="{PLUM_DARK if is_ours else MID}">{gap}</text>')
+        p.append(f'<text letter-spacing="0.2" x="336" y="{ry+43}" class="svg-serif" font-size="18" font-weight="{wt_zh}" fill="{body_col}">{mech}</text>')
+        p.append(f'<text x="714" y="{ry+43}" font-family="Inter,sans-serif" font-size="16" font-weight="{wt_en}" fill="{body_col}">{order_c}</text>')
+        p.append(f'<text x="946" y="{ry+43}" font-family="Inter,sans-serif" font-size="16.5" font-weight="{"800" if is_ours else "600"}" fill="{PLUM if is_ours else INK}">{scale}</text>')
+        p.append(f'<text letter-spacing="0.2" x="1140" y="{ry+43}" class="svg-serif" font-size="16.5" font-weight="{wt_zh}" fill="{PLUM_DARK if is_ours else MID}">{gap}</text>')
 
-    # Bottom synthesis cards: exact two-axis differentiation (English eyebrows + Chinese prose)
-    by = 474
-    bh = 114
+    # Bottom synthesis cards: pure VGGT speedup differentiation
+    by = 468
+    bh = 118
     bw = 716
     p.append(f'<rect x="0" y="{by}" width="{bw}" height="{bh}" rx="6" fill="{MIST}" stroke="{SLATE_BORDER}" stroke-width="1.4"/>')
     p.append(f'<rect x="0" y="{by}" width="5" height="{bh}" rx="2" fill="{INK}"/>')
-    p.append(f'<text x="26" y="{by+34}" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="{MUTED_INK}">VS. CONCURRENT VGGT SPEEDUPS</text>')
-    p.append(f'<text letter-spacing="0.3" x="26" y="{by+68}" class="svg-serif" font-size="20.5" font-weight="600" fill="{INK}">顺应 384 头频谱边界非对称分流（16 线性 + 8 稀疏）</text>')
-    p.append(f'<text letter-spacing="0.3" x="26" y="{by+96}" class="svg-serif" font-size="17.5" fill="{MID}">保留单次全全局双向交互，兼得 14.54× 千帧加速与 8 大基准零样本保真</text>')
+    p.append(f'<text x="26" y="{by+36}" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="{MUTED_INK}">VS. TRAINING-FREE VGGT PRUNING &amp; SUBSAMPLING</text>')
+    p.append(f'<text letter-spacing="0.3" x="26" y="{by+72}" class="svg-serif" font-size="20.5" font-weight="600" fill="{INK}">顺应 384 头频谱非对称分流（16 线性 + 8 稀疏）</text>')
+    p.append(f'<text letter-spacing="0.3" x="26" y="{by+100}" class="svg-serif" font-size="17" fill="{MID}">低秩层线性化吃满速度下界，高秩层二维块稀疏保极线精度，千帧提速 14.54×</text>')
 
     rx = bw + 32
     p.append(f'<rect x="{rx}" y="{by}" width="{bw}" height="{bh}" rx="6" fill="{LAV_SOFT}" stroke="{LAV_BORDER}" stroke-width="1.5"/>')
     p.append(f'<rect x="{rx}" y="{by}" width="5" height="{bh}" rx="2" fill="{PLUM}"/>')
-    p.append(f'<text x="{rx+26}" y="{by+34}" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="{PLUM}">VS. FRONTIER CAUSAL LLM OPERATORS</text>')
-    p.append(f'<text letter-spacing="0.3" x="{rx+26}" y="{by+68}" class="svg-serif" font-size="20.5" font-weight="600" fill="{PLUM_DARK}">无序三维单步闭式解 + 2D Hilbert 包围盒上界</text>')
-    p.append(f'<text letter-spacing="0.3" x="{rx+26}" y="{by+96}" class="svg-serif" font-size="16.8" fill="{BODY}">消除因果递归、CG 迭代与 RMSNorm，以 BF16 包围盒治 2D RoPE 抵消</text>')
+    p.append(f'<text x="{rx+26}" y="{by+36}" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="{PLUM}">VS. STREAMING &amp; RECURRENT VGGT VARIANTS</text>')
+    p.append(f'<text letter-spacing="0.3" x="{rx+26}" y="{by+72}" class="svg-serif" font-size="20.5" font-weight="600" fill="{PLUM_DARK}">保留单次全全局双向交互，零流式累积漂移</text>')
+    p.append(f'<text letter-spacing="0.3" x="{rx+26}" y="{by+100}" class="svg-serif" font-size="17" fill="{BODY}">仅 0.79% 无标注静态室内蒸馏参数，在全部 8 大基准（81 序列）零样本保真</text>')
 
     p.append("</svg>")
     return "\n".join(p)
@@ -2062,21 +2061,22 @@ def build_html() -> str:
             eyebrow="OUR CONTRIBUTION · LINEARVGGT OVERVIEW",
             lead_html=(
                 'Single-pass 1.04M-token inference drops from 757.9 s to <span class="hl">52.1 s</span>; '
-                'one <span class="hl">44.6 MB</span> indoor checkpoint retains <span class="hl">100.5% AUC@30</span> '
-                'and <span class="hl">100.7% 3D Comp</span> across 81 zero-shot sequences.'
+                'only <span class="hl">0.79%</span> unlabeled indoor-distilled params retain '
+                '<span class="hl">100.5% AUC@30</span>, <span class="hl">100.0% AUC@15</span>, and <span class="hl">100.7% 3D Comp</span>.'
             ),
             cite="NVIDIA A800-80GB · BF16",
         ),
         content_slide(
             5,
-            "How LinearVGGT differs from prior VGGT & LLM acceleration",
+            "Positioning among concurrent VGGT acceleration methods",
             svg_03_related_work(),
-            eyebrow="RELATED WORK & POSITIONING",
+            eyebrow="RELATED WORK · VGGT ACCELERATION",
             lead_html=(
-                'Prior VGGT speedups apply uniform pruning or drop shallow cross-frame interaction; '
-                'frontier LLM Delta/Sparse rules assume <span class="hl">1D causal order</span> and full pretraining.'
+                'Prior VGGT speedups rely on lossy token merging, uniform block pruning, KV subsampling, '
+                'or recurrent chunking — LinearVGGT is the first <span class="hl">spectral-guided linear + block-sparse distillation</span> '
+                'preserving single-pass full global interaction.'
             ),
-            cite="Concurrent VGGT Acceleration & Frontier Linear/Sparse LLMs (2025–2026)",
+            cite="Concurrent VGGT Acceleration Literature (2025–2026)",
         ),
         divider_slide(
             6,

@@ -329,7 +329,7 @@ table.tril-table tr.sum-row td {
   <div class="pad">
     <div class="eyebrow">OUR CONTRIBUTION · LINEARVGGT OVERVIEW</div>
     <h2 class="s-title">14.54× faster at N = 1,000, matching VGGT-1B across 8 benchmarks</h2>
-    <div class="lead">Single-pass 1.04M-token inference drops from 757.9 s to <span class="hl">52.1 s</span>; one <span class="hl">44.6 MB</span> indoor checkpoint retains <span class="hl">100.5% AUC@30</span> and <span class="hl">100.7% 3D Comp</span> across 81 zero-shot sequences.</div>
+    <div class="lead">Single-pass 1.04M-token inference drops from 757.9 s to <span class="hl">52.1 s</span>; only <span class="hl">0.79%</span> unlabeled indoor-distilled params retain <span class="hl">100.5% AUC@30</span>, <span class="hl">100.0% AUC@15</span>, and <span class="hl">100.7% 3D Comp</span>.</div>
     <div class="stage">
       <svg width="1504" height="608" viewBox="0 0 1504 608" xmlns="http://www.w3.org/2000/svg">
 <text x="395.0" y="24" text-anchor="middle" font-family="Inter,sans-serif" font-size="20" font-weight="700" fill="#202024">End-to-end latency on A800-80GB (N = 32 → 1,000)</text>
@@ -426,7 +426,7 @@ table.tril-table tr.sum-row td {
 <rect x="954" y="582" width="18" height="16" rx="2" fill="#FFFFFF" stroke="#A6A6B2" stroke-width="1.6"/>
 <text x="980" y="596" font-family="Inter,sans-serif" font-size="17" fill="#52525C">VGGT-1B Dense (100%)</text>
 <rect x="1216" y="582" width="18" height="16" rx="2" fill="#5E3A6E"/>
-<text x="1242" y="596" font-family="Inter,sans-serif" font-size="17" font-weight="700" fill="#5E3A6E">LinearVGGT (44.6 MB)</text>
+<text x="1242" y="596" font-family="Inter,sans-serif" font-size="17" font-weight="700" fill="#5E3A6E">LinearVGGT (K = 528)</text>
 </svg>
     </div>
   </div>
@@ -447,74 +447,67 @@ table.tril-table tr.sum-row td {
 </section>
 <section class="slide" data-slide="5">
   <div class="pad">
-    <div class="eyebrow">RELATED WORK & POSITIONING</div>
-    <h2 class="s-title">How LinearVGGT differs from prior VGGT & LLM acceleration</h2>
-    <div class="lead">Prior VGGT speedups apply uniform pruning or drop shallow cross-frame interaction; frontier LLM Delta/Sparse rules assume <span class="hl">1D causal order</span> and full pretraining.</div>
+    <div class="eyebrow">RELATED WORK · VGGT ACCELERATION</div>
+    <h2 class="s-title">Positioning among concurrent VGGT acceleration methods</h2>
+    <div class="lead">Prior VGGT speedups rely on lossy token merging, uniform block pruning, KV subsampling, or recurrent chunking — LinearVGGT is the first <span class="hl">spectral-guided linear + block-sparse distillation</span> preserving single-pass full global interaction.</div>
     <div class="stage">
       <svg width="1464" height="610" viewBox="0 0 1464 610" xmlns="http://www.w3.org/2000/svg">
-<rect x="0" y="6" width="1464" height="48" fill="#F5F0F8"/>
-<line x1="0" y1="6" x2="1464" y2="6" stroke="#D5C6E0" stroke-width="1.6"/>
-<line x1="0" y1="54" x2="1464" y2="54" stroke="#D5C6E0" stroke-width="1.6"/>
-<text x="22" y="37" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Method</text>
-<text x="316" y="37" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Attention / Mechanism</text>
-<text x="664" y="37" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Order &amp; Cost</text>
-<text x="908" y="37" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Long-Seq Scaling</text>
-<text x="1124" y="37" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Key Gap vs. Ours</text>
-<line x1="0" y1="118" x2="1464" y2="118" stroke="#DFDDE5" stroke-width="1.2"/>
-<text x="22" y="82" font-family="Inter,sans-serif" font-size="18.5" font-weight="700" fill="#202024">FastVGGT</text>
-<text x="22" y="104" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#73737E">Shen et al., ICLR 2026</text>
-<text letter-spacing="0.2" x="316" y="92" class="svg-serif" font-size="17.5" font-weight="400" fill="#2D2D34">免训练 Token 合并</text>
-<text x="664" y="92" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Unordered · 0-train</text>
-<text x="908" y="92" font-family="Inter,sans-serif" font-size="16.5" font-weight="600" fill="#202024">~4× @ N=1,000</text>
-<text letter-spacing="0.2" x="1124" y="92" class="svg-serif" font-size="17" font-weight="400" fill="#52525C">全层有损合并，千帧提速有限</text>
-<line x1="0" y1="182" x2="1464" y2="182" stroke="#DFDDE5" stroke-width="1.2"/>
-<text x="22" y="146" font-family="Inter,sans-serif" font-size="18.5" font-weight="700" fill="#202024">Faster VGGT</text>
-<text x="22" y="168" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#73737E">Wang et al., 2025</text>
-<text letter-spacing="0.2" x="316" y="156" class="svg-serif" font-size="17.5" font-weight="400" fill="#2D2D34">全 24 层同质块稀疏</text>
-<text x="664" y="156" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Unordered · 0-train</text>
-<text x="908" y="156" font-family="Inter,sans-serif" font-size="16.5" font-weight="600" fill="#202024">~3–4× @ N=1,000</text>
-<text letter-spacing="0.2" x="1124" y="156" class="svg-serif" font-size="17" font-weight="400" fill="#52525C">硬剪弥散层，错失 O(N) 线性下界</text>
-<line x1="0" y1="246" x2="1464" y2="246" stroke="#DFDDE5" stroke-width="1.2"/>
-<text x="22" y="210" font-family="Inter,sans-serif" font-size="18.5" font-weight="700" fill="#202024">AVGGT</text>
-<text x="22" y="232" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#73737E">Sun et al., 2025</text>
-<text letter-spacing="0.2" x="316" y="220" class="svg-serif" font-size="17.5" font-weight="400" fill="#2D2D34">弃用浅层全局 + 均匀降采样</text>
-<text x="664" y="220" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Unordered · finetuned</text>
-<text x="908" y="220" font-family="Inter,sans-serif" font-size="16.5" font-weight="600" fill="#202024">8–10× @ N=800</text>
-<text letter-spacing="0.2" x="1124" y="220" class="svg-serif" font-size="17" font-weight="400" fill="#52525C">舍弃浅层跨视角全局交互</text>
-<line x1="0" y1="310" x2="1464" y2="310" stroke="#DFDDE5" stroke-width="1.2"/>
-<text x="22" y="274" font-family="Inter,sans-serif" font-size="18.5" font-weight="700" fill="#202024">FlashVGGT</text>
-<text x="22" y="296" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#73737E">Wang &amp; Xu, CVPR 2026</text>
-<text letter-spacing="0.2" x="316" y="284" class="svg-serif" font-size="17.5" font-weight="400" fill="#2D2D34">压缩描述符分块递归</text>
-<text x="664" y="284" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Recurrent · retrained</text>
-<text x="908" y="284" font-family="Inter,sans-serif" font-size="16.5" font-weight="600" fill="#202024">Linear (chunked)</text>
-<text letter-spacing="0.2" x="1124" y="284" class="svg-serif" font-size="17" font-weight="400" fill="#52525C">打破单次全全局双向范式</text>
-<line x1="0" y1="374" x2="1464" y2="374" stroke="#DFDDE5" stroke-width="1.2"/>
-<text x="22" y="338" font-family="Inter,sans-serif" font-size="18.5" font-weight="700" fill="#202024">KDA / GDN / Mesa / MSA2</text>
-<text x="22" y="360" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#73737E">Frontier LLMs 2025–26</text>
-<text letter-spacing="0.2" x="316" y="348" class="svg-serif" font-size="17.5" font-weight="400" fill="#2D2D34">一维因果 Delta / 块稀疏</text>
-<text x="664" y="348" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Causal 1D · pretrain</text>
-<text x="908" y="348" font-family="Inter,sans-serif" font-size="16.5" font-weight="600" fill="#202024">O(N) causal</text>
-<text letter-spacing="0.2" x="1124" y="348" class="svg-serif" font-size="17" font-weight="400" fill="#52525C">强依赖顺序；RMSNorm 蒸馏失效</text>
-<rect x="0" y="374" width="1464" height="68" fill="#F5F0F8"/>
-<rect x="0" y="374" width="5" height="68" fill="#5E3A6E"/>
-<line x1="0" y1="374" x2="1464" y2="374" stroke="#5E3A6E" stroke-width="1.6"/>
-<line x1="0" y1="442" x2="1464" y2="442" stroke="#5E3A6E" stroke-width="1.6"/>
-<text x="22" y="402" font-family="Inter,sans-serif" font-size="18.5" font-weight="800" fill="#452554">LinearVGGT (Ours)</text>
-<text x="22" y="424" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#5E3A6E">Spectral 16L + 8L</text>
-<text letter-spacing="0.2" x="316" y="412" class="svg-serif" font-size="17.5" font-weight="600" fill="#452554">闭式 Bi-Delta + 二维 Box-MSA2</text>
-<text x="664" y="412" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="#452554">Unordered · 0.79% distill</text>
-<text x="908" y="412" font-family="Inter,sans-serif" font-size="16.5" font-weight="800" fill="#5E3A6E">14.54× @ N=1,000</text>
-<text letter-spacing="0.2" x="1124" y="412" class="svg-serif" font-size="17" font-weight="600" fill="#452554">单次全全局 · 8 大基准零样本保真</text>
-<rect x="0" y="474" width="716" height="114" rx="6" fill="#F6F5F9" stroke="#C8C5D4" stroke-width="1.4"/>
-<rect x="0" y="474" width="5" height="114" rx="2" fill="#202024"/>
-<text x="26" y="508" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="#5C5A68">VS. CONCURRENT VGGT SPEEDUPS</text>
-<text letter-spacing="0.3" x="26" y="542" class="svg-serif" font-size="20.5" font-weight="600" fill="#202024">顺应 384 头频谱边界非对称分流（16 线性 + 8 稀疏）</text>
-<text letter-spacing="0.3" x="26" y="570" class="svg-serif" font-size="17.5" fill="#52525C">保留单次全全局双向交互，兼得 14.54× 千帧加速与 8 大基准零样本保真</text>
-<rect x="748" y="474" width="716" height="114" rx="6" fill="#F5F0F8" stroke="#D5C6E0" stroke-width="1.5"/>
-<rect x="748" y="474" width="5" height="114" rx="2" fill="#5E3A6E"/>
-<text x="774" y="508" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="#5E3A6E">VS. FRONTIER CAUSAL LLM OPERATORS</text>
-<text letter-spacing="0.3" x="774" y="542" class="svg-serif" font-size="20.5" font-weight="600" fill="#452554">无序三维单步闭式解 + 2D Hilbert 包围盒上界</text>
-<text letter-spacing="0.3" x="774" y="570" class="svg-serif" font-size="16.8" fill="#2D2D34">消除因果递归、CG 迭代与 RMSNorm，以 BF16 包围盒治 2D RoPE 抵消</text>
+<rect x="0" y="8" width="1464" height="50" fill="#F5F0F8"/>
+<line x1="0" y1="8" x2="1464" y2="8" stroke="#D5C6E0" stroke-width="1.6"/>
+<line x1="0" y1="58" x2="1464" y2="58" stroke="#D5C6E0" stroke-width="1.6"/>
+<text x="22" y="40" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">VGGT Method</text>
+<text x="336" y="40" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Acceleration Mechanism</text>
+<text x="714" y="40" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Paradigm &amp; Cost</text>
+<text x="946" y="40" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Measured Speedup</text>
+<text x="1140" y="40" text-anchor="start" font-family="Inter,sans-serif" font-size="16" font-weight="800" fill="#452554">Key Gap vs. Ours</text>
+<line x1="0" y1="132" x2="1464" y2="132" stroke="#DFDDE5" stroke-width="1.2"/>
+<text x="22" y="90" font-family="Inter,sans-serif" font-size="19" font-weight="700" fill="#202024">FastVGGT</text>
+<text x="22" y="114" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#73737E">Shen et al., ICLR 2026</text>
+<text letter-spacing="0.2" x="336" y="101" class="svg-serif" font-size="18" font-weight="400" fill="#2D2D34">免训练 Token 分区合并</text>
+<text x="714" y="101" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Full-Global · 0-train</text>
+<text x="946" y="101" font-family="Inter,sans-serif" font-size="16.5" font-weight="600" fill="#202024">~4× @ N=1,000</text>
+<text letter-spacing="0.2" x="1140" y="101" class="svg-serif" font-size="16.5" font-weight="400" fill="#52525C">全层有损合并，千帧提速有限</text>
+<line x1="0" y1="206" x2="1464" y2="206" stroke="#DFDDE5" stroke-width="1.2"/>
+<text x="22" y="164" font-family="Inter,sans-serif" font-size="19" font-weight="700" fill="#202024">Faster VGGT</text>
+<text x="22" y="188" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#73737E">Wang et al., 2025</text>
+<text letter-spacing="0.2" x="336" y="175" class="svg-serif" font-size="18" font-weight="400" fill="#2D2D34">全 24 层同质块稀疏</text>
+<text x="714" y="175" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Full-Global · 0-train</text>
+<text x="946" y="175" font-family="Inter,sans-serif" font-size="16.5" font-weight="600" fill="#202024">~3–4× @ N=1,000</text>
+<text letter-spacing="0.2" x="1140" y="175" class="svg-serif" font-size="16.5" font-weight="400" fill="#52525C">硬剪弥散层，错失线性速度下界</text>
+<line x1="0" y1="280" x2="1464" y2="280" stroke="#DFDDE5" stroke-width="1.2"/>
+<text x="22" y="238" font-family="Inter,sans-serif" font-size="19" font-weight="700" fill="#202024">AVGGT</text>
+<text x="22" y="262" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#73737E">Sun et al., CVPR 2026</text>
+<text letter-spacing="0.2" x="336" y="249" class="svg-serif" font-size="18" font-weight="400" fill="#2D2D34">浅层改帧内 + KV 网格降采样</text>
+<text x="714" y="249" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Full-Global · 0-train</text>
+<text x="946" y="249" font-family="Inter,sans-serif" font-size="16.5" font-weight="600" fill="#202024">8–10× @ N=800</text>
+<text letter-spacing="0.2" x="1140" y="249" class="svg-serif" font-size="16.5" font-weight="400" fill="#52525C">舍弃浅层跨帧交互，均匀降采样失细</text>
+<line x1="0" y1="354" x2="1464" y2="354" stroke="#DFDDE5" stroke-width="1.2"/>
+<text x="22" y="312" font-family="Inter,sans-serif" font-size="19" font-weight="700" fill="#202024">FlashVGGT / StreamVGGT</text>
+<text x="22" y="336" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#73737E">CVPR 2026 / 2025</text>
+<text letter-spacing="0.2" x="336" y="323" class="svg-serif" font-size="18" font-weight="400" fill="#2D2D34">压缩描述符 / 流式状态递推</text>
+<text x="714" y="323" font-family="Inter,sans-serif" font-size="16" font-weight="500" fill="#2D2D34">Streaming · Retrained</text>
+<text x="946" y="323" font-family="Inter,sans-serif" font-size="16.5" font-weight="600" fill="#202024">Linear (chunked)</text>
+<text letter-spacing="0.2" x="1140" y="323" class="svg-serif" font-size="16.5" font-weight="400" fill="#52525C">打破单次全全局双向交互范式</text>
+<rect x="0" y="354" width="1464" height="78" fill="#F5F0F8"/>
+<rect x="0" y="354" width="5" height="78" fill="#5E3A6E"/>
+<line x1="0" y1="354" x2="1464" y2="354" stroke="#5E3A6E" stroke-width="1.6"/>
+<line x1="0" y1="432" x2="1464" y2="432" stroke="#5E3A6E" stroke-width="1.6"/>
+<text x="22" y="386" font-family="Inter,sans-serif" font-size="19" font-weight="800" fill="#452554">LinearVGGT (Ours)</text>
+<text x="22" y="410" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="#5E3A6E">Spectral 16L + 8L Hybrid</text>
+<text letter-spacing="0.2" x="336" y="397" class="svg-serif" font-size="18" font-weight="600" fill="#452554">16L 闭式 Bi-Delta + 8L 二维块稀疏</text>
+<text x="714" y="397" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="#452554">Full-Global · 0.79%</text>
+<text x="946" y="397" font-family="Inter,sans-serif" font-size="16.5" font-weight="800" fill="#5E3A6E">14.54× @ N=1,000</text>
+<text letter-spacing="0.2" x="1140" y="397" class="svg-serif" font-size="16.5" font-weight="600" fill="#452554">保留单次全全局 · 12.3×@800 / 8 基准保真</text>
+<rect x="0" y="468" width="716" height="118" rx="6" fill="#F6F5F9" stroke="#C8C5D4" stroke-width="1.4"/>
+<rect x="0" y="468" width="5" height="118" rx="2" fill="#202024"/>
+<text x="26" y="504" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="#5C5A68">VS. TRAINING-FREE VGGT PRUNING &amp; SUBSAMPLING</text>
+<text letter-spacing="0.3" x="26" y="540" class="svg-serif" font-size="20.5" font-weight="600" fill="#202024">顺应 384 头频谱非对称分流（16 线性 + 8 稀疏）</text>
+<text letter-spacing="0.3" x="26" y="568" class="svg-serif" font-size="17" fill="#52525C">低秩层线性化吃满速度下界，高秩层二维块稀疏保极线精度，千帧提速 14.54×</text>
+<rect x="748" y="468" width="716" height="118" rx="6" fill="#F5F0F8" stroke="#D5C6E0" stroke-width="1.5"/>
+<rect x="748" y="468" width="5" height="118" rx="2" fill="#5E3A6E"/>
+<text x="774" y="504" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="#5E3A6E">VS. STREAMING &amp; RECURRENT VGGT VARIANTS</text>
+<text letter-spacing="0.3" x="774" y="540" class="svg-serif" font-size="20.5" font-weight="600" fill="#452554">保留单次全全局双向交互，零流式累积漂移</text>
+<text letter-spacing="0.3" x="774" y="568" class="svg-serif" font-size="17" fill="#2D2D34">仅 0.79% 无标注静态室内蒸馏参数，在全部 8 大基准（81 序列）零样本保真</text>
 </svg>
     </div>
   </div>
@@ -530,7 +523,7 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Concurrent VGGT Acceleration & Frontier Linear/Sparse LLMs (2025–2026)</span><span class="cite-sep">·</span><span>LinearVGGT 5/25</span>
+      <span class="cite-inline">Concurrent VGGT Acceleration Literature (2025–2026)</span><span class="cite-sep">·</span><span>LinearVGGT 5/25</span>
     </div>
 </section>
 <section class="slide divider" data-slide="6">
