@@ -171,10 +171,143 @@ table.tril-table tr.sum-row td {
   
     
     <div class="corner-num">
-      <span>LinearVGGT 1/23</span>
+      <span>LinearVGGT 1/24</span>
     </div>
 </section>
 <section class="slide" data-slide="2">
+  <div class="pad">
+    <div class="eyebrow">INTRODUCTION · PROBLEM & MOTIVATION</div>
+    <h2 class="s-title">VGGT excels at multi-view 3D — but hits an O(N²) wall</h2>
+    <div class="lead">Since CVPR 2025, <span class="hl">VGGT-1B</span> has become the standard feed-forward 3D backbone — overcoming COLMAP’s weak-texture and dynamic failures — yet its 24L global attention explodes to <span class="hl">757.9 s (96.2%)</span> at N = 1,000.</div>
+    <div class="stage">
+      <svg width="1504" height="608" viewBox="0 0 1504 608" xmlns="http://www.w3.org/2000/svg">
+<text x="0" y="24" font-family="Inter,sans-serif" font-size="20" font-weight="800" fill="#202024">1. Why VGGT? Robust 3D quality</text>
+<text x="0" y="48" font-family="Inter,sans-serif" font-size="14.5" fill="#52525C">Outperforms classical COLMAP on hard 3D cases</text>
+<rect x="0" y="68" width="14" height="14" rx="2" fill="#D5D2DC"/>
+<text x="20" y="80" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#52525C">COLMAP (SfM)</text>
+<rect x="148" y="68" width="14" height="14" rx="2" fill="#5E3A6E"/>
+<text x="168" y="80" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="#5E3A6E">VGGT-1B (Feed-Forward)</text>
+<text x="0" y="114" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" fill="#452554">View Registration Rate (% ↑)</text>
+<text x="0" y="146" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#202024">TUM No-Texture (Blank Wall)</text>
+<rect x="0" y="156" width="6.0" height="20" rx="3" fill="#D5D2DC"/>
+<text x="16.0" y="171" font-family="Inter,sans-serif" font-size="13.5" font-weight="700" fill="#52525C">0% fail</text>
+<rect x="0" y="180" width="356.0" height="20" rx="3" fill="#5E3A6E"/>
+<text x="366.0" y="195" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#5E3A6E">100%</text>
+<text x="0" y="228" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#202024">TUM Long Office (Wide Baseline)</text>
+<rect x="0" y="238" width="111.4" height="20" rx="3" fill="#D5D2DC"/>
+<text x="121.4" y="253" font-family="Inter,sans-serif" font-size="13.5" font-weight="700" fill="#52525C">31.3%</text>
+<rect x="0" y="262" width="356.0" height="20" rx="3" fill="#5E3A6E"/>
+<text x="366.0" y="277" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#5E3A6E">100%</text>
+<line x1="0" y1="306" x2="462" y2="306" stroke="#DFDDE5" stroke-width="1.2"/>
+<text x="0" y="334" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" fill="#452554">3D Geometry &amp; Pose Error (↓ lower is better)</text>
+<text x="0" y="366" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#202024">Dynamic Walking · 3D CD</text>
+<rect x="0" y="376" width="305.8" height="20" rx="3" fill="#D5D2DC"/>
+<text x="315.8" y="391" font-family="Inter,sans-serif" font-size="13.5" font-weight="700" fill="#52525C">109.9 cm</text>
+<rect x="0" y="400" width="41.7" height="20" rx="3" fill="#5E3A6E"/>
+<text x="51.7" y="415" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#5E3A6E">15.0 cm (−7.3×)</text>
+<text x="0" y="448" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#202024">TUM Desk · Pose ATE</text>
+<rect x="0" y="458" width="269.0" height="20" rx="3" fill="#D5D2DC"/>
+<text x="279.0" y="473" font-family="Inter,sans-serif" font-size="13.5" font-weight="700" fill="#52525C">2.69 cm</text>
+<rect x="0" y="482" width="192.0" height="20" rx="3" fill="#5E3A6E"/>
+<text x="202.0" y="497" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="#5E3A6E">1.92 cm</text>
+<rect x="0" y="534" width="462" height="58" rx="6" fill="#F6F5F9" stroke="#C8C5D4" stroke-width="1.3"/>
+<text letter-spacing="0.2" x="231" y="569" text-anchor="middle" class="svg-serif" font-size="16.5" font-weight="600" fill="#202024">单次前向直出位姿 + 稠密点云，公认 3D 强基座</text>
+<line x1="488" y1="12" x2="488" y2="594" stroke="#DFDDE5" stroke-width="1.5"/>
+<text x="512" y="24" font-family="Inter,sans-serif" font-size="20" font-weight="800" fill="#202024">2. But: the O(N²) bottleneck</text>
+<text x="512" y="48" font-family="Inter,sans-serif" font-size="14.5" fill="#52525C">24L alternating Frame + Global Attention</text>
+<rect x="558" y="72" width="344" height="40" rx="20" fill="#F6F5F9" stroke="#C8C5D4" stroke-width="1.4"/>
+<text x="730.0" y="97" text-anchor="middle" font-family="Inter,sans-serif" font-size="14.5" font-weight="700" fill="#202024">N RGB Views → L = N × 1,041 Tokens</text>
+<line x1="730.0" y1="112.0" x2="730.0" y2="134.0" stroke="#9494A0" stroke-width="2.2"/>
+<polyline points="724.0,127.0 730.0,134.0 736.0,127.0" fill="none" stroke="#9494A0" stroke-width="2.2" stroke-linecap="round"/>
+<rect x="538" y="136" width="384" height="52" rx="6" fill="#FFFFFF" stroke="#C8C5D4" stroke-width="1.5"/>
+<text x="556" y="168" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="#202024">DINOv2 Patchify</text>
+<text x="904" y="168" text-anchor="end" font-family="Inter,sans-serif" font-size="14.5" font-weight="600" fill="#73737E">O(N) · linear</text>
+<line x1="730.0" y1="188.0" x2="730.0" y2="210.0" stroke="#9494A0" stroke-width="2.2"/>
+<polyline points="724.0,203.0 730.0,210.0 736.0,203.0" fill="none" stroke="#9494A0" stroke-width="2.2" stroke-linecap="round"/>
+<rect x="538" y="212" width="384" height="52" rx="6" fill="#FFFFFF" stroke="#C8C5D4" stroke-width="1.5"/>
+<text x="556" y="244" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="#202024">24× Frame Attention</text>
+<text x="904" y="244" text-anchor="end" font-family="Inter,sans-serif" font-size="14.5" font-weight="600" fill="#73737E">O(N) · per-view</text>
+<line x1="730.0" y1="264.0" x2="730.0" y2="288.0" stroke="#5E3A6E" stroke-width="2.2"/>
+<polyline points="724.0,281.0 730.0,288.0 736.0,281.0" fill="none" stroke="#5E3A6E" stroke-width="2.2" stroke-linecap="round"/>
+<rect x="520" y="290" width="420" height="148" rx="10" fill="#F5F0F8" stroke="#5E3A6E" stroke-width="2.6"/>
+<rect x="520" y="290" width="420" height="32" rx="6" fill="#5E3A6E"/>
+<text x="730.0" y="311" text-anchor="middle" font-family="Inter,sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.8" fill="#FFFFFF">PRIMARY BOTTLENECK · QUADRATIC WALL</text>
+<text x="730.0" y="354" text-anchor="middle" class="svg-serif" font-size="27" font-weight="700" fill="#452554">24× Global Attention</text>
+<text x="730.0" y="384" text-anchor="middle" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="#5E3A6E">Full all-to-all L × L Softmax · O(N²)</text>
+<text x="730.0" y="418" text-anchor="middle" font-family="Inter,sans-serif" font-size="18.5" font-weight="800" fill="#452554">728.8 s  (96.2% of runtime @ N = 1,000)</text>
+<line x1="730.0" y1="438.0" x2="730.0" y2="462.0" stroke="#5E3A6E" stroke-width="2.2"/>
+<polyline points="724.0,455.0 730.0,462.0 736.0,455.0" fill="none" stroke="#5E3A6E" stroke-width="2.2" stroke-linecap="round"/>
+<rect x="538" y="464" width="384" height="52" rx="6" fill="#FFFFFF" stroke="#C8C5D4" stroke-width="1.5"/>
+<text x="556" y="496" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="#202024">Camera + Dense DPT Heads</text>
+<text x="904" y="496" text-anchor="end" font-family="Inter,sans-serif" font-size="14.5" font-weight="600" fill="#73737E">O(N) · linear</text>
+<rect x="520" y="534" width="420" height="58" rx="6" fill="#F5F0F8" stroke="#D5C6E0" stroke-width="1.4"/>
+<text letter-spacing="0.2" x="730.0" y="569" text-anchor="middle" class="svg-serif" font-size="16.5" font-weight="600" fill="#452554">其余全部线性模块总耗时仅 29.1 s（仅占 3.8%）</text>
+<line x1="972" y1="12" x2="972" y2="594" stroke="#DFDDE5" stroke-width="1.5"/>
+<text x="996" y="24" font-family="Inter,sans-serif" font-size="20" font-weight="800" fill="#202024">3. Inference latency explodes</text>
+<text x="996" y="48" font-family="Inter,sans-serif" font-size="14.5" fill="#52525C">Original VGGT-1B on NVIDIA A800-80GB (BF16)</text>
+<line x1="1060" y1="484.0" x2="1470" y2="484.0" stroke="#202024" stroke-width="1.6"/>
+<text x="1048" y="490.0" text-anchor="end" font-family="Inter,sans-serif" font-size="15.5" fill="#52525C">0 s</text>
+<line x1="1060" y1="389.5" x2="1470" y2="389.5" stroke="#ECEBF0" stroke-width="1.2"/>
+<text x="1048" y="395.5" text-anchor="end" font-family="Inter,sans-serif" font-size="15.5" fill="#52525C">200 s</text>
+<line x1="1060" y1="295.0" x2="1470" y2="295.0" stroke="#ECEBF0" stroke-width="1.2"/>
+<text x="1048" y="301.0" text-anchor="end" font-family="Inter,sans-serif" font-size="15.5" fill="#52525C">400 s</text>
+<line x1="1060" y1="200.5" x2="1470" y2="200.5" stroke="#ECEBF0" stroke-width="1.2"/>
+<text x="1048" y="206.5" text-anchor="end" font-family="Inter,sans-serif" font-size="15.5" fill="#52525C">600 s</text>
+<line x1="1060" y1="106.0" x2="1470" y2="106.0" stroke="#ECEBF0" stroke-width="1.2"/>
+<text x="1048" y="112.0" text-anchor="end" font-family="Inter,sans-serif" font-size="15.5" fill="#52525C">800 s</text>
+<line x1="1060" y1="106" x2="1060" y2="484" stroke="#202024" stroke-width="1.6"/>
+<line x1="1060.0" y1="484" x2="1060.0" y2="491" stroke="#202024" stroke-width="1.5"/>
+<text x="1060.0" y="512" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="500" fill="#52525C">32</text>
+<line x1="1131.2" y1="484" x2="1131.2" y2="491" stroke="#202024" stroke-width="1.5"/>
+<text x="1131.2" y="512" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="500" fill="#52525C">200</text>
+<line x1="1215.9" y1="484" x2="1215.9" y2="491" stroke="#202024" stroke-width="1.5"/>
+<text x="1215.9" y="512" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="500" fill="#52525C">400</text>
+<line x1="1300.6" y1="484" x2="1300.6" y2="491" stroke="#202024" stroke-width="1.5"/>
+<text x="1300.6" y="512" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="500" fill="#52525C">600</text>
+<line x1="1385.3" y1="484" x2="1385.3" y2="491" stroke="#202024" stroke-width="1.5"/>
+<text x="1385.3" y="512" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="500" fill="#52525C">800</text>
+<line x1="1470.0" y1="484" x2="1470.0" y2="491" stroke="#202024" stroke-width="1.5"/>
+<text x="1470.0" y="512" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="800" fill="#202024">1,000</text>
+<text x="1265.0" y="540" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="600" fill="#2D2D34">Input views N (1.04M tokens at N = 1,000)</text>
+<polygon points="1060.0,483.2 1088.8,479.3 1131.2,468.3 1173.5,450.8 1215.9,426.7 1300.6,356.5 1385.3,256.6 1470.0,125.9 1470.0,470.2 1385.3,473.4 1300.6,476.1 1215.9,478.7 1173.5,480.1 1131.2,481.4 1088.8,482.7 1060.0,483.6" fill="#EAE2F0" fill-opacity="0.72"/>
+<polyline points="1060.0,483.6 1088.8,482.7 1131.2,481.4 1173.5,480.1 1215.9,478.7 1300.6,476.1 1385.3,473.4 1470.0,470.2" fill="none" stroke="#73737E" stroke-width="2.0" stroke-dasharray="5 4"/>
+<polyline points="1060.0,483.2 1088.8,479.3 1131.2,468.3 1173.5,450.8 1215.9,426.7 1300.6,356.5 1385.3,256.6 1470.0,125.9" fill="none" stroke="#5E3A6E" stroke-width="3.4"/>
+<circle cx="1060.0" cy="483.2" r="5.8" fill="#FFFFFF" stroke="#5E3A6E" stroke-width="2.6"/>
+<circle cx="1088.8" cy="479.3" r="5.8" fill="#FFFFFF" stroke="#5E3A6E" stroke-width="2.6"/>
+<circle cx="1131.2" cy="468.3" r="5.8" fill="#FFFFFF" stroke="#5E3A6E" stroke-width="2.6"/>
+<circle cx="1173.5" cy="450.8" r="5.8" fill="#FFFFFF" stroke="#5E3A6E" stroke-width="2.6"/>
+<circle cx="1215.9" cy="426.7" r="5.8" fill="#FFFFFF" stroke="#5E3A6E" stroke-width="2.6"/>
+<circle cx="1300.6" cy="356.5" r="5.8" fill="#FFFFFF" stroke="#5E3A6E" stroke-width="2.6"/>
+<circle cx="1385.3" cy="256.6" r="5.8" fill="#FFFFFF" stroke="#5E3A6E" stroke-width="2.6"/>
+<circle cx="1470.0" cy="125.9" r="5.8" fill="#FFFFFF" stroke="#5E3A6E" stroke-width="2.6"/>
+<rect x="1072" y="116" width="242" height="66" rx="6" fill="#FFFFFF" stroke="#5E3A6E" stroke-width="1.8"/>
+<text x="1193" y="143" text-anchor="middle" font-family="Inter,sans-serif" font-size="18" font-weight="800" fill="#452554">757.9 s (12.6 min)</text>
+<text x="1193" y="167" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="#5E3A6E">at N = 1,000 · 71.6 GB VRAM</text>
+<line x1="1314" y1="138" x2="1461.0" y2="127.9" stroke="#5E3A6E" stroke-width="1.8"/>
+<text x="1376.8" y="375.3" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="800" fill="#452554">24L Global Attn</text>
+<text x="1376.8" y="401.3" text-anchor="middle" font-family="Inter,sans-serif" font-size="14.5" font-weight="700" fill="#5E3A6E">O(N²) · 96.2%</text>
+<text x="1364.1" y="463.2" text-anchor="middle" font-family="Inter,sans-serif" font-size="13.5" font-weight="600" fill="#52525C">Non-global floor (29.1 s)</text>
+<rect x="996" y="556" width="508" height="40" rx="6" fill="#5E3A6E"/>
+<text letter-spacing="0.3" x="1250" y="582" text-anchor="middle" class="svg-serif" font-size="16.5" font-weight="600" fill="#FFFFFF">能否打破 O(N²) 算力墙，同时 100% 守住 VGGT-1B 精度？ →</text>
+</svg>
+    </div>
+  </div>
+  
+    <div class="corner-mark">
+    <svg width="32" height="32" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 4 C25.5 10.5 25.5 17.5 20 22 C14.5 17.5 14.5 10.5 20 4 Z" fill="#6F4C82"/>
+      <path d="M20 22 C27.5 22.5 33 27 34.5 33.5 C28 35 22.5 30 20 22 Z" fill="#6F4C82"/>
+      <path d="M20 22 C17.5 30 12 35 5.5 33.5 C7 27 12.5 22.5 20 22 Z" fill="#6F4C82"/>
+      <line x1="20" y1="22" x2="20" y2="8.5" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="20" y1="22" x2="30.5" y2="30.5" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
+      <line x1="20" y1="22" x2="9.5" y2="30.5" stroke="#FFFFFF" stroke-width="1.2" stroke-linecap="round"/>
+      <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
+    </svg></div>
+    <div class="corner-num">
+      <span class="cite-inline">VGGT-1B (Wang et al., CVPR 2025) · Measured on NVIDIA A800-80GB</span><span class="cite-sep">·</span><span>LinearVGGT 2/24</span>
+    </div>
+</section>
+<section class="slide" data-slide="3">
   <div class="pad">
     <div class="eyebrow">OUR CONTRIBUTION · LINEARVGGT OVERVIEW</div>
     <h2 class="s-title">14.54× faster at N = 1,000, matching VGGT-1B across 8 benchmarks</h2>
@@ -291,10 +424,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">NVIDIA A800-80GB · BF16</span><span class="cite-sep">·</span><span>LinearVGGT 2/23</span>
+      <span class="cite-inline">NVIDIA A800-80GB · BF16</span><span class="cite-sep">·</span><span>LinearVGGT 3/24</span>
     </div>
 </section>
-<section class="slide" data-slide="3">
+<section class="slide" data-slide="4">
   <div class="pad">
     <div class="eyebrow">RELATED WORK · VGGT LINEAR & HYBRID ACCELERATION (2026)</div>
     <h2 class="s-title">Positioning among 2026 linear, TTT & hybrid VGGT models</h2>
@@ -365,10 +498,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Concurrent 2026 VGGT Linear / TTT / Hybrid Distillation Literature</span><span class="cite-sep">·</span><span>LinearVGGT 3/23</span>
+      <span class="cite-inline">Concurrent 2026 VGGT Linear / TTT / Hybrid Distillation Literature</span><span class="cite-sep">·</span><span>LinearVGGT 4/24</span>
     </div>
 </section>
-<section class="slide divider" data-slide="4">
+<section class="slide divider" data-slide="5">
   <div class="div-center">
     <h1 class="div-title">Part 1: Spectral Discovery & Pipeline</h1>
     <p class="div-sub">Why 16 diffuse layers linearize cleanly while 8 high-rank layers require sparse routing</p>
@@ -385,10 +518,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 4/23</span>
+      <span>LinearVGGT 5/24</span>
     </div>
 </section>
-<section class="slide" data-slide="5">
+<section class="slide" data-slide="6">
   <div class="pad">
     <div class="eyebrow">PART 1 · SPECTRAL METRICS</div>
     <h2 class="s-title">How do we diagnose each global attention head?</h2>
@@ -1110,10 +1243,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">VGGT-1B · 24 Global Layers × 16 Heads</span><span class="cite-sep">·</span><span>LinearVGGT 5/23</span>
+      <span class="cite-inline">VGGT-1B · 24 Global Layers × 16 Heads</span><span class="cite-sep">·</span><span>LinearVGGT 6/24</span>
     </div>
 </section>
-<section class="slide" data-slide="6">
+<section class="slide" data-slide="7">
   <div class="pad">
     <div class="eyebrow">PART 1 · SPECTRAL DISCOVERY</div>
     <h2 class="s-title">384 global attention heads split into 16 diffuse and 8 sparse layers</h2>
@@ -1635,10 +1768,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">VGGT-1B (Wang et al., CVPR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 6/23</span>
+      <span class="cite-inline">VGGT-1B (Wang et al., CVPR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 7/24</span>
     </div>
 </section>
-<section class="slide" data-slide="7">
+<section class="slide" data-slide="8">
   <div class="pad">
     <div class="eyebrow">PART 1 · SPECTRAL ABLATION</div>
     <h2 class="s-title">Respecting spectral boundaries is decisive (+66.2 pp)</h2>
@@ -1723,10 +1856,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 7/23</span>
+      <span>LinearVGGT 8/24</span>
     </div>
 </section>
-<section class="slide" data-slide="8">
+<section class="slide" data-slide="9">
   <div class="pad">
     <div class="eyebrow">PART 1 · OVERVIEW</div>
     <h2 class="s-title">Three-stage unlabeled distillation (0.79% trainable params)</h2>
@@ -1827,10 +1960,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 8/23</span>
+      <span>LinearVGGT 9/24</span>
     </div>
 </section>
-<section class="slide divider" data-slide="9">
+<section class="slide divider" data-slide="10">
   <div class="div-center">
     <h1 class="div-title">Part 2: Closed-Form Bidirectional Delta</h1>
     <p class="div-sub">From Softmax kernel and KDA / Gated DeltaNet to exact inverse Gram whitening</p>
@@ -1847,10 +1980,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 9/23</span>
+      <span>LinearVGGT 10/24</span>
     </div>
 </section>
-<section class="slide" data-slide="10">
+<section class="slide" data-slide="11">
   <div class="pad">
     <div class="eyebrow">PART 2 · LINEAR ATTENTION PRIMER</div>
     <h2 class="s-title">What is Linear Attention?</h2>
@@ -2307,10 +2440,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Katharopoulos et al., ICML 2020</span><span class="cite-sep">·</span><span>LinearVGGT 10/23</span>
+      <span class="cite-inline">Katharopoulos et al., ICML 2020</span><span class="cite-sep">·</span><span>LinearVGGT 11/24</span>
     </div>
 </section>
-<section class="slide" data-slide="11">
+<section class="slide" data-slide="12">
   <div class="pad">
     <div class="eyebrow">PART 2 · FRONTIER LINEAR ATTENTION</div>
     <h2 class="s-title">Delta Rule: KDA & Gated DeltaNet via Test-Time Training</h2>
@@ -2641,10 +2774,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Kimi Linear / KDA (Moonshot AI, 2025) · Gated DeltaNet (ICLR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 11/23</span>
+      <span class="cite-inline">Kimi Linear / KDA (Moonshot AI, 2025) · Gated DeltaNet (ICLR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 12/24</span>
     </div>
 </section>
-<section class="slide" data-slide="12">
+<section class="slide" data-slide="13">
   <div class="pad">
     <div class="eyebrow">PART 2 · BI-DELTA FORMULATION</div>
     <h2 class="s-title">Unordered 3D views: global least-squares objective</h2>
@@ -2910,10 +3043,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Global Bidirectional Extension of Delta Rule</span><span class="cite-sep">·</span><span>LinearVGGT 12/23</span>
+      <span class="cite-inline">Global Bidirectional Extension of Delta Rule</span><span class="cite-sep">·</span><span>LinearVGGT 13/24</span>
     </div>
 </section>
-<section class="slide" data-slide="13">
+<section class="slide" data-slide="14">
   <div class="pad">
     <div class="eyebrow">PART 2 · CORE THEORETICAL DIFFERENCE</div>
     <h2 class="s-title">Our global solve vs. LLM Delta Rule: the Gram matrix</h2>
@@ -3118,10 +3251,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Exact Bidirectional Closed Form vs. 1-Step Streaming TTT</span><span class="cite-sep">·</span><span>LinearVGGT 13/23</span>
+      <span class="cite-inline">Exact Bidirectional Closed Form vs. 1-Step Streaming TTT</span><span class="cite-sep">·</span><span>LinearVGGT 14/24</span>
     </div>
 </section>
-<section class="slide" data-slide="14">
+<section class="slide" data-slide="15">
   <div class="pad">
     <div class="eyebrow">PART 2 · CONCRETE NUMERICAL PROOF</div>
     <h2 class="s-title">100× white-wall calculation: why (KᵀK)⁻¹ changes everything</h2>
@@ -3656,10 +3789,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 14/23</span>
+      <span>LinearVGGT 15/24</span>
     </div>
 </section>
-<section class="slide" data-slide="15">
+<section class="slide" data-slide="16">
   <div class="pad">
     <div class="eyebrow">PART 2 · COMPLETE BI-DELTA OBJECTIVE</div>
     <h2 class="s-title">From ideal solve to 1,000-view 3D: three practical pieces</h2>
@@ -4339,10 +4472,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 15/23</span>
+      <span>LinearVGGT 16/24</span>
     </div>
 </section>
-<section class="slide" data-slide="16">
+<section class="slide" data-slide="17">
   <div class="pad">
     <div class="eyebrow">PART 2 · ADDITIVE LINEAR BASELINE SELECTION</div>
     <h2 class="s-title">Selecting the strongest additive baseline: why PolaFormer?</h2>
@@ -4429,10 +4562,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">ELU+1 (ICML 2020) · Hedgehog (ICLR 2024) · PolaFormer (ICLR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 16/23</span>
+      <span class="cite-inline">ELU+1 (ICML 2020) · Hedgehog (ICLR 2024) · PolaFormer (ICLR 2025)</span><span class="cite-sep">·</span><span>LinearVGGT 17/24</span>
     </div>
 </section>
-<section class="slide" data-slide="17">
+<section class="slide" data-slide="18">
   <div class="pad">
     <div class="eyebrow">PART 2 · BI-DELTA ABLATION VS. POLAFORMER</div>
     <h2 class="s-title">Inverse Gram whitening cuts attention fit error by 7.72×</h2>
@@ -4526,10 +4659,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 17/23</span>
+      <span>LinearVGGT 18/24</span>
     </div>
 </section>
-<section class="slide divider" data-slide="18">
+<section class="slide divider" data-slide="19">
   <div class="div-center">
     <h1 class="div-title">Part 3: Block-Sparse Routing & Results</h1>
     <p class="div-sub">2D-Hilbert dual-scored sparse routing, N = 1,000 Amdahl scaling, and 8 zero-shot benchmarks</p>
@@ -4546,10 +4679,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 18/23</span>
+      <span>LinearVGGT 19/24</span>
     </div>
 </section>
-<section class="slide" data-slide="19">
+<section class="slide" data-slide="20">
   <div class="pad">
     <div class="eyebrow">PART 3 · 8 HIGH-RANK LAYERS</div>
     <h2 class="s-title">2D-Hilbert block-sparse routing with dual scoring</h2>
@@ -4879,10 +5012,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">MiniMax MSA2 + DeepSeek-V3.2 DSA (2025–2026)</span><span class="cite-sep">·</span><span>LinearVGGT 19/23</span>
+      <span class="cite-inline">MiniMax MSA2 + DeepSeek-V3.2 DSA (2025–2026)</span><span class="cite-sep">·</span><span>LinearVGGT 20/24</span>
     </div>
 </section>
-<section class="slide" data-slide="20">
+<section class="slide" data-slide="21">
   <div class="pad">
     <div class="eyebrow">PART 3 · SPARSE SCORING GEOMETRY</div>
     <h2 class="s-title">Why Box-Envelope? Bounding block-max instead of averaging</h2>
@@ -5158,10 +5291,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Axis-Aligned Bounding-Box Upper Bound (cf. Quest, ICML 2024)</span><span class="cite-sep">·</span><span>LinearVGGT 20/23</span>
+      <span class="cite-inline">Axis-Aligned Bounding-Box Upper Bound (cf. Quest, ICML 2024)</span><span class="cite-sep">·</span><span>LinearVGGT 21/24</span>
     </div>
 </section>
-<section class="slide" data-slide="21">
+<section class="slide" data-slide="22">
   <div class="pad">
     <div class="eyebrow">PART 3 · SPARSE ROUTING ABLATION</div>
     <h2 class="s-title">Single-variable sparse ablation: 16-Head, Box-Envelope & tail</h2>
@@ -5276,10 +5409,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Controlled Single-Variable Sparse Ablation · NVIDIA A800-80GB</span><span class="cite-sep">·</span><span>LinearVGGT 21/23</span>
+      <span class="cite-inline">Controlled Single-Variable Sparse Ablation · NVIDIA A800-80GB</span><span class="cite-sep">·</span><span>LinearVGGT 22/24</span>
     </div>
 </section>
-<section class="slide" data-slide="22">
+<section class="slide" data-slide="23">
   <div class="pad">
     <div class="eyebrow">PART 3 · SCALING & FULL EVALUATION</div>
     <h2 class="s-title">Global attention drops below the fixed backbone floor</h2>
@@ -5345,10 +5478,10 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span class="cite-inline">Zero-shot · 8 official benchmarks</span><span class="cite-sep">·</span><span>LinearVGGT 22/23</span>
+      <span class="cite-inline">Zero-shot · 8 official benchmarks</span><span class="cite-sep">·</span><span>LinearVGGT 23/24</span>
     </div>
 </section>
-<section class="slide" data-slide="23">
+<section class="slide" data-slide="24">
   <div class="pad">
     <div class="eyebrow">PART 3 · LIMITATIONS & CLOSING</div>
     <h2 class="s-title">Two residual boundaries — and clear next directions</h2>
@@ -5417,7 +5550,7 @@ table.tril-table tr.sum-row td {
       <circle cx="20" cy="22" r="2.0" fill="#FFFFFF"/>
     </svg></div>
     <div class="corner-num">
-      <span>LinearVGGT 23/23</span>
+      <span>LinearVGGT 24/24</span>
     </div>
 </section>
 <script>

@@ -42,7 +42,7 @@ OUT_PDF = REPO / "report" / "LinearVGGT_Defense_Slides.pdf"
 
 BOX_3D_IMG = REPO / "report" / "figures" / "box_envelope_3d.png"
 PART_A_PCD_IMG = REPO / "report" / "figures" / "part_a_pcd_slide.png"
-TOTAL_SLIDES = 23
+TOTAL_SLIDES = 24
 
 # ─── Trillium Plum Research Palette + Semantic Lecture Accents ───
 INK = "#202024"
@@ -356,6 +356,178 @@ def content_slide(
 # ══════════════════════════════════════════════════════════════════════════════
 # SLIDE 02: INTRO LATENCY + 8-BENCHMARK PARITY
 # ══════════════════════════════════════════════════════════════════════════════
+def svg_02_motivation() -> str:
+    """Slide 2: 3-panel Motivation Intro — (1) VGGT quality vs COLMAP, (2) O(N^2) Global Attn arch, (3) VGGT-only scaling wall."""
+    W, H = 1504, 608
+    p = [f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg">']
+
+    # ── PANEL 1 (0 .. 468): Why VGGT? Quality & Robustness vs. COLMAP ──
+    p.append(f'<text x="0" y="24" font-family="Inter,sans-serif" font-size="20" font-weight="800" fill="{INK}">1. Why VGGT? Robust 3D quality</text>')
+    p.append(f'<text x="0" y="48" font-family="Inter,sans-serif" font-size="14.5" fill="{MID}">Outperforms classical COLMAP on hard 3D cases</text>')
+
+    # Clean monochrome legend for Panel 1
+    p.append(f'<rect x="0" y="68" width="14" height="14" rx="2" fill="#D5D2DC"/>')
+    p.append(f'<text x="20" y="80" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="{MID}">COLMAP (SfM)</text>')
+    p.append(f'<rect x="148" y="68" width="14" height="14" rx="2" fill="{PLUM}"/>')
+    p.append(f'<text x="168" y="80" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="{PLUM}">VGGT-1B (Feed-Forward)</text>')
+
+    # Sub-block A: Registration Rate (%) on hard cases (y=102..292)
+    p.append(f'<text x="0" y="114" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" fill="{PLUM_DARK}">View Registration Rate (% ↑)</text>')
+    bx0, bw_max = 0, 356
+    reg_items = [
+        ("TUM No-Texture (Blank Wall)", 0.0, 100.0, "0% fail", "100%"),
+        ("TUM Long Office (Wide Baseline)", 31.3, 100.0, "31.3%", "100%"),
+    ]
+    for i, (lbl, vc, vv, tc, tv) in enumerate(reg_items):
+        yy = 132 + i * 82
+        p.append(f'<text x="0" y="{yy+14}" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="{INK}">{lbl}</text>')
+        wc = max(6.0, (vc / 100.0) * bw_max)
+        wv = (vv / 100.0) * bw_max
+        p.append(f'<rect x="{bx0}" y="{yy+24}" width="{wc:.1f}" height="20" rx="3" fill="#D5D2DC"/>')
+        p.append(f'<text x="{bx0+wc+10:.1f}" y="{yy+39}" font-family="Inter,sans-serif" font-size="13.5" font-weight="700" fill="{MID}">{tc}</text>')
+        p.append(f'<rect x="{bx0}" y="{yy+48}" width="{wv:.1f}" height="20" rx="3" fill="{PLUM}"/>')
+        p.append(f'<text x="{bx0+wv+10:.1f}" y="{yy+63}" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="{PLUM}">{tv}</text>')
+
+    # Sub-block B: Reconstruction & Pose Error comparison (y=314..512)
+    p.append(f'<line x1="0" y1="306" x2="462" y2="306" stroke="{RULE}" stroke-width="1.2"/>')
+    p.append(f'<text x="0" y="334" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" fill="{PLUM_DARK}">3D Geometry &amp; Pose Error (↓ lower is better)</text>')
+    err_items = [
+        ("Dynamic Walking · 3D CD", 109.9, 15.0, 115.0, "109.9 cm", "15.0 cm (−7.3×)"),
+        ("TUM Desk · Pose ATE", 2.69, 1.92, 3.2, "2.69 cm", "1.92 cm"),
+    ]
+    for i, (lbl, vc, vv, vmax, tc, tv) in enumerate(err_items):
+        yy = 352 + i * 82
+        p.append(f'<text x="0" y="{yy+14}" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="{INK}">{lbl}</text>')
+        wc = (vc / vmax) * 320.0
+        wv = (vv / vmax) * 320.0
+        p.append(f'<rect x="{bx0}" y="{yy+24}" width="{wc:.1f}" height="20" rx="3" fill="#D5D2DC"/>')
+        p.append(f'<text x="{bx0+wc+10:.1f}" y="{yy+39}" font-family="Inter,sans-serif" font-size="13.5" font-weight="700" fill="{MID}">{tc}</text>')
+        p.append(f'<rect x="{bx0}" y="{yy+48}" width="{wv:.1f}" height="20" rx="3" fill="{PLUM}"/>')
+        p.append(f'<text x="{bx0+wv+10:.1f}" y="{yy+63}" font-family="Inter,sans-serif" font-size="14" font-weight="800" fill="{PLUM}">{tv}</text>')
+
+    # Panel 1 bottom summary pill
+    p.append(f'<rect x="0" y="534" width="462" height="58" rx="6" fill="{MIST}" stroke="{SLATE_BORDER}" stroke-width="1.3"/>')
+    p.append(f'<text letter-spacing="0.2" x="231" y="569" text-anchor="middle" class="svg-serif" font-size="16.5" font-weight="600" fill="{INK}">单次前向直出位姿 + 稠密点云，公认 3D 强基座</text>')
+
+    # Divider 1
+    p.append(f'<line x1="488" y1="12" x2="488" y2="594" stroke="{RULE}" stroke-width="1.5"/>')
+
+    # ── PANEL 2 (512 .. 948, w=436): But... Where is the O(N^2) Bottleneck? ──
+    mx = 512
+    mw = 436
+    mcx = mx + mw / 2.0
+    p.append(f'<text x="{mx}" y="24" font-family="Inter,sans-serif" font-size="20" font-weight="800" fill="{INK}">2. But: the O(N²) bottleneck</text>')
+    p.append(f'<text x="{mx}" y="48" font-family="Inter,sans-serif" font-size="14.5" fill="{MID}">24L alternating Frame + Global Attention</text>')
+
+    # Input pill
+    p.append(f'<rect x="{mx+46}" y="72" width="{mw-92}" height="40" rx="20" fill="{MIST}" stroke="{SLATE_BORDER}" stroke-width="1.4"/>')
+    p.append(f'<text x="{mcx:.1f}" y="97" text-anchor="middle" font-family="Inter,sans-serif" font-size="14.5" font-weight="700" fill="{INK}">N RGB Views → L = N × 1,041 Tokens</text>')
+
+    def down_arrow(cx: float, y_a: float, y_b: float, col: str = ARROW) -> None:
+        p.append(f'<line x1="{cx:.1f}" y1="{y_a:.1f}" x2="{cx:.1f}" y2="{y_b-2:.1f}" stroke="{col}" stroke-width="2.2"/>')
+        p.append(f'<polyline points="{cx-6:.1f},{y_b-9:.1f} {cx:.1f},{y_b-2:.1f} {cx+6:.1f},{y_b-9:.1f}" fill="none" stroke="{col}" stroke-width="2.2" stroke-linecap="round"/>')
+
+    down_arrow(mcx, 112, 136)
+
+    # Node 1: DINOv2 Patchify
+    p.append(f'<rect x="{mx+26}" y="136" width="{mw-52}" height="52" rx="6" fill="#FFFFFF" stroke="{SLATE_BORDER}" stroke-width="1.5"/>')
+    p.append(f'<text x="{mx+44}" y="168" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="{INK}">DINOv2 Patchify</text>')
+    p.append(f'<text x="{mx+mw-44}" y="168" text-anchor="end" font-family="Inter,sans-serif" font-size="14.5" font-weight="600" fill="{MUTE}">O(N) · linear</text>')
+
+    down_arrow(mcx, 188, 212)
+
+    # Node 2: 24x Frame Attention
+    p.append(f'<rect x="{mx+26}" y="212" width="{mw-52}" height="52" rx="6" fill="#FFFFFF" stroke="{SLATE_BORDER}" stroke-width="1.5"/>')
+    p.append(f'<text x="{mx+44}" y="244" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="{INK}">24× Frame Attention</text>')
+    p.append(f'<text x="{mx+mw-44}" y="244" text-anchor="end" font-family="Inter,sans-serif" font-size="14.5" font-weight="600" fill="{MUTE}">O(N) · per-view</text>')
+
+    down_arrow(mcx, 264, 290, PLUM)
+
+    # HERO BOTTLENECK NODE: 24x Global Attention (BIG DEEP PLUM CALLOUT!)
+    p.append(f'<rect x="{mx+8}" y="290" width="{mw-16}" height="148" rx="10" fill="{LAV_SOFT}" stroke="{PLUM}" stroke-width="2.6"/>')
+    p.append(f'<rect x="{mx+8}" y="290" width="{mw-16}" height="32" rx="6" fill="{PLUM}"/>')
+    p.append(f'<text x="{mcx:.1f}" y="311" text-anchor="middle" font-family="Inter,sans-serif" font-size="13.5" font-weight="800" letter-spacing="0.8" fill="#FFFFFF">PRIMARY BOTTLENECK · QUADRATIC WALL</text>')
+    p.append(f'<text x="{mcx:.1f}" y="354" text-anchor="middle" class="svg-serif" font-size="27" font-weight="700" fill="{PLUM_DARK}">24× Global Attention</text>')
+    p.append(f'<text x="{mcx:.1f}" y="384" text-anchor="middle" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="{PLUM}">Full all-to-all L × L Softmax · O(N²)</text>')
+    p.append(f'<text x="{mcx:.1f}" y="418" text-anchor="middle" font-family="Inter,sans-serif" font-size="18.5" font-weight="800" fill="{PLUM_DARK}">728.8 s  (96.2% of runtime @ N = 1,000)</text>')
+
+    down_arrow(mcx, 438, 464, PLUM)
+
+    # Node 4: Camera & Dense DPT Heads
+    p.append(f'<rect x="{mx+26}" y="464" width="{mw-52}" height="52" rx="6" fill="#FFFFFF" stroke="{SLATE_BORDER}" stroke-width="1.5"/>')
+    p.append(f'<text x="{mx+44}" y="496" font-family="Inter,sans-serif" font-size="16" font-weight="700" fill="{INK}">Camera + Dense DPT Heads</text>')
+    p.append(f'<text x="{mx+mw-44}" y="496" text-anchor="end" font-family="Inter,sans-serif" font-size="14.5" font-weight="600" fill="{MUTE}">O(N) · linear</text>')
+
+    # Panel 2 bottom summary pill
+    p.append(f'<rect x="{mx+8}" y="534" width="{mw-16}" height="58" rx="6" fill="{LAV_SOFT}" stroke="{LAV_BORDER}" stroke-width="1.4"/>')
+    p.append(f'<text letter-spacing="0.2" x="{mcx:.1f}" y="569" text-anchor="middle" class="svg-serif" font-size="16.5" font-weight="600" fill="{PLUM_DARK}">其余全部线性模块总耗时仅 29.1 s（仅占 3.8%）</text>')
+
+    # Divider 2
+    p.append(f'<line x1="972" y1="12" x2="972" y2="594" stroke="{RULE}" stroke-width="1.5"/>')
+
+    # ── PANEL 3 (996 .. 1504): VGGT-1B-Only End-to-End Latency Scaling Curve (NO LinearVGGT line yet!) ──
+    rx0, rx1 = 1060, 1470
+    y0, y1 = 106, 484
+    rpw, rph = rx1 - rx0, y1 - y0
+    px = lambda n: rx0 + ((n - 32.0) / (1000.0 - 32.0)) * rpw
+    py = lambda s: y1 - (s / 800.0) * rph
+
+    p.append(f'<text x="996" y="24" font-family="Inter,sans-serif" font-size="20" font-weight="800" fill="{INK}">3. Inference latency explodes</text>')
+    p.append(f'<text x="996" y="48" font-family="Inter,sans-serif" font-size="14.5" fill="{MID}">Original VGGT-1B on NVIDIA A800-80GB (BF16)</text>')
+
+    for v in [0, 200, 400, 600, 800]:
+        yy = py(v)
+        p.append(f'<line x1="{rx0}" y1="{yy:.1f}" x2="{rx1}" y2="{yy:.1f}" stroke="{INK if v==0 else GRID}" stroke-width="{1.6 if v==0 else 1.2}"/>')
+        p.append(f'<text x="{rx0-12}" y="{yy+6:.1f}" text-anchor="end" font-family="Inter,sans-serif" font-size="15.5" fill="{MID}">{v} s</text>')
+    p.append(f'<line x1="{rx0}" y1="{y0}" x2="{rx0}" y2="{y1}" stroke="{INK}" stroke-width="1.6"/>')
+
+    for n in [32, 200, 400, 600, 800, 1000]:
+        xx = px(n)
+        p.append(f'<line x1="{xx:.1f}" y1="{y1}" x2="{xx:.1f}" y2="{y1+7}" stroke="{INK}" stroke-width="1.5"/>')
+        p.append(f'<text x="{xx:.1f}" y="{y1+28}" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="{800 if n==1000 else 500}" fill="{INK if n==1000 else MID}">{n:,}</text>')
+    p.append(f'<text x="{(rx0+rx1)/2:.1f}" y="{y1+56}" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="600" fill="{BODY}">Input views N (1.04M tokens at N = 1,000)</text>')
+
+    ns = [32, 100, 200, 300, 400, 600, 800, 1000]
+    tv = [sc_data["vggt_1b_dense"][str(n)]["sec"] for n in ns]
+    tg = [sc_data["vggt_1b_dense"][str(n)]["global_attn_sec"] for n in ns]
+    tf = [t - g for t, g in zip(tv, tg)]  # non-global linear floor
+
+    # Shaded plum area between linear floor and total VGGT curve = 24L Global Attention overhead!
+    poly_top = " ".join(f"{px(n):.1f},{py(t):.1f}" for n, t in zip(ns, tv))
+    poly_bot = " ".join(f"{px(n):.1f},{py(f):.1f}" for n, f in zip(reversed(ns), reversed(tf)))
+    p.append(f'<polygon points="{poly_top} {poly_bot}" fill="{LAVENDER}" fill-opacity="0.72"/>')
+
+    # Subtle linear floor line (all non-global modules = 29.1 s at N=1,000)
+    floor_pts = " ".join(f"{px(n):.1f},{py(f):.1f}" for n, f in zip(ns, tf))
+    p.append(f'<polyline points="{floor_pts}" fill="none" stroke="{MUTE}" stroke-width="2.0" stroke-dasharray="5 4"/>')
+
+    # VGGT-1B quadratic total curve (prominent deep plum!)
+    v_pts = " ".join(f"{px(n):.1f},{py(t):.1f}" for n, t in zip(ns, tv))
+    p.append(f'<polyline points="{v_pts}" fill="none" stroke="{PLUM}" stroke-width="3.4"/>')
+    for n, t in zip(ns, tv):
+        p.append(f'<circle cx="{px(n):.1f}" cy="{py(t):.1f}" r="5.8" fill="#FFFFFF" stroke="{PLUM}" stroke-width="2.6"/>')
+
+    # Clear callout annotations inside Panel 3
+    p.append(f'<rect x="{rx0+12}" y="{y0+10}" width="242" height="66" rx="6" fill="#FFFFFF" stroke="{PLUM}" stroke-width="1.8"/>')
+    p.append(f'<text x="{rx0+133}" y="{y0+37}" text-anchor="middle" font-family="Inter,sans-serif" font-size="18" font-weight="800" fill="{PLUM_DARK}">757.9 s (12.6 min)</text>')
+    p.append(f'<text x="{rx0+133}" y="{y0+61}" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="600" fill="{PLUM}">at N = 1,000 · 71.6 GB VRAM</text>')
+    p.append(f'<line x1="{rx0+254}" y1="{y0+32}" x2="{px(1000)-9:.1f}" y2="{py(757.9)+2:.1f}" stroke="{PLUM}" stroke-width="1.8"/>')
+
+    # Area label for 96.2% Global Attention
+    p.append(f'<text x="{px(780):.1f}" y="{py(230):.1f}" text-anchor="middle" font-family="Inter,sans-serif" font-size="15.5" font-weight="800" fill="{PLUM_DARK}">24L Global Attn</text>')
+    p.append(f'<text x="{px(780):.1f}" y="{py(175):.1f}" text-anchor="middle" font-family="Inter,sans-serif" font-size="14.5" font-weight="700" fill="{PLUM}">O(N²) · 96.2%</text>')
+
+    # Non-global floor label
+    p.append(f'<text x="{px(750):.1f}" y="{py(44):.1f}" text-anchor="middle" font-family="Inter,sans-serif" font-size="13.5" font-weight="600" fill="{MID}">Non-global floor (29.1 s)</text>')
+
+    # Panel 3 bottom question teaser (leads straight into Slide 3 reveal!)
+    p.append(f'<rect x="996" y="556" width="508" height="40" rx="6" fill="{PLUM}"/>')
+    p.append(f'<text letter-spacing="0.3" x="1250" y="582" text-anchor="middle" class="svg-serif" font-size="16.5" font-weight="600" fill="#FFFFFF">能否打破 O(N²) 算力墙，同时 100% 守住 VGGT-1B 精度？ →</text>')
+
+    p.append("</svg>")
+    return "\n".join(p)
+
+
 def svg_02_intro() -> str:
     W, H = 1504, 608
     p = [f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg">']
@@ -2032,6 +2204,18 @@ def build_html() -> str:
         s01,
         content_slide(
             2,
+            "VGGT excels at multi-view 3D — but hits an O(N²) wall",
+            svg_02_motivation(),
+            eyebrow="INTRODUCTION · PROBLEM & MOTIVATION",
+            lead_html=(
+                'Since CVPR 2025, <span class="hl">VGGT-1B</span> has become the standard feed-forward 3D backbone '
+                '— overcoming COLMAP’s weak-texture and dynamic failures — yet its 24L global attention explodes to '
+                '<span class="hl">757.9 s (96.2%)</span> at N = 1,000.'
+            ),
+            cite="VGGT-1B (Wang et al., CVPR 2025) · Measured on NVIDIA A800-80GB",
+        ),
+        content_slide(
+            3,
             "14.54× faster at N = 1,000, matching VGGT-1B across 8 benchmarks",
             svg_02_intro(),
             eyebrow="OUR CONTRIBUTION · LINEARVGGT OVERVIEW",
@@ -2043,7 +2227,7 @@ def build_html() -> str:
             cite="NVIDIA A800-80GB · BF16",
         ),
         content_slide(
-            3,
+            4,
             "Positioning among 2026 linear, TTT & hybrid VGGT models",
             svg_03_related_work(),
             eyebrow="RELATED WORK · VGGT LINEAR & HYBRID ACCELERATION (2026)",
@@ -2055,26 +2239,26 @@ def build_html() -> str:
             cite="Concurrent 2026 VGGT Linear / TTT / Hybrid Distillation Literature",
         ),
         divider_slide(
-            4,
+            5,
             "Part 1: Spectral Discovery & Pipeline",
             "Why 16 diffuse layers linearize cleanly while 8 high-rank layers require sparse routing",
         ),
         content_slide(
-            5,
+            6,
             "How do we diagnose each global attention head?",
             svg_04_spectral_metrics(),
             eyebrow="PART 1 · SPECTRAL METRICS",
             cite="VGGT-1B · 24 Global Layers × 16 Heads",
         ),
         content_slide(
-            6,
+            7,
             "384 global attention heads split into 16 diffuse and 8 sparse layers",
             svg_05_spectral_matrix(),
             eyebrow="PART 1 · SPECTRAL DISCOVERY",
             cite="VGGT-1B (Wang et al., CVPR 2025)",
         ),
         content_slide(
-            7,
+            8,
             "Respecting spectral boundaries is decisive (+66.2 pp)",
             svg_06_layer_ablation(),
             eyebrow="PART 1 · SPECTRAL ABLATION",
@@ -2084,7 +2268,7 @@ def build_html() -> str:
             ),
         ),
         content_slide(
-            8,
+            9,
             "Three-stage unlabeled distillation (0.79% trainable params)",
             svg_07_pipeline(),
             eyebrow="PART 1 · OVERVIEW",
@@ -2095,19 +2279,19 @@ def build_html() -> str:
             ),
         ),
         divider_slide(
-            9,
+            10,
             "Part 2: Closed-Form Bidirectional Delta",
             "From Softmax kernel and KDA / Gated DeltaNet to exact inverse Gram whitening",
         ),
         content_slide(
-            10,
+            11,
             "What is Linear Attention?",
             svg_09_what_is_linear(),
             eyebrow="PART 2 · LINEAR ATTENTION PRIMER",
             cite="Katharopoulos et al., ICML 2020",
         ),
         content_slide(
-            11,
+            12,
             "Delta Rule: KDA & Gated DeltaNet via Test-Time Training",
             svg_10_delta_rule(),
             eyebrow="PART 2 · FRONTIER LINEAR ATTENTION",
@@ -2119,33 +2303,33 @@ def build_html() -> str:
             cite="Kimi Linear / KDA (Moonshot AI, 2025) · Gated DeltaNet (ICLR 2025)",
         ),
         content_slide(
-            12,
+            13,
             "Unordered 3D views: global least-squares objective",
             svg_11_global_objective(),
             eyebrow="PART 2 · BI-DELTA FORMULATION",
             cite="Global Bidirectional Extension of Delta Rule",
         ),
         content_slide(
-            13,
+            14,
             "Our global solve vs. LLM Delta Rule: the Gram matrix",
             svg_12_compare_gram(),
             eyebrow="PART 2 · CORE THEORETICAL DIFFERENCE",
             cite="Exact Bidirectional Closed Form vs. 1-Step Streaming TTT",
         ),
         content_slide(
-            14,
+            15,
             "100× white-wall calculation: why (KᵀK)⁻¹ changes everything",
             svg_13_whitewall_calc(),
             eyebrow="PART 2 · CONCRETE NUMERICAL PROOF",
         ),
         content_slide(
-            15,
+            16,
             "From ideal solve to 1,000-view 3D: three practical pieces",
             svg_14_full_objective(),
             eyebrow="PART 2 · COMPLETE BI-DELTA OBJECTIVE",
         ),
         content_slide(
-            16,
+            17,
             "Selecting the strongest additive baseline: why PolaFormer?",
             svg_16_additive_baseline(),
             eyebrow="PART 2 · ADDITIVE LINEAR BASELINE SELECTION",
@@ -2157,7 +2341,7 @@ def build_html() -> str:
             cite="ELU+1 (ICML 2020) · Hedgehog (ICLR 2024) · PolaFormer (ICLR 2025)",
         ),
         content_slide(
-            17,
+            18,
             "Inverse Gram whitening cuts attention fit error by 7.72×",
             svg_15_operator_ablation(),
             eyebrow="PART 2 · BI-DELTA ABLATION VS. POLAFORMER",
@@ -2167,26 +2351,26 @@ def build_html() -> str:
             ),
         ),
         divider_slide(
-            18,
+            19,
             "Part 3: Block-Sparse Routing & Results",
             "2D-Hilbert dual-scored sparse routing, N = 1,000 Amdahl scaling, and 8 zero-shot benchmarks",
         ),
         content_slide(
-            19,
+            20,
             "2D-Hilbert block-sparse routing with dual scoring",
             svg_17_block_sparse(),
             eyebrow="PART 3 · 8 HIGH-RANK LAYERS",
             cite="MiniMax MSA2 + DeepSeek-V3.2 DSA (2025–2026)",
         ),
         content_slide(
-            20,
+            21,
             "Why Box-Envelope? Bounding block-max instead of averaging",
             svg_18_box_envelope(),
             eyebrow="PART 3 · SPARSE SCORING GEOMETRY",
             cite="Axis-Aligned Bounding-Box Upper Bound (cf. Quest, ICML 2024)",
         ),
         content_slide(
-            21,
+            22,
             "Single-variable sparse ablation: 16-Head, Box-Envelope & tail",
             svg_20_sparse_ablation(),
             eyebrow="PART 3 · SPARSE ROUTING ABLATION",
@@ -2198,14 +2382,14 @@ def build_html() -> str:
             cite="Controlled Single-Variable Sparse Ablation · NVIDIA A800-80GB",
         ),
         content_slide(
-            22,
+            23,
             "Global attention drops below the fixed backbone floor",
             f'<div class="two-col-18"><div>{svg_18_amdahl()}</div><div>{html_18_trillium_table()}</div></div>',
             eyebrow="PART 3 · SCALING & FULL EVALUATION",
             cite="Zero-shot · 8 official benchmarks",
         ),
         content_slide(
-            23,
+            24,
             "Two residual boundaries — and clear next directions",
             svg_19_limits(),
             eyebrow="PART 3 · LIMITATIONS & CLOSING",
