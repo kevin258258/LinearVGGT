@@ -1927,17 +1927,17 @@ def svg_04_part_a_repro() -> str:
 
 
 def svg_03_related_work() -> str:
-    """Slide 5: Clean Trillium positioning table purely comparing concurrent VGGT acceleration methods."""
+    """Slide 5: Trillium positioning against 2026 linear / TTT / hybrid VGGT methods (VGG-T³, ZipMap, VGGT-Prime, Zebra3D)."""
     W, H = 1464, 610
     p = [f'<svg width="{W}" height="{H}" viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg">']
 
     # Column x-coordinates (total width 1464)
     cols = [
-        (22, "VGGT Method", "start"),
-        (336, "Acceleration Mechanism", "start"),
-        (714, "Paradigm &amp; Cost", "start"),
-        (946, "Measured Speedup", "start"),
-        (1140, "Key Gap vs. Ours", "start"),
+        (22, "Method (2026)", "start"),
+        (308, "Linear / Sparse Mechanism", "start"),
+        (696, "Training Paradigm", "start"),
+        (932, "Speedup", "start"),
+        (1106, "Key Gap vs. Ours", "start"),
     ]
 
     # Table header band
@@ -1953,11 +1953,11 @@ def svg_03_related_work() -> str:
         )
 
     rows = [
-        ("FastVGGT", "Shen et al., ICLR 2026", "免训练 Token 分区合并", "Full-Global · 0-train", "~4× @ N=1,000", "全层有损合并，千帧提速有限", False),
-        ("Faster VGGT", "Wang et al., 2025", "全 24 层同质块稀疏", "Full-Global · 0-train", "~3–4× @ N=1,000", "硬剪弥散层，错失线性速度下界", False),
-        ("AVGGT", "Sun et al., CVPR 2026", "浅层改帧内 + KV 网格降采样", "Full-Global · 0-train", "8–10× @ N=800", "舍弃浅层跨帧交互，均匀降采样失细", False),
-        ("FlashVGGT / StreamVGGT", "CVPR 2026 / 2025", "压缩描述符 / 流式状态递推", "Streaming · Retrained", "Linear (chunked)", "打破单次全全局双向交互范式", False),
-        ("LinearVGGT (Ours)", "Spectral 16L + 8L Hybrid", "16L 闭式 Bi-Delta + 8L 二维块稀疏", "Full-Global · 0.79%", "14.54× @ N=1,000", "保留单次全全局 · 12.3×@800 / 8 基准保真", True),
+        ("VGG-T³", "NVIDIA, CVPR 2026", "TTT 迭代更新固定 MLP 压缩全局 KV", "Full Retrain · 3D GT", "11.6× @ 1K", "需大规模重训与迭代 TTT，缺精确稀疏支路", False),
+        ("ZipMap", "DeepMind / Cornell, CVPR 2026", "双向状态化 TTT 压缩整场景隐状态", "From Scratch · 3D GT", ">20× (H100)", "从头大规模有监督预训练，非冻结架构蒸馏", False),
+        ("VGGT-Prime", "arXiv 2026.09", "逐头动态路由（Mean / 线性代理 / 精确）", "Distill · Head Router", "8×", "异构动态路由 + 传统加性代理，无逆 Gram 白化", False),
+        ("Zebra3D", "arXiv 2026.10", "层级 Linear + Tile-Sparse（浅线深稀）", "Distill / Affine Fit", "6.2×", "缺逆 Gram 纠错白化，未发现三明治频谱结构", False),
+        ("LinearVGGT (Ours)", "Spectral 16L + 8L Hybrid", "16L 单步闭式 Bi-Delta + 8L 二维 Box-MSA2", "0.79% Unlabeled (1.8h)", "14.54× @ 1K", "无迭代单步闭式解 + 零标签蒸馏 · 8 基准保真", True),
     ]
 
     row_h = 74
@@ -1981,27 +1981,27 @@ def svg_03_related_work() -> str:
         p.append(f'<text x="22" y="{ry+32}" font-family="Inter,sans-serif" font-size="19" font-weight="{wt_main}" fill="{name_col}">{name}</text>')
         p.append(f'<text x="22" y="{ry+56}" font-family="Inter,sans-serif" font-size="13.5" font-weight="500" fill="{PLUM if is_ours else MUTE}">{venue}</text>')
 
-        p.append(f'<text letter-spacing="0.2" x="336" y="{ry+43}" class="svg-serif" font-size="18" font-weight="{wt_zh}" fill="{body_col}">{mech}</text>')
-        p.append(f'<text x="714" y="{ry+43}" font-family="Inter,sans-serif" font-size="16" font-weight="{wt_en}" fill="{body_col}">{order_c}</text>')
-        p.append(f'<text x="946" y="{ry+43}" font-family="Inter,sans-serif" font-size="16.5" font-weight="{"800" if is_ours else "600"}" fill="{PLUM if is_ours else INK}">{scale}</text>')
-        p.append(f'<text letter-spacing="0.2" x="1140" y="{ry+43}" class="svg-serif" font-size="16.5" font-weight="{wt_zh}" fill="{PLUM_DARK if is_ours else MID}">{gap}</text>')
+        p.append(f'<text letter-spacing="0.2" x="308" y="{ry+43}" class="svg-serif" font-size="17.5" font-weight="{wt_zh}" fill="{body_col}">{mech}</text>')
+        p.append(f'<text x="696" y="{ry+43}" font-family="Inter,sans-serif" font-size="15.5" font-weight="{wt_en}" fill="{body_col}">{order_c}</text>')
+        p.append(f'<text x="932" y="{ry+43}" font-family="Inter,sans-serif" font-size="16.5" font-weight="{"800" if is_ours else "600"}" fill="{PLUM if is_ours else INK}">{scale}</text>')
+        p.append(f'<text letter-spacing="0.2" x="1106" y="{ry+43}" class="svg-serif" font-size="16.2" font-weight="{wt_zh}" fill="{PLUM_DARK if is_ours else MID}">{gap}</text>')
 
-    # Bottom synthesis cards: pure VGGT speedup differentiation
+    # Bottom synthesis cards: TTT 3D models vs. Hybrid VGGT distillation
     by = 468
     bh = 118
     bw = 716
     p.append(f'<rect x="0" y="{by}" width="{bw}" height="{bh}" rx="6" fill="{MIST}" stroke="{SLATE_BORDER}" stroke-width="1.4"/>')
     p.append(f'<rect x="0" y="{by}" width="5" height="{bh}" rx="2" fill="{INK}"/>')
-    p.append(f'<text x="26" y="{by+36}" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="{MUTED_INK}">VS. TRAINING-FREE VGGT PRUNING &amp; SUBSAMPLING</text>')
-    p.append(f'<text letter-spacing="0.3" x="26" y="{by+72}" class="svg-serif" font-size="20.5" font-weight="600" fill="{INK}">顺应 384 头频谱非对称分流（16 线性 + 8 稀疏）</text>')
-    p.append(f'<text letter-spacing="0.3" x="26" y="{by+100}" class="svg-serif" font-size="17" fill="{MID}">低秩层线性化吃满速度下界，高秩层二维块稀疏保极线精度，千帧提速 14.54×</text>')
+    p.append(f'<text x="26" y="{by+36}" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="{MUTED_INK}">VS. TTT-BASED 3D MODELS (VGG-T³, ZIPMAP)</text>')
+    p.append(f'<text letter-spacing="0.3" x="26" y="{by+72}" class="svg-serif" font-size="20" font-weight="600" fill="{INK}">单步 Cholesky 闭式解替代迭代 TTT，0.79% 参数零标签蒸馏</text>')
+    p.append(f'<text letter-spacing="0.3" x="26" y="{by+100}" class="svg-serif" font-size="16.8" fill="{MID}">无需大规模 3D 真值从头重训，单卡 A800 1.8 h 即可无标注转换冻结 VGGT-1B</text>')
 
     rx = bw + 32
     p.append(f'<rect x="{rx}" y="{by}" width="{bw}" height="{bh}" rx="6" fill="{LAV_SOFT}" stroke="{LAV_BORDER}" stroke-width="1.5"/>')
     p.append(f'<rect x="{rx}" y="{by}" width="5" height="{bh}" rx="2" fill="{PLUM}"/>')
-    p.append(f'<text x="{rx+26}" y="{by+36}" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="{PLUM}">VS. STREAMING &amp; RECURRENT VGGT VARIANTS</text>')
-    p.append(f'<text letter-spacing="0.3" x="{rx+26}" y="{by+72}" class="svg-serif" font-size="20.5" font-weight="600" fill="{PLUM_DARK}">保留单次全全局双向交互，零流式累积漂移</text>')
-    p.append(f'<text letter-spacing="0.3" x="{rx+26}" y="{by+100}" class="svg-serif" font-size="17" fill="{BODY}">仅 0.79% 无标注静态室内蒸馏参数，在全部 8 大基准（81 序列）零样本保真</text>')
+    p.append(f'<text x="{rx+26}" y="{by+36}" font-family="Inter,sans-serif" font-size="14.5" font-weight="800" letter-spacing="0.8" fill="{PLUM}">VS. HYBRID VGGT DISTILLATION (VGGT-PRIME, ZEBRA3D)</text>')
+    p.append(f'<text letter-spacing="0.3" x="{rx+26}" y="{by+72}" class="svg-serif" font-size="20" font-weight="600" fill="{PLUM_DARK}">三明治频谱边界 + 逆 Gram 白化 + 2D 包围盒路由</text>')
+    p.append(f'<text letter-spacing="0.3" x="{rx+26}" y="{by+100}" class="svg-serif" font-size="16.8" fill="{BODY}">浅深 16 层闭式线性化、中层极线与 L19 锚点二维块稀疏，千帧提速 14.54×</text>')
 
     p.append("</svg>")
     return "\n".join(p)
@@ -2068,15 +2068,15 @@ def build_html() -> str:
         ),
         content_slide(
             5,
-            "Positioning among concurrent VGGT acceleration methods",
+            "Positioning among 2026 linear, TTT & hybrid VGGT models",
             svg_03_related_work(),
-            eyebrow="RELATED WORK · VGGT ACCELERATION",
+            eyebrow="RELATED WORK · LINEAR & HYBRID VGGT (2026)",
             lead_html=(
-                'Prior VGGT speedups rely on lossy token merging, uniform block pruning, KV subsampling, '
-                'or recurrent chunking — LinearVGGT is the first <span class="hl">spectral-guided linear + block-sparse distillation</span> '
-                'preserving single-pass full global interaction.'
+                'TTT models (<span class="hl">VGG-T³</span>, <span class="hl">ZipMap</span>) require heavy 3D-supervised retraining; '
+                'hybrid VGGT distillations (<span class="hl">VGGT-Prime</span>, <span class="hl">Zebra3D</span>) rely on additive surrogates '
+                'without inverse Gram whitening or sandwich spectral boundaries.'
             ),
-            cite="Concurrent VGGT Acceleration Literature (2025–2026)",
+            cite="Concurrent 2026 Linear / TTT / Hybrid 3D Reconstruction Literature",
         ),
         divider_slide(
             6,
