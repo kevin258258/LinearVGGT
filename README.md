@@ -3,7 +3,7 @@
 **SUSTech AI206 (Fall 2026) — Track 2: Multi-View Pose and Structure Estimation (Group 4: 陶飞翔 12512619, 陈展鹏 12511732)**
 
 [![Report ZH](https://img.shields.io/badge/Report-中文%20XeLaTeX%20PDF%20(19p)-2563EB)](report/LinearVGGT_Report_ZH.pdf)
-[![Defense Slides](https://img.shields.io/badge/Slides-25--Page%20Trillium%20PDF-5E3A6E)](report/LinearVGGT_Defense_Slides.pdf)
+[![Defense Slides](https://img.shields.io/badge/Slides-23--Page%20Trillium%20PDF-5E3A6E)](report/LinearVGGT_Defense_Slides.pdf)
 [![Report EN](https://img.shields.io/badge/Report-English%20v1%20PDF-1B365D)](report/LinearVGGT_Report_EN.pdf)
 
 ---
@@ -153,7 +153,7 @@ python3 scripts/prepare_distill_data.py
 | **Fig. 1, 7, 11, 13, 14** (All quantitative paper plots) | `python3 scripts/plot_paper_figures.py` | `report/figures/paper_fig_*.pdf` |
 | **Fig. 12** (LinearVGGT failure-case visual analysis: dynamic depth diff & 200-view ablation) | `python3 scripts/plot_failure_cases.py` | `report/figures/paper_fig_failure_cases.pdf`, `outputs/eval_v3/bad_case_tum_walk_vis.npz` |
 | **Fig. 15** (Part A H20 profiling curve) | `python3 scripts/run_vggt_smoke.py --ckpt checkpoints/VGGT-1B/model.pt --profile-views 8 16 32 64 128 200 256` + `python3 scripts/plot_profiling.py` | `outputs/smoke_test/vggt_h20_profiling.png` |
-| **Defense Slides (25 pages)** | `python3 scripts/build_defense_slides.py` | `report/LinearVGGT_Defense_Slides.{html,pdf}` |
+| **Defense Slides (23 pages)** | `python3 scripts/build_defense_slides.py` | `report/LinearVGGT_Defense_Slides.{html,pdf}` |
 
 ### 5.1 Zero-Training Flagship Evaluation (All 8 Benchmarks) & $N=32\to 1{,}000$ Scaling
 ```bash
@@ -214,7 +214,7 @@ PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True python3 scripts/train_stage2_sp
   --enable-sparse-in-train --lora-rank 8 --lora-alpha 16.0 --grad-checkpoint \
   --steps 225 --lr 4e-5 --mesa-lr-mult 1.5 --output-dir outputs/stage2_repro
 
-# Regenerate all publication figures, XeLaTeX report, and 25-slide defense deck
+# Regenerate all publication figures, XeLaTeX report, and 23-slide defense deck
 python3 scripts/generate_editorial_diagrams.py
 python3 scripts/plot_paper_figures.py
 cd report/tex_zh && xelatex -interaction=nonstopmode main.tex && xelatex -interaction=nonstopmode main.tex
@@ -237,7 +237,7 @@ python3 scripts/build_defense_slides.py
 - [`src/linear_attn.py`](src/linear_attn.py), [`src/sparse_attn.py`](src/sparse_attn.py), [`src/triton_kernels.py`](src/triton_kernels.py): v1/v2/v2.1 bidirectional linear cores, covisibility frame-sparse attention, custom v2 Triton kernels, and `merge_lora_weights` inference folding.
 - [`src/datasets.py`](src/datasets.py), [`src/metrics.py`](src/metrics.py), [`src/distill_dataset.py`](src/distill_dataset.py): Unified TUM/7-Scenes loaders, Umeyama Sim(3) ATE/AUC/Chamfer evaluator, and R2-disjoint unlabeled clip sampler.
 - [`scripts/`](scripts/): Full v3/v4 training, ablation, unbiased 7-scene evaluation, $N=1{,}000$ scaling benchmark, and Swiss Editorial visualization suite (`plot_v3_results.py`, `plot_v2_results.py`, `plot_part_e_results.py`).
-- [`report/`](report/): Final Chinese XeLaTeX report ([`LinearVGGT_Report_ZH.pdf`](report/LinearVGGT_Report_ZH.pdf), 19 pages), 25-slide Defense Deck ([`LinearVGGT_Defense_Slides.html`](report/LinearVGGT_Defense_Slides.html) / [`LinearVGGT_Defense_Slides.pdf`](report/LinearVGGT_Defense_Slides.pdf)), and vector figures ([`report/figures/`](report/figures/)).
+- [`report/`](report/): Final Chinese XeLaTeX report ([`LinearVGGT_Report_ZH.pdf`](report/LinearVGGT_Report_ZH.pdf), 19 pages), 23-slide Defense Deck ([`LinearVGGT_Defense_Slides.html`](report/LinearVGGT_Defense_Slides.html) / [`LinearVGGT_Defense_Slides.pdf`](report/LinearVGGT_Defense_Slides.pdf)), and vector figures ([`report/figures/`](report/figures/)).
 - [`REPRODUCE.md`](REPRODUCE.md): Step-by-step Chinese reproduction walkthrough (zero-training eval, VRAM-tiered scaling benchmarks, full 1.8h distillation from scratch, and troubleshooting FAQ).
 
 ### Reused Upstream Code, Theoretical References & Pretrained Weights

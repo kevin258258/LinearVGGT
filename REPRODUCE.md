@@ -13,7 +13,7 @@
 | **验证算子正确性 + 复现端到端加速比（最高千帧）** | **第 1–3 步** | **不需要**（纯合成张量） | ≥ 12 GB（千帧需 80 GB） | **约 5–20 分钟** |
 | **复现核心 7 组 + 其余 7 大公开基准零样本评测（表 5–6）** | **第 1–2 步 + 第 4 步** | 需要（核心 5 场景约 3.5 GB；全 8 基准按需下载） | ≥ 24 GB（200 帧需 ~20 GB） | **约 10 分钟**（不含下载） |
 | **从零复现频谱分析 + 两阶段无标注蒸馏训练** | **第 1–2 步 + 第 5 步** | 需要（8 个不重合场景，约 7.4 GB） | ≥ 48 GB（推荐 A800 80 GB） | **约 1.8 小时** |
-| **重新编译图表、报告与 25 页答辩 PPT** | **第 6 步** | 不需要（基于 `outputs/` 实测 JSON） | 无需 GPU（纯 CPU） | **约 1 分钟** |
+| **重新编译图表、报告与 23 页答辩 PPT** | **第 6 步** | 不需要（基于 `outputs/` 实测 JSON） | 无需 GPU（纯 CPU） | **约 1 分钟** |
 
 ---
 
@@ -328,7 +328,7 @@ python3 scripts/plot_failure_cases.py
 # 重新编译 19 页中文报告 (XeLaTeX)
 cd report/tex_zh && xelatex -interaction=nonstopmode main.tex && xelatex -interaction=nonstopmode main.tex && cp main.pdf ../LinearVGGT_Report_ZH.pdf && cd ../..
 
-# 重新生成 25 页答辩 PPT (HTML + 16:9 矢量 PDF，需本机有 chromium)
+# 重新生成 23 页答辩 PPT (HTML + 16:9 矢量 PDF，需本机有 chromium)
 python3 scripts/build_defense_slides.py
 ```
 
